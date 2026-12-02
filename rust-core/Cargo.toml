@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/git-spire-core",
+    "crates/git-spire-gdext",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+gix = { version = "0.91.0", default-features = false, features = ["revision", "index", "status", "excludes", "dirwalk", "sha1", "max-performance"] }
+portable-pty = "0.9.0"
+vt100 = "0.18.1"
+godot = { version = "0.5.6", features = ["api-4-7", "lazy-function-tables"] }

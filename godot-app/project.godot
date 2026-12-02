@@ -1,0 +1,36 @@
+; Engine configuration file.
+; Locked to Git Spire v3 FUI spec (16:9, Mobile/Metal, HiDPI MSDF, low-power idle).
+
+config_version=5
+
+[application]
+
+config/name="Git Spire"
+config/description="A Slay-the-Spire-inspired deckbuilding roguelike powered by real Git."
+run/main_scene="res://scenes/battle/battle_scene.tscn"
+run/low_processor_mode=true
+run/low_processor_mode_sleep_usec=33000
+config/features=PackedStringArray("4.7", "Mobile")
+
+[autoload]
+
+FrameRateGuard="*res://autoload/frame_rate_guard.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/dpi/allow_hidpi=true
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=true
+theme/default_font_subpixel_positioning=1
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+environment/defaults/default_clear_color=Color(0.0431373, 0.0509804, 0.0627451, 1)

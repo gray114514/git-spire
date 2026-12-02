@@ -1,0 +1,13 @@
+[package]
+name = "git-spire-gdext"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+git-spire-core = { path = "../git-spire-core" }
+godot.workspace = true
+serde_json.workspace = true

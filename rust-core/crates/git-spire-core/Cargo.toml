@@ -1,0 +1,15 @@
+[package]
+name = "git-spire-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gix.workspace = true
+portable-pty.workspace = true
+vt100.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3.15"

@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.4
+reloadable = true
+
+[libraries]
+
+macos.debug = "res://../rust-core/target/debug/libgit_spire_gdext.dylib"
+macos.release = "res://../rust-core/target/release/libgit_spire_gdext.dylib"
+linux.debug.x86_64 = "res://../rust-core/target/debug/libgit_spire_gdext.so"
+linux.release.x86_64 = "res://../rust-core/target/release/libgit_spire_gdext.so"
+windows.debug.x86_64 = "res://../rust-core/target/debug/git_spire_gdext.dll"
+windows.release.x86_64 = "res://../rust-core/target/release/git_spire_gdext.dll"

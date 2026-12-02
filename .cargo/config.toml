@@ -1,0 +1,9 @@
+[build]
+# Limit parallel jobs for 8GB RAM MacBook Air M1 to avoid linker swap pressure.
+jobs = 2
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
