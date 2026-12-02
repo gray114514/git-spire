@@ -10,6 +10,7 @@ use crate::game::encounter::{
     initialize_encounter_sandbox,
 };
 use crate::game::run::RunCardInstance;
+use crate::git::bisect::{BisectState, read_bisect_state};
 use crate::git::diff::{
     ConflictFileData, DiffError, FileDiffData, apply_conflict_resolution, compute_file_hunks,
     parse_conflict_file, stage_selected_hunks,
@@ -462,6 +463,7 @@ pub struct BattleEngine {
     alias_discount_used_this_turn: bool,
     pending_free_hunk_stage: bool,
     pending_free_interactive_rebase: bool,
+    unlimited_ap: bool,
 }
 impl BattleEngine {
     /// Starts a playable encounter from TOML data files inside an isolated sandbox.
@@ -515,8 +517,102 @@ impl BattleEngine {
     ) -> Result<Self, BattleError> {
         let catalog = ContentCatalog::load_from_dir(data_dir)?;
         let encounter = ContentCatalog::load_encounter(data_dir, encounter_id)?;
+        Self::start_custom_encounter_with_deck(
+            base_dir,
+            catalog,
+            encounter,
+            seed,
+            pure_cli_mode,
+            false,
+            deck,
+            relic_ids,
+            hp,
+            max_hp,
+        )
+    }
+
+    /// Starts a playable custom encounter (used by Daily Production Emergency, Free Sandbox, and
+    /// External TOML Workshop packs) inside an isolated sandbox.
+    ///
+    /// When `unlimited_ap` is `true`, sets `ap = 99` and `max_ap = 99` and skips AP deduction on
+    /// card/CLI/hunk/rebase actions for unrestricted experimentation.
+    pub fn start_custom_encounter(
+        base_dir: &Path,
+        data_dir: &Path,
+        encounter: EncounterDef,
+        seed: u64,
+        pure_cli_mode: bool,
+        unlimited_ap: bool,
+    ) -> Result<Self, BattleError> {
+        let catalog = ContentCatalog::load_from_dir(data_dir)?;
+        let mut run_deck: Vec<RunCardInstance> = Vec::new();
+        let mut next_id = 1u64;
+        for id in &encounter.meta.starter_deck {
+            if catalog.cards.contains_key(id) {
+                run_deck.push(RunCardInstance {
+                    run_card_id: next_id,
+                    card_id: id.clone(),
+                    upgraded: false,
+                });
+                next_id += 1;
+            }
+        }
+        // Fallback toolkit if custom encounter omits starter_deck or references unavailable cards.
+        if run_deck.is_empty() {
+            for fallback in ["add_all", "commit", "switch_branch", "stash", "fetch", "rebase"] {
+                if catalog.cards.contains_key(fallback) {
+                    run_deck.push(RunCardInstance {
+                        run_card_id: next_id,
+                        card_id: fallback.to_string(),
+                        upgraded: false,
+                    });
+                    next_id += 1;
+                }
+            }
+        }
+        let starting_relics = encounter.meta.starting_relics.clone();
+        let max_hp = encounter.meta.max_hp;
+        Self::start_custom_encounter_with_deck(
+            base_dir,
+            catalog,
+            encounter,
+            seed,
+            pure_cli_mode,
+            unlimited_ap,
+            &run_deck,
+            &starting_relics,
+            max_hp,
+            max_hp,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_custom_encounter_with_deck(
+        base_dir: &Path,
+        catalog: ContentCatalog,
+        encounter: EncounterDef,
+        seed: u64,
+        pure_cli_mode: bool,
+        unlimited_ap: bool,
+        deck: &[RunCardInstance],
+        relic_ids: &[String],
+        hp: i32,
+        max_hp: i32,
+    ) -> Result<Self, BattleError> {
         let sandbox_manager = SandboxManager::new(base_dir.to_path_buf())?;
-        let sandbox_name = format!("{encounter_id}_{seed}");
+        let safe_id: String = encounter
+            .meta
+            .id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let sandbox_name = format!("{safe_id}_{seed}");
         let (sandbox_dir, yours_dir) =
             initialize_encounter_sandbox(&sandbox_manager, &encounter, &sandbox_name)?;
 
@@ -542,11 +638,23 @@ impl BattleEngine {
             draw_count += 1;
             r.triggered_count += 1;
         }
+        if let Some(r) = relics.iter_mut().find(|r| r.id == "gc_pack_core") {
+            draw_count += 1;
+            r.triggered_count += 1;
+        }
+        if unlimited_ap {
+            draw_count = draw_count.max(HAND_CAP);
+        }
         zones.draw(draw_count);
 
-        let max_ap = encounter.meta.max_ap;
-        let mut start_ap = max_ap;
-        if let Some(r) = relics.iter_mut().find(|r| r.id == "default_branch_seal") {
+        let (max_ap, mut start_ap) = if unlimited_ap {
+            (99, 99)
+        } else {
+            (encounter.meta.max_ap, encounter.meta.max_ap)
+        };
+        if !unlimited_ap
+            && let Some(r) = relics.iter_mut().find(|r| r.id == "default_branch_seal")
+        {
             start_ap += 1;
             r.triggered_count += 1;
         }
@@ -586,6 +694,7 @@ impl BattleEngine {
             alias_discount_used_this_turn: false,
             pending_free_hunk_stage: false,
             pending_free_interactive_rebase: false,
+            unlimited_ap,
         };
 
         engine.sync_repo_derived_cards();
@@ -862,10 +971,19 @@ impl BattleEngine {
         self.push_undo_checkpoint()?;
 
         // Commit cost and move hand -> limbo.
-        self.ap -= cost;
-        if cost < card.cost {
-            self.alias_discount_used_this_turn = true;
-            self.increment_relic_trigger("alias_feather");
+        if !self.unlimited_ap {
+            self.ap -= cost;
+            if cost < card.cost
+                && matches!(
+                    card.card_id.as_str(),
+                    "rebase" | "merge" | "merge_squash" | "rebase_onto"
+                )
+            {
+                self.alias_discount_used_this_turn = true;
+                self.increment_relic_trigger("alias_feather");
+            } else if card.card_id == "bisect_probe" && cost < card.cost {
+                self.increment_relic_trigger("bisect_automator");
+            }
         }
         self.pure_cli_intact = false;
         let _ = self.zones.move_hand_to_limbo(instance_id);
@@ -938,7 +1056,11 @@ impl BattleEngine {
         if trimmed.is_empty() {
             return Err(BattleError::Pty(PtyError::EmptyCommand));
         }
-        let ap_cost = classify_cli_ap_cost(trimmed);
+        let ap_cost = if self.unlimited_ap {
+            0
+        } else {
+            classify_cli_ap_cost(trimmed)
+        };
 
         if self.outcome != "ongoing" && ap_cost > 0 {
             return Err(BattleError::BattleEnded(self.outcome.clone()));
@@ -949,7 +1071,6 @@ impl BattleEngine {
                 have: self.ap,
             });
         }
-
         // Save undo checkpoint for mutating commands (when allowed).
         if ap_cost > 0 || is_mutating_zero_cost_command(trimmed) {
             self.push_undo_checkpoint()?;
@@ -960,8 +1081,9 @@ impl BattleEngine {
 
         // Charge AP on execution (even if git rebase hits a real conflict, it performed real mutation;
         // only skip AP charge if command was blocked before spawning, which returns Err above).
-        self.ap = self.ap.saturating_sub(ap_cost);
-
+        if !self.unlimited_ap {
+            self.ap = self.ap.saturating_sub(ap_cost);
+        }
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
 
@@ -1051,15 +1173,22 @@ impl BattleEngine {
         }
 
         self.turn += 1;
-        self.ap = self.max_ap;
+        self.ap = if self.unlimited_ap { 99 } else { self.max_ap };
         self.alias_discount_used_this_turn = false;
         self.pending_free_hunk_stage = false;
         self.pending_free_interactive_rebase = false;
         self.zones.discard_non_retain_hand();
-        self.zones.draw(DEFAULT_DRAW_COUNT);
+        let mut next_draw = DEFAULT_DRAW_COUNT;
+        if self.has_relic("gc_pack_core") {
+            next_draw += 1;
+            self.increment_relic_trigger("gc_pack_core");
+        }
+        if self.unlimited_ap {
+            next_draw = next_draw.max(HAND_CAP);
+        }
+        self.zones.draw(next_draw);
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
-
         self.sync_repo_derived_cards();
         self.assertions = evaluate_win_conditions(
             &self.sandbox_dir,
@@ -1173,7 +1302,11 @@ impl BattleEngine {
         if self.outcome != "ongoing" {
             return Err(BattleError::BattleEnded(self.outcome.clone()));
         }
-        let ap_cost = if self.pending_free_hunk_stage { 0 } else { 1 };
+        let ap_cost = if self.unlimited_ap || self.pending_free_hunk_stage {
+            0
+        } else {
+            1
+        };
         if self.ap < ap_cost {
             return Err(BattleError::InsufficientAp {
                 need: ap_cost,
@@ -1226,7 +1359,7 @@ impl BattleEngine {
         if self.outcome != "ongoing" {
             return Err(BattleError::BattleEnded(self.outcome.clone()));
         }
-        let (ap_cost, used_alias_discount) = if self.pending_free_interactive_rebase {
+        let (ap_cost, used_alias_discount) = if self.unlimited_ap || self.pending_free_interactive_rebase {
             (0, false)
         } else if !self.alias_discount_used_this_turn && self.has_relic("alias_feather") {
             (1, true)
@@ -1278,11 +1411,22 @@ impl BattleEngine {
         Ok(read_xray_graph(&self.yours_dir, max_commits)?)
     }
 
+    /// Pure `gix` + filesystem zero-fork bisect state snapshot for the active sandbox repo.
+    pub fn request_bisect_state(&self) -> BisectState {
+        read_bisect_state(&self.yours_dir)
+    }
+
     fn effective_card_cost(&self, card: &CardInstance) -> u32 {
+        if self.unlimited_ap {
+            return 0;
+        }
+        if card.card_id == "bisect_probe" && self.has_relic("bisect_automator") {
+            return card.cost / 2;
+        }
         if !self.alias_discount_used_this_turn
             && self.has_relic("alias_feather")
             && card.cost >= 2
-            && matches!(card.card_id.as_str(), "rebase" | "merge")
+            && matches!(card.card_id.as_str(), "rebase" | "merge" | "merge_squash" | "rebase_onto")
         {
             card.cost - 1
         } else {
@@ -1663,7 +1807,8 @@ pub fn classify_cli_ap_cost(command_line: &str) -> u32 {
     let rest = &parts[2..];
 
     match sub {
-        "status" | "diff" | "log" | "show" | "reflog" | "rev-parse" | "cat-file" | "ls-files" => 0,
+        "status" | "diff" | "log" | "show" | "reflog" | "rev-parse" | "cat-file" | "ls-files"
+        | "blame" | "hash-object" | "write-tree" | "commit-tree" => 0,
         "branch" => {
             let is_read_only = rest.is_empty()
                 || rest.iter().all(|a| {
@@ -1676,6 +1821,27 @@ pub fn classify_cli_ap_cost(command_line: &str) -> u32 {
         }
         "stash" => {
             if matches!(rest.first().copied(), Some("list" | "show")) {
+                0
+            } else {
+                1
+            }
+        }
+        "bisect" => {
+            if matches!(rest.first().copied(), Some("log" | "view" | "visualize" | "reset")) {
+                0
+            } else {
+                1
+            }
+        }
+        "worktree" => {
+            if matches!(rest.first().copied(), Some("list")) {
+                0
+            } else {
+                1
+            }
+        }
+        "clean" => {
+            if rest.contains(&"-n") || rest.contains(&"--dry-run") {
                 0
             } else {
                 1
@@ -1708,7 +1874,7 @@ pub fn classify_cli_ap_cost(command_line: &str) -> u32 {
         }
         "reset" | "push" | "pull" => 2,
         "add" | "commit" | "switch" | "checkout" | "fetch" | "restore" | "tag" | "revert"
-        | "rm" | "mv" | "clean" => 1,
+        | "rm" | "mv" | "gc" | "update-ref" | "symbolic-ref" => 1,
         _ => 1,
     }
 }

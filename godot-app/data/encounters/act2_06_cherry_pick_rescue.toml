@@ -1,0 +1,78 @@
+[meta]
+id = "act2_06_cherry_pick_rescue"
+act = 2
+floor = 5
+kind = "normal"
+title = "时空摘取 · 跨分支救火"
+enemy_name = "废弃分支幽灵"
+enemy_dialogue = "exp/v3 分支整体已经废弃，但其中一条提交修复了关键的空指针崩溃！不要合并整个 exp/v3，只把关键修复摘取到 main 上！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "cherry_pick",
+    "cherry_pick",
+    "switch_branch",
+    "add_all",
+    "commit",
+    "restore_wd",
+]
+starting_relics = [
+    ".gitignore",
+    "reflog_watch",
+]
+
+[repos.yours]
+init_script = '''
+write auth.ts "export const verify = (t?: string) => t!.length > 0;\n"
+git add .
+git commit -m "chore: init auth"
+git switch -c exp/v3
+write experimental.ts "export const unstable = true;\n"
+git add .
+git commit -m "exp: unstable rewrite"
+write auth.ts "export const verify = (t?: string) => Boolean(t && t.length > 0);\n"
+git add .
+git commit -m "fix: guard null token crash"
+write experimental.ts "export const unstable = true;\nexport const broken = true;\n"
+git add .
+git commit -m "exp: broken draft"
+git switch main
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "空指针告警"
+intent_desc = "线上仍存在空指针风险，造成 10 点稳定度损伤"
+dialogue = "选中 exp/v3 上 'fix: guard null token crash' 提交，使用「时空摘取」精准移植到 main！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "auth.ts 已包含安全空值判断 Boolean(t"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "auth.ts"
+substring = "Boolean(t"
+
+[[win_conditions]]
+label = "未将废弃文件 experimental.ts 带入仓库"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = "experimental.ts"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

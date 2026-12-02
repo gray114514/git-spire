@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  GODOT_VERSION: "4.7.2"
+  GODOT_CHANNEL: "stable"
+
+jobs:
+  rust-core:
+    name: Rust Core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust-core/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust-core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Configure git identity for sandbox tests
+        run: |
+          git config --global user.name "Git Spire CI"
+          git config --global user.email "ci@git-spire.local"
+          git config --global init.defaultBranch main
+
+      - name: Check formatting & Clippy warnings
+        working-directory: rust-core
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust workspace unit & integration tests
+        working-directory: rust-core
+        timeout-minutes: 10
+        run: |
+          cargo test --workspace -- --nocapture
+
+      - name: Build GDExtension cdylib
+        working-directory: rust-core
+        run: |
+          cargo build -p git-spire-gdext
+
+      - name: Upload GDExtension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: git-spire-gdext-${{ matrix.os }}
+          path: |
+            rust-core/target/debug/libgit_spire_gdext.so
+            rust-core/target/debug/libgit_spire_gdext.dylib
+          if-no-files-found: error
+
+  godot-headless:
+    name: Godot 4.7.2 Headless Suite (${{ matrix.os }})
+    needs: [rust-core]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built GDExtension cdylib
+        uses: actions/download-artifact@v4
+        with:
+          name: git-spire-gdext-${{ matrix.os }}
+          path: rust-core/target/debug
+
+      - name: Configure git identity for live bridge tests
+        run: |
+          git config --global user.name "Git Spire CI"
+          git config --global user.email "ci@git-spire.local"
+          git config --global init.defaultBranch main
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }} (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          ARCHIVE="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/${ARCHIVE}"
+          curl -fSL "$URL" -o "/tmp/${ARCHIVE}"
+          unzip -o "/tmp/${ARCHIVE}" -d /tmp/godot
+          mv "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }} (macOS arm64)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          ARCHIVE="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_macos.universal.zip"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/${ARCHIVE}"
+          curl -fSL "$URL" -o "/tmp/${ARCHIVE}"
+          unzip -o "/tmp/${ARCHIVE}" -d /tmp/godot
+          ln -sf "/tmp/godot/Godot.app/Contents/MacOS/Godot" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Godot CLI binary
+        run: godot --headless --version
+
+      - name: Validate Godot project & scene references
+        if: hashFiles('.omp/skills/godot-nodes-scenes/scripts/check_godot_project.py') != ''
+        run: python3 .omp/skills/godot-nodes-scenes/scripts/check_godot_project.py godot-app --json
+
+      - name: Import Godot project resources (.godot/ cache)
+        timeout-minutes: 5
+        run: godot --headless --path godot-app --import
+
+      - name: Compile-check all GDScript files
+        if: hashFiles('.omp/skills/godot-gdscript/assets/check_scripts_compile.gd') != ''
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script "$PWD/.omp/skills/godot-gdscript/assets/check_scripts_compile.gd" \
+            > godot_compile.log 2> godot_compile.err
+
+      - name: Run Phase 0 UI & GDExtension Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_phase0_ui.gd \
+            > test_phase0.log 2> test_phase0.err
+
+      - name: Run Phase 1 Vertical Slice Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_phase1_vertical_slice.gd \
+            > test_phase1.log 2> test_phase1.err
+
+      - name: Run Phase 2 Core Loop Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_phase2_core_loop.gd \
+            > test_phase2.log 2> test_phase2.err
+
+      - name: Run Phase 3 Modes & Bisect Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_phase3_modes.gd \
+            > test_phase3.log 2> test_phase3.err
+
+      - name: Print test logs
+        if: always()
+        run: |
+          for f in godot_compile.log godot_compile.err test_phase0.log test_phase0.err test_phase1.log test_phase1.err test_phase2.log test_phase2.err test_phase3.log test_phase3.err; do
+            if [ -f "$f" ]; then
+              echo "=== $f ==="
+              cat "$f"
+            fi
+          done
+
+      - name: Upload Godot headless test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-headless-logs-${{ matrix.os }}
+          path: |
+            *.log
+            *.err
+          if-no-files-found: ignore

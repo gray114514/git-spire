@@ -1,0 +1,95 @@
+[meta]
+id = "act3_07_rebase_onto_surgery"
+act = 3
+floor = 6
+kind = "elite"
+title = "精英战 · Rebase --onto 精准移植"
+enemy_name = "分支手术师"
+enemy_dialogue = "feat/sub 原本是从未完成的 feat/parent 拉出来的。现在需要把 feat/sub 自己的提交剥离出来，直接移植到 main 之上（不能把 parent_wip.ts 带过去）！"
+par_turns = 4
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "rebase_onto",
+    "rebase",
+    "cherry_pick",
+    "switch_branch",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    ".gitignore",
+    "alias_feather",
+    "reflog_watch",
+]
+
+[repos.yours]
+init_script = '''
+write base.ts "export const base = true;\n"
+git add .
+git commit -m "chore: init base"
+git switch -c feat/parent
+write parent_wip.ts "export const parentWip = true;\n"
+git add .
+git commit -m "wip: unfinished parent feature"
+git switch -c feat/sub
+write sub.ts "export const subFeature = \"ready\";\n"
+git add .
+git commit -m "feat: standalone sub module"
+write sub.ts "export const subFeature = \"ready\";\nexport const tested = true;\n"
+git add .
+git commit -m "test: verify sub module"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "依赖耦合告警"
+intent_desc = "feat/sub 仍耦合未完成的 feat/parent，造成 14 点稳定度冲击"
+dialogue = "执行 `git rebase --onto main feat/parent feat/sub` 精准剥离 parent_wip.ts，只保留 sub.ts 两条提交！"
+damage_if_unhandled = 14
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "发布阻塞"
+intent_desc = "子模块未完成独立移植，再造成 14 点稳定度损伤"
+dialogue = "完成后 feat/sub 应直接线性派生自 main，且工作区中不再出现 parent_wip.ts！"
+damage_if_unhandled = 14
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "feat/sub 线性派生自 main 且工作区干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/sub"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "feat/sub 提交数为 3 条（init + 2 条 sub 提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/sub"
+min_commits = 3
+max_commits = 3
+
+[[win_conditions]]
+label = "已彻底剥离未完成文件 parent_wip.ts"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = "parent_wip.ts"
+
+[[win_conditions]]
+label = "sub.ts 完整保留 tested = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "sub.ts"
+substring = "tested = true"

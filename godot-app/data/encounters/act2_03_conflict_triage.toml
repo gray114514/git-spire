@@ -1,0 +1,77 @@
+[meta]
+id = "act2_03_conflict_triage"
+act = 2
+floor = 3
+kind = "normal"
+title = "三方冲突分诊 · 同行碰撞"
+enemy_name = "冲突寄生虫"
+enemy_dialogue = "main 和 feat/rate-limit 同时改写了 limit.ts 的同一行！执行合并、打开三方冲突解决器保留合理配置，然后暂存并固化合并提交！"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "merge",
+    "add_all",
+    "add_patch",
+    "commit",
+    "restore_wd",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "rerere",
+]
+
+[repos.yours]
+init_script = '''
+write limit.ts "export const MAX_RPS = 100;\n"
+git add .
+git commit -m "chore: baseline rate limit"
+git switch -c feat/rate-limit
+write limit.ts "export const MAX_RPS = 250;\nexport const BURST = 50;\n"
+git add .
+git commit -m "feat: raise rate limit with burst"
+git switch main
+write limit.ts "export const MAX_RPS = 200;\nexport const STRICT = true;\n"
+git add .
+git commit -m "hotfix: tighten main rate limit"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "冲突标记蔓延"
+intent_desc = "若未化解冲突，对仓库稳定度造成 12 点冲击"
+dialogue = "在 main 上合并 feat/rate-limit 会产生冲突标记；解决后确保保留 BURST 或 STRICT 并完成提交！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "feat/rate-limit 已合入 main"
+[win_conditions.check]
+type = "branch_merged_into"
+repo = "yours"
+branch = "feat/rate-limit"
+into = "main"
+
+[[win_conditions]]
+label = "limit.ts 已包含有效的 MAX_RPS 定义"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "limit.ts"
+substring = "MAX_RPS"
+
+[[win_conditions]]
+label = "工作区无冲突且完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

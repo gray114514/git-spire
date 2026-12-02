@@ -1,13 +1,19 @@
 class_name TitleScene
 extends Control
 
-## Ultra-clean Swiss Tech FUI Entry Screen for Git Spire.
-## Provides: 新战役 (ACT 1), 继续战役 (enabled when saved run exists), 快速演练 (凌晨热修精英战),
-## optional deterministic seed input, and 退出. Zero idle `_process()` loops.
+## Ultra-clean Swiss Tech FUI Entry Screen for Git Spire (Phase 3 Full Edition).
+## Provides: 新战役 (ACT 1 → 3), 继续战役, 每日生产急救室, 自由沙盒实验室,
+## 本地仓库透视器 (只读), 关卡工坊 / 全幕演练, optional deterministic seed input, and 退出.
+## Zero idle `_process()` loops.
+
+const WORKSHOP_MODAL_SCENE: PackedScene = preload("res://scenes/workshop/workshop_modal.tscn")
 
 signal new_run_requested(act: int, seed_val: int)
 signal continue_run_requested()
-signal quick_drill_requested()
+signal daily_emergency_requested(date_seed: int)
+signal free_sandbox_requested()
+signal local_repo_inspector_requested()
+signal workshop_browser_requested()
 
 @onready var main_card_panel: PanelContainer = %MainCardPanel
 @onready var system_index_label: Label = %SystemIndexLabel
@@ -15,7 +21,10 @@ signal quick_drill_requested()
 @onready var subtitle_label: Label = %SubtitleLabel
 @onready var new_campaign_button: Button = %NewCampaignButton
 @onready var continue_button: Button = %ContinueButton
-@onready var quick_drill_button: Button = %QuickDrillButton
+@onready var daily_emergency_button: Button = %DailyEmergencyButton
+@onready var free_sandbox_button: Button = %FreeSandboxButton
+@onready var local_repo_button: Button = %LocalRepoButton
+@onready var workshop_button: Button = %WorkshopButton
 @onready var quit_button: Button = %QuitButton
 @onready var seed_line_edit: LineEdit = %SeedLineEdit
 @onready var status_footer_label: Label = %StatusFooterLabel
@@ -35,7 +44,10 @@ func _ready() -> void:
 func _connect_signals() -> void:
 	new_campaign_button.pressed.connect(_on_new_campaign_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
-	quick_drill_button.pressed.connect(_on_quick_drill_pressed)
+	daily_emergency_button.pressed.connect(_on_daily_emergency_pressed)
+	free_sandbox_button.pressed.connect(_on_free_sandbox_pressed)
+	local_repo_button.pressed.connect(_on_local_repo_pressed)
+	workshop_button.pressed.connect(_on_workshop_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 
 
@@ -69,7 +81,7 @@ func _parse_seed_input() -> int:
 
 
 func _on_new_campaign_pressed() -> void:
-	_play_sfx(&"card_play")
+	_play_sfx(&"play_card_play")
 	var seed_val: int = _parse_seed_input()
 	new_run_requested.emit(1, seed_val)
 	var director: Node = _get_game_director()
@@ -78,29 +90,69 @@ func _on_new_campaign_pressed() -> void:
 
 
 func _on_continue_pressed() -> void:
-	_play_sfx(&"card_play")
+	_play_sfx(&"play_card_play")
 	continue_run_requested.emit()
 	var director: Node = _get_game_director()
 	if director != null and director.has_method(&"continue_saved_run"):
 		director.call("continue_saved_run")
 
 
-func _on_quick_drill_pressed() -> void:
-	_play_sfx(&"ui_click")
-	quick_drill_requested.emit()
+func _on_daily_emergency_pressed() -> void:
+	_play_sfx(&"play_card_play")
+	var parsed_seed: int = _parse_seed_input()
 	var director: Node = _get_game_director()
-	if director != null and director.has_method(&"start_quick_drill"):
-		director.call("start_quick_drill", "act2_hotfix_beast", 20261202)
+	var date_seed: int = parsed_seed
+	if date_seed <= 0:
+		if director != null and director.has_method(&"compute_today_date_seed"):
+			date_seed = int(director.call("compute_today_date_seed"))
+		else:
+			var d: Dictionary = Time.get_date_dict_from_system()
+			date_seed = int(d.get("year", 2026)) * 10000 + int(d.get("month", 12)) * 100 + int(d.get("day", 3))
+	daily_emergency_requested.emit(date_seed)
+	if director != null and director.has_method(&"start_daily_emergency"):
+		director.call("start_daily_emergency", date_seed, false)
 
 
+func _on_free_sandbox_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	free_sandbox_requested.emit()
+	var director: Node = _get_game_director()
+	if director != null and director.has_method(&"start_free_sandbox"):
+		director.call("start_free_sandbox")
+
+
+func _on_local_repo_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	local_repo_inspector_requested.emit()
+	var director: Node = _get_game_director()
+	if director != null and director.has_method(&"open_local_repo_inspector"):
+		director.call("open_local_repo_inspector")
+
+
+func _on_workshop_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	workshop_browser_requested.emit()
+	open_workshop_modal()
+
+
+func open_workshop_modal() -> WorkshopModal:
+	var inst: Node = WORKSHOP_MODAL_SCENE.instantiate()
+	if not (inst is WorkshopModal):
+		return null
+	var modal: WorkshopModal = inst as WorkshopModal
+	var stack: Node = get_tree().root.get_node_or_null("ScreenStack") if is_inside_tree() else null
+	if stack != null and stack.has_method(&"push_modal"):
+		stack.call("push_modal", modal, self)
+	else:
+		add_child(modal)
+	return modal
 func _on_quit_pressed() -> void:
-	_play_sfx(&"ui_click")
+	_play_sfx(&"play_ui_click")
 	if is_inside_tree():
 		get_tree().quit(0)
 
-
 func _apply_fui_styling() -> void:
-	var card_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0d1014"), FuiThemeBuilder.BORDER_FOCUS, 1, 32, 28)
+	var card_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0d1014"), FuiThemeBuilder.BORDER_FOCUS, 1, 28, 22)
 	card_sb.border_width_top = 4
 	card_sb.border_color = FuiThemeBuilder.ACCENT_ACTION
 	main_card_panel.add_theme_stylebox_override("panel", card_sb)
@@ -116,9 +168,28 @@ func _apply_fui_styling() -> void:
 	new_campaign_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 	new_campaign_button.add_theme_color_override("font_focus_color", FuiThemeBuilder.BG_CANVAS)
 
-	continue_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("111b20"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 14, 10))
+	continue_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("111b20"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 14, 8))
 	continue_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 
+	var daily_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("191014"), FuiThemeBuilder.ACCENT_DANGER, 1, 10, 6)
+	daily_sb.border_width_left = 3
+	daily_emergency_button.add_theme_stylebox_override("normal", daily_sb)
+	daily_emergency_button.add_theme_color_override("font_color", Color("ff808e"))
+
+	var sandbox_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11171c"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 10, 6)
+	sandbox_sb.border_width_left = 3
+	free_sandbox_button.add_theme_stylebox_override("normal", sandbox_sb)
+	free_sandbox_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+
+	var inspector_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11171c"), FuiThemeBuilder.BORDER_FOCUS, 1, 10, 6)
+	inspector_sb.border_width_left = 3
+	inspector_sb.border_color = FuiThemeBuilder.TEXT_PRIMARY
+	local_repo_button.add_theme_stylebox_override("normal", inspector_sb)
+
+	var workshop_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("17130f"), FuiThemeBuilder.ACCENT_ACTION, 1, 10, 6)
+	workshop_sb.border_width_left = 3
+	workshop_button.add_theme_stylebox_override("normal", workshop_sb)
+	workshop_button.add_theme_color_override("font_color", Color("ffa37a"))
 
 func _get_game_director() -> Node:
 	return get_tree().root.get_node_or_null("GameDirector") if is_inside_tree() else null

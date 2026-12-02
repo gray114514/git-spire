@@ -1,0 +1,81 @@
+[meta]
+id = "act2_04_linear_rebase"
+act = 2
+floor = 4
+kind = "normal"
+title = "线性变基 · 时空嫁接"
+enemy_name = "分叉巡检无人机"
+enemy_dialogue = "main 在你开发 feat/cache 期间又推进了两条提交。把 feat/cache 线性变基到最新 main 之上，消除分叉！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "rebase",
+    "rebase",
+    "switch_branch",
+    "add_all",
+    "commit",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "alias_feather",
+]
+
+[repos.yours]
+init_script = '''
+write index.ts "export const boot = true;\n"
+git add .
+git commit -m "chore: init service"
+git switch -c feat/cache
+write cache.ts "export const ttl = 60;\n"
+git add .
+git commit -m "feat: add cache module"
+write cache.ts "export const ttl = 120;\nexport const lru = true;\n"
+git add .
+git commit -m "feat: enable lru eviction"
+git switch main
+write health.ts "export const ok = true;\n"
+git add .
+git commit -m "chore: add health endpoint"
+write version.ts "export const ver = \"2.0\";\n"
+git add .
+git commit -m "chore: bump version"
+git switch feat/cache
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "分叉扫描"
+intent_desc = "检测到非并行线性历史，造成 10 点稳定度损伤"
+dialogue = "在 feat/cache 上直接对 main 执行 `git rebase main`，观察旧节点退入幽灵轨！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "feat/cache 线性派生自最新 main 且工作区干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/cache"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "feat/cache 保留至少 5 条线性提交"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/cache"
+min_commits = 5
+
+[[win_conditions]]
+label = "cache.ts 保留 lru = true 实现"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "cache.ts"
+substring = "lru = true"

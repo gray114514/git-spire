@@ -1,0 +1,78 @@
+[meta]
+id = "act3_02_blame_archaeology"
+act = 3
+floor = 2
+kind = "normal"
+title = "溯源考古 · Blame 与 Pickaxe"
+enemy_name = "历史迷雾构装体"
+enemy_dialogue = "constants.ts 中的加密盐值不知何时被改成了 WEAK_SALT！用 `git blame` 或 `git log -S` 追查真凶并提交安全补丁将其修复为 STRONG_SALT_256！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "blame_lens",
+    "revert",
+    "add_all",
+    "commit",
+    "cat_file_xray",
+    "restore_wd",
+]
+starting_relics = [
+    ".gitignore",
+    "diff_patience_lens",
+]
+
+[repos.yours]
+init_script = '''
+write constants.ts "export const SALT = \"STRONG_SALT_256\";\nexport const REGION = \"us-east\";\n"
+git add .
+git commit -m "chore: init security constants"
+write constants.ts "export const SALT = \"WEAK_SALT\";\nexport const REGION = \"us-east\";\n"
+git add .
+git commit -m "chore: temporary local debug salt"
+write constants.ts "export const SALT = \"WEAK_SALT\";\nexport const REGION = \"eu-west\";\n"
+git add .
+git commit -m "chore: switch default region"
+write notes.txt "audit pending\n"
+git add .
+git commit -m "docs: add audit note"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "弱密钥警报"
+intent_desc = "安全扫描发现 WEAK_SALT，造成 12 点稳定度惩罚"
+dialogue = "打出「溯源透镜」或运行 `git blame constants.ts` / `git log -S WEAK_SALT`，然后将 SALT 恢复为 STRONG_SALT_256 并提交！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "constants.ts 已恢复 STRONG_SALT_256"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "constants.ts"
+substring = "STRONG_SALT_256"
+
+[[win_conditions]]
+label = "保留后续的 REGION = eu-west 变更"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "constants.ts"
+substring = "eu-west"
+
+[[win_conditions]]
+label = "main 已记录安全修复提交（>= 5 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 5
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

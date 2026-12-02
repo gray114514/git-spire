@@ -1,0 +1,282 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/inspector/local_repo_scene.gd" id="1_inspector"]
+[ext_resource type="Script" path="res://scenes/battle/dag_canvas.gd" id="2_dag"]
+[ext_resource type="Script" path="res://scenes/xray/xray_canvas.gd" id="3_xray"]
+
+[node name="LocalRepoScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_inspector")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0431373, 0.0509804, 0.0627451, 1)
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopBarPanel" type="PanelContainer" parent="RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TopBarHBox" type="HBoxContainer" parent="RootVBox/TopBarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleVBox" type="VBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="HeaderIndexLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "LOCAL REPOSITORY INSPECTOR // READ-ONLY"
+
+[node name="ReadOnlyBadgeLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "READ-ONLY · ZERO WRITES"
+
+[node name="TopSep1" type="ColorRect" parent="RootVBox/TopBarPanel/TopBarHBox"]
+custom_minimum_size = Vector2(1, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="RepoPathLineEdit" type="LineEdit" parent="RootVBox/TopBarPanel/TopBarHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+placeholder_text = "输入本机任意 Git 仓库绝对路径（只读挂载，绝不写入 .git）"
+caret_blink = false
+
+[node name="LoadRepoButton" type="Button" parent="RootVBox/TopBarPanel/TopBarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(128, 32)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "载入只读仓库 ▸"
+
+[node name="XRayToggleButton" type="Button" parent="RootVBox/TopBarPanel/TopBarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(126, 32)
+layout_mode = 2
+size_flags_vertical = 4
+toggle_mode = true
+theme_override_font_sizes/font_size = 11
+text = "[ X-RAY 对象图 ]"
+
+[node name="BackToTitleButton" type="Button" parent="RootVBox/TopBarPanel/TopBarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 32)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ 返回主菜单 ]"
+
+[node name="TopHairline" type="ColorRect" parent="RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="CanvasColumn" type="VBoxContainer" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="SubTelemetryMargin" type="MarginContainer" parent="RootVBox/MainHBox/CanvasColumn"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="SubTelemetryHBox" type="HBoxContainer" parent="RootVBox/MainHBox/CanvasColumn/SubTelemetryMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CanvasModeLabel" type="Label" parent="RootVBox/MainHBox/CanvasColumn/SubTelemetryMargin/SubTelemetryHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "01 // SWIMLANE DAG · ZERO-FORK GIX READ-ONLY SNAPSHOT"
+clip_text = true
+
+[node name="PerfTelemetryLabel" type="Label" parent="RootVBox/MainHBox/CanvasColumn/SubTelemetryMargin/SubTelemetryHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "PARSE+LAYOUT: -- us"
+horizontal_alignment = 2
+
+[node name="CanvasStack" type="Control" parent="RootVBox/MainHBox/CanvasColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+clip_contents = true
+
+[node name="DagCanvas" type="Control" parent="RootVBox/MainHBox/CanvasColumn/CanvasStack"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_dag")
+
+[node name="XRayCanvas" type="Control" parent="RootVBox/MainHBox/CanvasColumn/CanvasStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_xray")
+
+[node name="RightDivider" type="ColorRect" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="RightTelemetryColumn" type="MarginContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(328, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightTelemetryColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="RightIndexLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "02 // COMMIT & REF TELEMETRY"
+
+[node name="StatusBannerPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StatusVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/StatusBannerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="RepoNameLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/StatusBannerPanel/StatusVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "READY · 请输入仓库路径"
+clip_text = true
+
+[node name="RepoSummaryLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/StatusBannerPanel/StatusVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "HEAD: -- · 0 COMMITS · 0 REFS"
+autowrap_mode = 3
+
+[node name="SelectedCommitPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SelectedVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/SelectedCommitPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SelectedHeaderLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/SelectedCommitPanel/SelectedVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "INSPECTED OBJECT"
+
+[node name="CommitOidLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/SelectedCommitPanel/SelectedVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "OID: --"
+clip_text = true
+
+[node name="CommitAuthorLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/SelectedCommitPanel/SelectedVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "AUTHOR: --"
+clip_text = true
+
+[node name="CommitSummaryLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/SelectedCommitPanel/SelectedVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "点击画布中的任意提交或 X-Ray 对象查看详情。"
+autowrap_mode = 3
+
+[node name="RefsTitleLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "03 // REFS & BRANCHES"
+
+[node name="RefsScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="RefsListVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox/RefsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="FooterHintLabel" type="Label" parent="RootVBox/MainHBox/RightTelemetryColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "只读安全保障：仅调用 gix::open 内存直读，无任何工作区/对象库写入。"
+autowrap_mode = 3

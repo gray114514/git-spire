@@ -1,0 +1,95 @@
+[meta]
+id = "act3_01_bisect_regression"
+act = 3
+floor = 1
+kind = "normal"
+title = "二分探针 · 定位崩溃元凶"
+enemy_name = "隐匿回归虫"
+enemy_dialogue = "过去 10 条提交里有一条悄悄把 TIMEOUT_MS 改成了 0，导致服务启动即超时！启动 `git bisect` 快速定位该提交，然后用 `git revert` 安全修复！"
+par_turns = 5
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "bisect_probe",
+    "revert",
+    "blame_lens",
+    "add_all",
+    "commit",
+    "switch_branch",
+]
+starting_relics = [
+    ".gitignore",
+    "bisect_automator",
+]
+
+[repos.yours]
+init_script = '''
+write service.ts "export const TIMEOUT_MS = 3000;\nexport const step = 1;\n"
+git add .
+git commit -m "chore: step 1 baseline"
+write step2.txt "ok\n"
+git add .
+git commit -m "chore: step 2"
+write step3.txt "ok\n"
+git add .
+git commit -m "chore: step 3"
+write step4.txt "ok\n"
+git add .
+git commit -m "chore: step 4"
+write service.ts "export const TIMEOUT_MS = 0;\nexport const step = 5;\n"
+git add .
+git commit -m "refactor: tweak timeout config"
+write step6.txt "ok\n"
+git add .
+git commit -m "chore: step 6"
+write step7.txt "ok\n"
+git add .
+git commit -m "chore: step 7"
+write step8.txt "ok\n"
+git add .
+git commit -m "chore: step 8"
+write step9.txt "ok\n"
+git add .
+git commit -m "chore: step 9"
+write step10.txt "ok\n"
+git add .
+git commit -m "chore: step 10"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "超时风暴"
+intent_desc = "服务持续因 TIMEOUT_MS = 0 崩溃，造成 12 点稳定度冲击"
+dialogue = "用 `git bisect` 找到修改 TIMEOUT_MS 的提交，结束 bisect（`git bisect reset`）后在 main 上安全 revert 或修复！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已退出二分状态并位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "service.ts 已恢复有效超时 TIMEOUT_MS = 3000"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "service.ts"
+substring = "TIMEOUT_MS = 3000"
+
+[[win_conditions]]
+label = "main 追加了修复提交（>= 11 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 11
+
+[[win_conditions]]
+label = "工作区干净且无未结束操作"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

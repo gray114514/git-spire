@@ -1,3 +1,4 @@
+pub mod bisect;
 pub mod layout;
 pub mod reader;
 pub mod sandbox;

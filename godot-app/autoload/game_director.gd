@@ -15,16 +15,21 @@ signal bridge_diff_ready(data: Dictionary)
 signal bridge_xray_ready(graph: Dictionary)
 signal bridge_rebase_plan_ready(plan: Dictionary)
 signal bridge_error_received(message: String)
+signal bridge_bisect_ready(bisect: Dictionary)
+signal local_repo_updated(snapshot: Dictionary, xray: Dictionary)
+signal workshop_packs_updated(packs: Array)
 
 const TITLE_SCENE_PATH: String = "res://scenes/title/title_scene.tscn"
 const MAP_SCENE_PATH: String = "res://scenes/map/spire_map_scene.tscn"
 const BATTLE_SCENE_PATH: String = "res://scenes/battle/battle_scene.tscn"
+const LOCAL_REPO_SCENE_PATH: String = "res://scenes/inspector/local_repo_scene.tscn"
 
 var _bridge: Node = null
-var _managed_mode: String = "none" # "none" | "campaign" | "quick_drill"
+var _managed_mode: String = "none" # "none" | "campaign" | "quick_drill" | "daily" | "sandbox" | "workshop" | "practice"
 var _cached_run_state: Dictionary = {}
 var _cached_snapshot: Dictionary = {}
 var _cached_battle_state: Dictionary = {}
+var _cached_bisect_state: Dictionary = {}
 var _pending_scene_path: String = ""
 
 
@@ -62,6 +67,14 @@ func get_cached_snapshot() -> Dictionary:
 
 func get_cached_battle_state() -> Dictionary:
 	return _cached_battle_state
+
+
+func get_cached_bisect_state() -> Dictionary:
+	return _cached_bisect_state
+
+
+func get_workshop_dir() -> String:
+	return OS.get_user_data_dir().path_join("workshop")
 
 
 func ensure_bridge() -> Node:
@@ -127,6 +140,73 @@ func start_quick_drill(encounter_id: String = "act2_hotfix_beast", seed_val: int
 		b.call("start_encounter", get_sandbox_dir(), get_data_dir(), encounter_id, seed_val, false)
 	goto_battle()
 
+
+
+func start_practice_encounter(encounter_id: String, seed_val: int = 20261203, pure_cli_mode: bool = false) -> void:
+	_managed_mode = "practice"
+	_cached_snapshot.clear()
+	_cached_battle_state.clear()
+	_cached_bisect_state.clear()
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"start_encounter"):
+		b.call("start_encounter", get_sandbox_dir(), get_data_dir(), encounter_id, seed_val, pure_cli_mode)
+	goto_battle()
+
+
+func start_daily_emergency(date_seed: int = 0, pure_cli_mode: bool = false) -> void:
+	_managed_mode = "daily"
+	_cached_snapshot.clear()
+	_cached_battle_state.clear()
+	_cached_bisect_state.clear()
+	var effective_seed: int = date_seed if date_seed > 0 else compute_today_date_seed()
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"start_daily_emergency"):
+		b.call("start_daily_emergency", get_sandbox_dir(), get_data_dir(), effective_seed, pure_cli_mode)
+	elif b != null and b.has_method(&"start_encounter"):
+		b.call("start_encounter", get_sandbox_dir(), get_data_dir(), "act2_hotfix_beast", effective_seed, pure_cli_mode)
+	goto_battle()
+
+
+func start_free_sandbox() -> void:
+	_managed_mode = "sandbox"
+	_cached_snapshot.clear()
+	_cached_battle_state.clear()
+	_cached_bisect_state.clear()
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"start_free_sandbox"):
+		b.call("start_free_sandbox", get_sandbox_dir(), get_data_dir())
+	elif b != null and b.has_method(&"init_demo_sandbox"):
+		b.call("init_demo_sandbox", get_sandbox_dir())
+	goto_battle()
+
+
+func open_local_repo_inspector() -> void:
+	_clear_modals()
+	_managed_mode = "none"
+	_change_scene_deferred(LOCAL_REPO_SCENE_PATH)
+
+
+func inspect_local_repo_readonly(repo_path: String, max_commits: int = 40) -> bool:
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"inspect_local_repo_readonly"):
+		return bool(b.call("inspect_local_repo_readonly", repo_path, max_commits))
+	return false
+
+
+func start_workshop_encounter(encounter_toml_path: String, seed_val: int = 20261203, pure_cli_mode: bool = false) -> void:
+	_managed_mode = "workshop"
+	_cached_snapshot.clear()
+	_cached_battle_state.clear()
+	_cached_bisect_state.clear()
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"start_workshop_encounter"):
+		b.call("start_workshop_encounter", get_sandbox_dir(), get_data_dir(), encounter_toml_path, seed_val, pure_cli_mode)
+	goto_battle()
+
+
+func compute_today_date_seed() -> int:
+	var d: Dictionary = Time.get_date_dict_from_system()
+	return int(d.get("year", 2026)) * 10000 + int(d.get("month", 12)) * 100 + int(d.get("day", 3))
 
 func select_map_node(node_id: String, pure_cli_mode: bool) -> void:
 	var b: Node = ensure_bridge()
@@ -295,6 +375,12 @@ func _connect_bridge_signals(b: Node) -> void:
 		b.connect(&"run_state_changed", _on_bridge_run_state)
 	if b.has_signal(&"bridge_error"):
 		b.connect(&"bridge_error", _on_bridge_error)
+	if b.has_signal(&"bisect_state_ready"):
+		b.connect(&"bisect_state_ready", _on_bridge_bisect_state)
+	if b.has_signal(&"local_repo_ready"):
+		b.connect(&"local_repo_ready", _on_bridge_local_repo)
+	if b.has_signal(&"workshop_packs_ready"):
+		b.connect(&"workshop_packs_ready", _on_bridge_workshop_packs)
 
 
 func _on_bridge_snapshot(json_str: String) -> void:
@@ -352,6 +438,26 @@ func _on_bridge_run_state(json_str: String) -> void:
 
 func _on_bridge_error(message: String) -> void:
 	bridge_error_received.emit(message)
+
+
+func _on_bridge_bisect_state(bisect_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(bisect_json)
+	if parsed is Dictionary:
+		_cached_bisect_state = parsed as Dictionary
+		bridge_bisect_ready.emit(_cached_bisect_state)
+
+
+func _on_bridge_local_repo(snapshot_json: String, xray_json: String) -> void:
+	var snap_parsed: Variant = JSON.parse_string(snapshot_json)
+	var xray_parsed: Variant = JSON.parse_string(xray_json)
+	if snap_parsed is Dictionary and xray_parsed is Dictionary:
+		local_repo_updated.emit(snap_parsed as Dictionary, xray_parsed as Dictionary)
+
+
+func _on_bridge_workshop_packs(packs_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(packs_json)
+	if parsed is Array:
+		workshop_packs_updated.emit(parsed as Array)
 
 
 func _build_offline_run_state(act: int, seed_val: int) -> Dictionary:

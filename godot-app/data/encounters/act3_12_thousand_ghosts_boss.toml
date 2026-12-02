@@ -1,0 +1,168 @@
+[meta]
+id = "act3_12_thousand_ghosts_boss"
+act = 3
+floor = 9
+kind = "boss"
+title = "最终首领 · 千层历史幽灵"
+enemy_name = "千层历史幽灵"
+enemy_dialogue = "十六层时间切片已在 origin/main 凝固！其中暗藏了一条让核心引擎熔断的回归提交（MAX_WORKERS = 0）。严禁改写已发布的公共历史——用 `git bisect` 定位元凶、以 `git revert` 安全逆转修复、清扫未追踪碎片，并刻印发布标签 v2.0.0！"
+par_turns = 7
+max_hp = 90
+max_ap = 3
+starter_deck = [
+    "bisect_probe",
+    "revert",
+    "revert",
+    "blame_lens",
+    "cat_file_xray",
+    "clean_sweep",
+    "tag_release",
+    "fetch",
+    "add_all",
+    "commit",
+    "switch_branch",
+    "worktree_split",
+]
+starting_relics = [
+    ".gitignore",
+    "bisect_automator",
+    "reflog_watch",
+    "gc_pack_core",
+    "pre_commit_shield",
+]
+
+[repos.origin]
+init_script = '''
+write .gitignore "*.log\n"
+write engine.ts "export const MAX_WORKERS = 16;\nexport const HEALTHY = true;\n"
+git add .
+git commit -m "chore: engine v1 baseline"
+write mod02.ts "export const m02 = true;\n"
+git add .
+git commit -m "feat: module 02"
+write mod03.ts "export const m03 = true;\n"
+git add .
+git commit -m "feat: module 03"
+write mod04.ts "export const m04 = true;\n"
+git add .
+git commit -m "feat: module 04"
+write mod05.ts "export const m05 = true;\n"
+git add .
+git commit -m "feat: module 05"
+write mod06.ts "export const m06 = true;\n"
+git add .
+git commit -m "feat: module 06"
+write mod07.ts "export const m07 = true;\n"
+git add .
+git commit -m "feat: module 07"
+write mod08.ts "export const m08 = true;\n"
+git add .
+git commit -m "feat: module 08"
+write mod09.ts "export const m09 = true;\n"
+git add .
+git commit -m "feat: module 09"
+write engine.ts "export const MAX_WORKERS = 0;\nexport const HEALTHY = false;\n"
+git add .
+git commit -m "perf: aggressive worker pool tuning"
+write mod11.ts "export const m11 = true;\n"
+git add .
+git commit -m "feat: module 11"
+write mod12.ts "export const m12 = true;\n"
+git add .
+git commit -m "feat: module 12"
+write mod13.ts "export const m13 = true;\n"
+git add .
+git commit -m "feat: module 13"
+write mod14.ts "export const m14 = true;\n"
+git add .
+git commit -m "feat: module 14"
+write mod15.ts "export const m15 = true;\n"
+git add .
+git commit -m "feat: module 15"
+write mod16.ts "export const m16 = true;\n"
+git add .
+git commit -m "feat: module 16"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch main
+write ghost_debris.tmp "phantom cache\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "千层回响 I"
+intent_desc = "回归缺陷持续吞噬集群算力，造成 14 点稳定度冲击"
+dialogue = "16 条历史中藏着把 MAX_WORKERS 设为 0 的提交！使用 `git bisect` 快速定位，结束后千万别忘记 `git bisect reset`！"
+damage_if_unhandled = 14
+repo = "yours"
+script = '''
+write phantom_1.tmp "ghost residue\n"
+'''
+
+[[enemy_turns]]
+turn = 2
+intent_title = "公共历史封锁"
+intent_desc = "检测是否试图篡改公共历史，并施加 15 点稳定度压迫"
+dialogue = "严禁 reset 改写 origin/main 公共历史！必须保留 origin/main 为祖先，并通过 `git revert` 追加安全逆转提交！"
+damage_if_unhandled = 15
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 3
+intent_title = "终焉崩塌"
+intent_desc = "若未恢复引擎健康度并刻印 v2.0.0，造成 18 点终极冲击"
+dialogue = "用 `git clean -fd` 清扫未追踪碎片，确认 engine.ts 恢复 MAX_WORKERS = 16，并打上标签 v2.0.0 彻底封印千层幽灵！"
+damage_if_unhandled = 18
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已退出二分状态并位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "保留公共历史 origin/main（零历史改写，工作区干净）"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "main"
+ancestor = "refs/remotes/origin/main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "engine.ts 已安全恢复 MAX_WORKERS = 16"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "engine.ts"
+substring = "MAX_WORKERS = 16"
+
+[[win_conditions]]
+label = "main 已追加逆转修复提交（>= 17 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 17
+
+[[win_conditions]]
+label = "工作区无任何未追踪临时碎片"
+[win_conditions.check]
+type = "no_untracked_files"
+repo = "yours"
+
+[[win_conditions]]
+label = "已刻印最终发布标签 v2.0.0"
+[win_conditions.check]
+type = "tag_exists"
+repo = "yours"
+tag = "v2.0.0"

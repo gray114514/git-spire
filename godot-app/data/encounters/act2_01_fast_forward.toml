@@ -1,0 +1,72 @@
+[meta]
+id = "act2_01_fast_forward"
+act = 2
+floor = 1
+kind = "normal"
+title = "快进合流 · 零分叉推进"
+enemy_name = "合并门禁守卫"
+enemy_dialogue = "feat/metrics 已经完成验证，main 在此期间没有任何新提交。切回 main 并通过 fast-forward 将 feat/metrics 干净合入！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "merge",
+    "add_all",
+    "commit",
+    "fetch",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "default_branch_seal",
+]
+
+[repos.yours]
+init_script = '''
+write app.ts "export const app = \"v1\";\n"
+git add .
+git commit -m "chore: init app"
+git switch -c feat/metrics
+write metrics.ts "export const latencyMs = 12;\n"
+git add .
+git commit -m "feat: add metrics collector"
+write metrics.ts "export const latencyMs = 8;\nexport const enabled = true;\n"
+git add .
+git commit -m "feat: optimize metrics latency"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "滞后警告"
+intent_desc = "若 main 仍未快进吸收 feat/metrics，触发发布延迟惩罚 8 点稳定度"
+dialogue = "切回 main 后执行 `git merge --ff-only feat/metrics` 或 `git merge feat/metrics`，保持严格线性历史！"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "feat/metrics 已完全合入 main"
+[win_conditions.check]
+type = "branch_merged_into"
+repo = "yours"
+branch = "feat/metrics"
+into = "main"
+
+[[win_conditions]]
+label = "main 为 feat/metrics 的线性快进历史且工作区干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "main"
+ancestor = "feat/metrics"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true

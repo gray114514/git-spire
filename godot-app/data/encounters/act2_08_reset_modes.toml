@@ -1,0 +1,76 @@
+[meta]
+id = "act2_08_reset_modes"
+act = 2
+floor = 7
+kind = "normal"
+title = "指针回退 · 软硬重置辨析"
+enemy_name = "状态机考官"
+enemy_dialogue = "你刚提交了两条混乱的本地提交（还没 push）。用 `git reset --soft` 或 `git reset --mixed` 回退指针保留代码修改，再重新整理成一条干净提交并带上规范信息！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "reset_soft",
+    "reset_mixed",
+    "add_all",
+    "commit",
+    "commit_amend",
+    "restore_staged",
+]
+starting_relics = [
+    ".gitignore",
+    "commit_msg_hook",
+]
+
+[repos.yours]
+init_script = '''
+write config.ts "export const timeout = 3000;\n"
+git add .
+git commit -m "chore: init config"
+write config.ts "export const timeout = 5000;\n"
+git add .
+git commit -m "wip 1"
+write retry.ts "export const maxRetries = 3;\n"
+git add .
+git commit -m "wip 2"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "提交审计"
+intent_desc = "检测到零散 wip 提交，扣除 10 点稳定度"
+dialogue = "用 `git reset --soft HEAD~2` 回退指针但保留暂存内容，再重新 `git commit` 打包为 1 条提交！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "main 分支提交数压缩至 2 条"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+max_commits = 2
+
+[[win_conditions]]
+label = "config.ts 保留 timeout = 5000"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "config.ts"
+substring = "5000"
+
+[[win_conditions]]
+label = "retry.ts 保留 maxRetries = 3"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "retry.ts"
+substring = "maxRetries = 3"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

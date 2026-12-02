@@ -1,0 +1,81 @@
+[meta]
+id = "act2_05_interactive_squash"
+act = 2
+floor = 5
+kind = "normal"
+title = "历史雕塑 · 压缩 WIP 碎片"
+enemy_name = "代码审查铁面官"
+enemy_dialogue = "feat/parser 里塞满了 wip、typo、temp 垃圾提交！用交互式变基 `rebase -i` 或 `reset --soft` + `commit` 把它们整理成不超过 3 条的精炼线性提交！"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "rebase",
+    "reset_soft",
+    "commit",
+    "commit_amend",
+    "add_all",
+    "switch_branch",
+    "merge_squash",
+]
+starting_relics = [
+    ".gitignore",
+    "reflog_watch",
+]
+
+[repos.yours]
+init_script = '''
+write parser.ts "export const parse = (s: string) => s;\n"
+git add .
+git commit -m "chore: init parser"
+git switch -c feat/parser
+write parser.ts "export const parse = (s: string) => s.trim();\n"
+git add .
+git commit -m "wip: trim input"
+write junk.tmp "temporary scratch\n"
+git add .
+git commit -m "oops: temp junk"
+rm junk.tmp
+git add -A
+git commit -m "wip: remove junk"
+write parser.ts "export const parse = (s: string) => s.trim().toLowerCase();\n"
+git add .
+git commit -m "wip: lowercase"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "PR 驳回"
+intent_desc = "提交记录过于零碎，扣除 10 点稳定度"
+dialogue = "用 `git rebase -i main`（或 `git reset --soft main` 后重新提交）将 feat/parser 压缩至 <= 3 条提交！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "feat/parser 线性派生自 main 且工作区干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/parser"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "feat/parser 提交总数精简至 2~3 条"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/parser"
+min_commits = 2
+max_commits = 3
+
+[[win_conditions]]
+label = "parser.ts 保留完整的 trim + toLowerCase 功能"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "parser.ts"
+substring = "toLowerCase"

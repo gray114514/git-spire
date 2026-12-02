@@ -1,0 +1,64 @@
+[meta]
+id = "act3_08_plumbing_blob_tree"
+act = 3
+floor = 7
+kind = "normal"
+title = "内核解剖 · Plumbing 对象模型"
+enemy_name = "对象库看守者"
+enemy_dialogue = "打开 X-Ray 透视或使用 `git cat-file -p`、`git hash-object` 探索底层 Commit -> Tree -> Blob 对象链，然后创建 manifest.txt（包含 `plumbing=verified`）并提交固化！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "cat_file_xray",
+    "cat_file_xray",
+    "add_all",
+    "commit",
+    "tag_release",
+    "blame_lens",
+]
+starting_relics = [
+    ".gitignore",
+    "gc_pack_core",
+]
+
+[repos.yours]
+init_script = '''
+write kernel.txt "object_format=sha1\n"
+git add .
+git commit -m "chore: init object store"
+write tree_note.txt "commit -> tree -> blob\n"
+git add .
+git commit -m "docs: document object graph"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "校验和质询"
+intent_desc = "未完成对象核验与记录固化，扣除 10 点稳定度"
+dialogue = "可先用 `git cat-file -p HEAD` 查看底层树与父对象，然后写入 manifest.txt（含 plumbing=verified）并提交！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "manifest.txt 已记录 plumbing=verified"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "manifest.txt"
+substring = "plumbing=verified"
+
+[[win_conditions]]
+label = "main 已追加核验提交（>= 3 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 3
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

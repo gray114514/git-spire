@@ -8,6 +8,7 @@ use gix::ObjectId;
 use thiserror::Error;
 
 use crate::git::layout::{LayoutConfig, assign_layout};
+use crate::git::xray::{XRayGraph, read_xray_graph};
 use crate::snapshot::{
     CommitNode, FileStatus, FileStatusKind, HeadMode, HeadState, RefInfo, RefKind, RepoSnapshot,
     RepoState,
@@ -36,8 +37,93 @@ pub fn read_repo_snapshot(
     max_commits: usize,
     layout_config: LayoutConfig,
 ) -> Result<RepoSnapshot, GitReadError> {
-    let started = Instant::now();
+    read_repo_snapshot_with_options(
+        repo_path,
+        repo_id,
+        max_commits,
+        layout_config,
+        WorkdirScanOptions::sandbox(),
+    )
+}
 
+/// Strictly read-only inspection of ANY real Git repository on the host filesystem.
+///
+/// Opens the repository with `gix::open` (zero writes, zero mutations, zero child process forks),
+/// skips heavy build/dependency directories (`node_modules/`, `target/`, `.godot/`, etc.) and
+/// bounds workdir file reads so inspecting large real-world projects stays fast and low-memory.
+pub fn inspect_local_repo_readonly(
+    repo_path: &Path,
+    max_commits: usize,
+) -> Result<(RepoSnapshot, XRayGraph), GitReadError> {
+    let effective_commits = if max_commits == 0 { 64 } else { max_commits.min(256) };
+    let xray_commits = effective_commits.min(24);
+    let repo_id = repo_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("local_repo");
+
+    let snapshot = read_repo_snapshot_with_options(
+        repo_path,
+        repo_id,
+        effective_commits,
+        LayoutConfig::default(),
+        WorkdirScanOptions::readonly_host(),
+    )?;
+    let xray = read_xray_graph(repo_path, xray_commits)?;
+    Ok((snapshot, xray))
+}
+
+#[derive(Debug, Clone, Copy)]
+struct WorkdirScanOptions {
+    skip_heavy_dirs: bool,
+    max_files: usize,
+    max_file_bytes: u64,
+}
+
+impl WorkdirScanOptions {
+    const fn sandbox() -> Self {
+        Self {
+            skip_heavy_dirs: false,
+            max_files: 4096,
+            max_file_bytes: 16 * 1024 * 1024,
+        }
+    }
+
+    const fn readonly_host() -> Self {
+        Self {
+            skip_heavy_dirs: true,
+            max_files: 512,
+            max_file_bytes: 512 * 1024,
+        }
+    }
+}
+
+const HEAVY_IGNORED_DIRS: &[&str] = &[
+    "node_modules",
+    "target",
+    ".godot",
+    "dist",
+    "build",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".next",
+    ".nuxt",
+    ".cache",
+    "vendor",
+    "Pods",
+    ".gradle",
+];
+
+fn read_repo_snapshot_with_options(
+    repo_path: &Path,
+    repo_id: &str,
+    max_commits: usize,
+    layout_config: LayoutConfig,
+    scan_options: WorkdirScanOptions,
+) -> Result<RepoSnapshot, GitReadError> {
+    let started = Instant::now();
     let repo = gix::open(repo_path).map_err(|source| GitReadError::Open {
         path: repo_path.display().to_string(),
         source: Box::new(source),
@@ -102,7 +188,7 @@ pub fn read_repo_snapshot(
     }
 
     // 5. Compute 3-zone file status matrix (HEAD / Index / Workdir).
-    let files = read_three_zone_files(&repo, &head)?;
+    let files = read_three_zone_files(&repo, &head, scan_options)?;
 
     // 6. Run deterministic swimlane layout engine.
     let lane_labels = assign_layout(&mut commits, &refs, &head, layout_config);
@@ -307,6 +393,7 @@ fn collect_reflog_dangling_oids(
 fn read_three_zone_files(
     repo: &gix::Repository,
     head: &HeadState,
+    scan_options: WorkdirScanOptions,
 ) -> Result<Vec<FileStatus>, GitReadError> {
     // 1. Collect HEAD tree files -> blob OIDs.
     let mut head_blobs: HashMap<String, ObjectId> = HashMap::new();
@@ -335,7 +422,7 @@ fn read_three_zone_files(
     // 3. Collect Workdir files (fast recursive walk skipping `.git`).
     let mut workdir_files: HashMap<String, Vec<u8>> = HashMap::new();
     if let Some(workdir) = repo.workdir() {
-        walk_workdir(workdir, workdir, &mut workdir_files);
+        walk_workdir(workdir, workdir, scan_options, &mut workdir_files);
     }
 
     // 4. Union all paths deterministically.
@@ -358,14 +445,26 @@ fn read_three_zone_files(
 
     let mut statuses = Vec::with_capacity(all_paths.len());
     for path in all_paths.into_keys() {
+        if scan_options.skip_heavy_dirs && path_has_heavy_dir(&path) {
+            continue;
+        }
         let head_oid = head_blobs.get(&path).copied();
         let index_oid = index_blobs.get(&path).copied();
         let wd_bytes = workdir_files.get(&path);
 
         let in_head = head_oid.is_some();
         let in_index = index_oid.is_some() || conflicted_paths.contains(&path);
-        let in_workdir = wd_bytes.is_some();
-
+        // When capped in read-only host mode, avoid falsely marking skipped/oversized tracked
+        // files as Deleted by checking lightweight metadata existence on disk.
+        let in_workdir = if wd_bytes.is_some() {
+            true
+        } else if scan_options.skip_heavy_dirs
+            && let Some(wd) = repo.workdir()
+        {
+            wd.join(&path).exists()
+        } else {
+            false
+        };
         let status = if conflicted_paths.contains(&path) {
             FileStatusKind::Conflicted
         } else if !in_head && !in_index && in_workdir {
@@ -466,11 +565,28 @@ fn collect_tree_blobs(
     }
 }
 
-fn walk_workdir(root: &Path, dir: &Path, out: &mut HashMap<String, Vec<u8>>) {
+fn path_has_heavy_dir(rel_path: &str) -> bool {
+    rel_path
+        .split('/')
+        .any(|seg| HEAVY_IGNORED_DIRS.contains(&seg))
+}
+
+fn walk_workdir(
+    root: &Path,
+    dir: &Path,
+    options: WorkdirScanOptions,
+    out: &mut HashMap<String, Vec<u8>>,
+) {
+    if out.len() >= options.max_files {
+        return;
+    }
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
+        if out.len() >= options.max_files {
+            break;
+        }
         let path = entry.path();
         let name = entry.file_name();
         if name == ".git" {
@@ -480,10 +596,22 @@ fn walk_workdir(root: &Path, dir: &Path, out: &mut HashMap<String, Vec<u8>>) {
             continue;
         };
         if ft.is_dir() {
-            walk_workdir(root, &path, out);
+            if options.skip_heavy_dirs
+                && name
+                    .to_str()
+                    .is_some_and(|s| HEAVY_IGNORED_DIRS.contains(&s))
+            {
+                continue;
+            }
+            walk_workdir(root, &path, options, out);
         } else if ft.is_file()
             && let Ok(rel) = path.strip_prefix(root)
         {
+            if let Ok(meta) = entry.metadata()
+                && meta.len() > options.max_file_bytes
+            {
+                continue;
+            }
             let rel_str = rel.to_string_lossy().replace('\\', "/");
             if let Ok(bytes) = fs::read(&path) {
                 out.insert(rel_str, bytes);

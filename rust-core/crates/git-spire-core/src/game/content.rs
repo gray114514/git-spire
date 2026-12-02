@@ -294,6 +294,17 @@ pub struct EncounterDef {
     pub win_conditions: Vec<WinConditionDef>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EncounterSummary {
+    pub id: String,
+    pub act: u32,
+    pub floor: u32,
+    pub kind: String,
+    pub title: String,
+    pub enemy_name: String,
+    pub par_turns: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct ContentCatalog {
     pub cards: BTreeMap<String, CardDef>,
@@ -380,6 +391,31 @@ impl ContentCatalog {
             out.push(def);
         }
         Ok(out)
+    }
+
+    /// Lists compact metadata summaries for every authored encounter across Acts 1–3,
+    /// sorted by `(act, floor, id)`.
+    pub fn list_all_encounters(data_dir: &Path) -> Result<Vec<EncounterSummary>, ContentError> {
+        let mut encounters = Self::load_all_encounters(data_dir)?;
+        encounters.sort_by(|a, b| {
+            a.meta
+                .act
+                .cmp(&b.meta.act)
+                .then_with(|| a.meta.floor.cmp(&b.meta.floor))
+                .then_with(|| a.meta.id.cmp(&b.meta.id))
+        });
+        Ok(encounters
+            .into_iter()
+            .map(|e| EncounterSummary {
+                id: e.meta.id,
+                act: e.meta.act,
+                floor: e.meta.floor,
+                kind: e.meta.kind,
+                title: e.meta.title,
+                enemy_name: e.meta.enemy_name,
+                par_turns: e.meta.par_turns,
+            })
+            .collect())
     }
 
     pub fn card(&self, id: &str) -> Result<&CardDef, ContentError> {

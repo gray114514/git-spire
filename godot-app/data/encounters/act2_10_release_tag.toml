@@ -1,0 +1,69 @@
+[meta]
+id = "act2_10_release_tag"
+act = 2
+floor = 8
+kind = "normal"
+title = "里程碑刻印 · 冻结发布标签"
+enemy_name = "发版协调官"
+enemy_dialogue = "发布候选提交已经就绪，但版本号还未更新提交，也未打上不可变的 v2.0.0 标签。提交 release.txt 变更并刻印标签 v2.0.0！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_all",
+    "commit",
+    "tag_release",
+    "restore_wd",
+    "switch_branch",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "default_branch_seal",
+]
+
+[repos.yours]
+init_script = '''
+write release.txt "version=1.9.0\n"
+git add .
+git commit -m "chore: v1.9.0"
+write release.txt "version=2.0.0\nstatus=ready\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "发版窗口倒计时"
+intent_desc = "未完成打标与封版，扣除 10 点稳定度"
+dialogue = "先暂存并提交 release.txt，再打出「里程碑刻印」创建标签 v2.0.0！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "标签 v2.0.0 已创建"
+[win_conditions.check]
+type = "tag_exists"
+repo = "yours"
+tag = "v2.0.0"
+
+[[win_conditions]]
+label = "release.txt 已更新为 version=2.0.0"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "release.txt"
+substring = "version=2.0.0"
+
+[[win_conditions]]
+label = "main 至少包含 2 条提交"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

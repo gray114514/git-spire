@@ -1,0 +1,63 @@
+[meta]
+id = "act3_05_hook_sentinel"
+act = 3
+floor = 5
+kind = "normal"
+title = "钩子哨兵 · 提交规范校验"
+enemy_name = "Commit-Msg 哨兵"
+enemy_dialogue = "所有进入主干的提交都必须遵循 Conventional Commits 规范（以 `feat:` 或 `fix:` 开头）！将暂存区外的 gateway.ts 修复提交，并确保最新提交信息包含 `fix:`！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "add_all",
+    "commit",
+    "commit_amend",
+    "restore_staged",
+    "restore_wd",
+    "blame_lens",
+]
+starting_relics = [
+    ".gitignore",
+    "commit_msg_hook",
+    "pre_commit_shield",
+]
+
+[repos.yours]
+init_script = '''
+write gateway.ts "export const retries = 0;\n"
+git add .
+git commit -m "chore: init gateway"
+write gateway.ts "export const retries = 3;\nexport const backoff = true;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "规范拦截"
+intent_desc = "未按规范提交修复，扣除 12 点稳定度"
+dialogue = "在终端执行 `git add gateway.ts && git commit -m \"fix: enable gateway retries\"`（或提交后用 `--amend` 修订信息）！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "最新提交信息符合规范（包含 fix:）"
+[win_conditions.check]
+type = "commit_message_contains"
+repo = "yours"
+branch = "main"
+substring = "fix:"
+
+[[win_conditions]]
+label = "gateway.ts 已固化 backoff = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "gateway.ts"
+substring = "backoff = true"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

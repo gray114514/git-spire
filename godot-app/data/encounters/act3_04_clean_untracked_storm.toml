@@ -1,0 +1,66 @@
+[meta]
+id = "act3_04_clean_untracked_storm"
+act = 3
+floor = 4
+kind = "normal"
+title = "清道夫行动 · 扫除未追踪风暴"
+enemy_name = "构建碎片风暴"
+enemy_dialogue = "失控的构建脚本在工作区散落了大量未追踪缓存目录和残片文件！使用「清道夫」（`git clean -fd`）彻底清扫未追踪垃圾，但必须完整保留已追踪的 app.config！"
+par_turns = 2
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "clean_sweep",
+    "clean_sweep",
+    "restore_wd",
+    "add_all",
+    "commit",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "gc_pack_core",
+]
+
+[repos.yours]
+init_script = '''
+write app.config "service=spire\nmode=prod\n"
+git add .
+git commit -m "chore: init tracked app config"
+write build_junk_1.o "binary debris\n"
+write build_junk_2.o "binary debris\n"
+mkdir tmp_cache/nested
+write tmp_cache/nested/dump.bin "untracked dump\n"
+write scratch_notes.bak "leftover\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "磁盘膨胀"
+intent_desc = "未追踪构建碎片持续堆积，造成 12 点稳定度损耗"
+dialogue = "先用 `git clean -nd` 预览，再打出「清道夫」（`git clean -fd`）瞬间清空未追踪碎片！"
+damage_if_unhandled = 12
+repo = "yours"
+script = '''
+write build_junk_3.o "more debris\n"
+'''
+
+[[win_conditions]]
+label = "工作区无任何未追踪文件"
+[win_conditions.check]
+type = "no_untracked_files"
+repo = "yours"
+
+[[win_conditions]]
+label = "已追踪配置文件 app.config 完好无损"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "app.config"
+substring = "mode=prod"
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

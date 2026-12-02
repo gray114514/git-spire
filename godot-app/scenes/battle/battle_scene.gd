@@ -52,6 +52,11 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var dag_header_label: Label = %DagHeaderLabel
 @onready var timing_badge_label: Label = %TimingBadgeLabel
 @onready var dag_canvas: DagCanvas = %DagCanvas
+@onready var bisect_action_strip: PanelContainer = %BisectActionStrip
+@onready var bisect_status_label: Label = %BisectStatusLabel
+@onready var bisect_good_button: Button = %BisectGoodButton
+@onready var bisect_bad_button: Button = %BisectBadButton
+@onready var bisect_reset_button: Button = %BisectResetButton
 
 @onready var adversary_index_label: Label = %AdversaryIndexLabel
 @onready var intent_panel: PanelContainer = %IntentPanel
@@ -240,6 +245,9 @@ func _connect_ui_signals() -> void:
 	conflict_cta_button.pressed.connect(func() -> void: open_conflict_modal_for_path(_first_conflicted_path))
 	rebase_continue_button.pressed.connect(_dispatch_git_command.bind("git rebase --continue"))
 
+	bisect_good_button.pressed.connect(_dispatch_git_command.bind("git bisect good"))
+	bisect_bad_button.pressed.connect(_dispatch_git_command.bind("git bisect bad"))
+	bisect_reset_button.pressed.connect(_dispatch_git_command.bind("git bisect reset"))
 	toggle_pty_button.pressed.connect(_on_toggle_pty_pressed)
 	pty_drawer.collapse_requested.connect(_set_pty_expanded.bind(false))
 	pty_drawer.macro_requested.connect(_on_pty_macro_requested)
@@ -297,6 +305,8 @@ func _init_rust_bridge() -> void:
 			_bridge.connect("xray_graph_ready", _on_bridge_xray_graph_ready)
 		if _bridge.has_signal(&"rebase_plan_ready"):
 			_bridge.connect("rebase_plan_ready", _on_bridge_rebase_plan_ready)
+		if _bridge.has_signal(&"bisect_state_ready"):
+			_bridge.connect("bisect_state_ready", _on_bridge_bisect_state_ready)
 
 		var data_dir: String = ProjectSettings.globalize_path("res://data")
 		var repo_path: Variant = _bridge.call(
@@ -329,6 +339,8 @@ func _bind_director_bridge(director: Node) -> void:
 	director.connect(&"bridge_xray_ready", _show_xray_overlay)
 	director.connect(&"bridge_rebase_plan_ready", _show_rebase_editor_modal)
 	director.connect(&"bridge_error_received", _on_bridge_error)
+	if director.has_signal(&"bridge_bisect_ready"):
+		director.connect(&"bridge_bisect_ready", apply_bisect_state_dict)
 
 	var snap: Variant = director.call("get_cached_snapshot")
 	if snap is Dictionary and not (snap as Dictionary).is_empty():
@@ -341,6 +353,10 @@ func _bind_director_bridge(director: Node) -> void:
 		_apply_battle_state_dict(state as Dictionary)
 	elif not _bridge_connected:
 		_apply_battle_state_dict(_build_fallback_battle_state())
+	if director.has_method(&"get_cached_bisect_state"):
+		var bisect_cached: Variant = director.call("get_cached_bisect_state")
+		if bisect_cached is Dictionary and not (bisect_cached as Dictionary).is_empty():
+			apply_bisect_state_dict(bisect_cached as Dictionary)
 
 
 func _disconnect_director_signals(director: Node) -> void:
@@ -360,6 +376,8 @@ func _disconnect_director_signals(director: Node) -> void:
 		director.disconnect(&"bridge_rebase_plan_ready", _show_rebase_editor_modal)
 	if director.is_connected(&"bridge_error_received", _on_bridge_error):
 		director.disconnect(&"bridge_error_received", _on_bridge_error)
+	if director.has_signal(&"bridge_bisect_ready") and director.is_connected(&"bridge_bisect_ready", apply_bisect_state_dict):
+		director.disconnect(&"bridge_bisect_ready", apply_bisect_state_dict)
 
 
 func _on_director_command_finished(out: Dictionary) -> void:
@@ -440,6 +458,31 @@ func _on_bridge_rebase_plan_ready(plan_json: String) -> void:
 	var parsed: Variant = JSON.parse_string(plan_json)
 	if parsed is Dictionary:
 		_show_rebase_editor_modal(parsed as Dictionary)
+
+
+func _on_bridge_bisect_state_ready(bisect_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(bisect_json)
+	if parsed is Dictionary:
+		apply_bisect_state_dict(parsed as Dictionary)
+
+
+func apply_bisect_state_dict(bisect: Dictionary) -> void:
+	var active: bool = bool(bisect.get("active", false))
+	var remaining: int = int(bisect.get("remaining_candidates", 0))
+	var current_oid: String = str(bisect.get("current_oid", ""))
+	var culprit_oid: String = str(bisect.get("culprit_oid", ""))
+	if active:
+		dag_canvas.set_bisect_state(bisect)
+		bisect_action_strip.visible = true
+		if not culprit_oid.is_empty():
+			bisect_status_label.text = "BISECT LOCATED · 罪魁提交 %s · 剩余候选 %d" % [culprit_oid.left(7), remaining]
+		elif not current_oid.is_empty():
+			bisect_status_label.text = "BISECT ACTIVE · 剩余候选 %d · PROBE %s" % [remaining, current_oid.left(7)]
+		else:
+			bisect_status_label.text = "BISECT ACTIVE · 剩余候选 %d" % remaining
+	else:
+		dag_canvas.clear_bisect_state()
+		bisect_action_strip.visible = false
 func _on_bridge_completions_ready(_completions_json: String) -> void:
 	# Synchronous return value of request_completions handles immediate Tab UX cleanly.
 	pass
@@ -573,6 +616,14 @@ func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 		_trigger_conflict_glitch_burst()
 		_play_sfx(&"play_conflict_glitch")
 	_had_conflicts_last_snapshot = has_conflicts_now
+	# Auto-refresh or clear Bisect UI whenever snapshot repo_state transitions.
+	var snap_repo_state: String = str(snapshot.get("repo_state", "clean")).to_lower()
+	if snap_repo_state == "bisecting":
+		if _bridge != null and _bridge.has_method(&"request_bisect_state"):
+			_bridge.call("request_bisect_state")
+	elif bisect_action_strip.visible:
+		dag_canvas.clear_bisect_state()
+		bisect_action_strip.visible = false
 	# Only synthesize fallback assertions when BattleEngine hasn't delivered authoritative ones.
 	var engine_assertions: Variant = _last_battle_state.get("assertions", [])
 	if not (engine_assertions is Array) or (engine_assertions as Array).is_empty():
@@ -1272,8 +1323,10 @@ func _on_map_pressed() -> void:
 	var director: Node = _get_game_director()
 	if director != null and bool(director.call("is_in_campaign_run")):
 		director.call("goto_map")
+	elif director != null and bool(director.call("is_battle_managed")):
+		director.call("goto_title")
 	else:
-		pty_drawer.append_system_line("快速演练模式未绑定战役路线图；从主菜单启动新战役以进入 Spire Map。")
+		pty_drawer.append_system_line("独立演练模式未绑定战役路线图；从主菜单启动战役或扩展模式。")
 
 
 func _on_deck_pressed() -> void:
@@ -1407,13 +1460,15 @@ func _build_relic_rail_from_state(relics: Array) -> void:
 func _build_ap_bars(current_ap: int, max_ap: int) -> void:
 	for child: Node in ap_bars_hbox.get_children():
 		child.queue_free()
-	ap_value_label.text = "%d/%d" % [current_ap, max_ap]
-	for i: int in range(max_ap):
+	var is_unlimited: bool = max_ap >= 50
+	ap_value_label.text = "∞" if is_unlimited else ("%d/%d" % [current_ap, max_ap])
+	var visual_bars: int = 5 if is_unlimited else clampi(max_ap, 1, 10)
+	for i: int in range(visual_bars):
 		var bar := ColorRect.new()
 		bar.custom_minimum_size = Vector2(0.0, 6.0)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.color = FuiThemeBuilder.ACCENT_ACTION if i < current_ap else Color("232a35")
+		bar.color = FuiThemeBuilder.ACCENT_SYSTEM if is_unlimited else (FuiThemeBuilder.ACCENT_ACTION if i < current_ap else Color("232a35"))
 		ap_bars_hbox.add_child(bar)
 
 
@@ -1650,6 +1705,17 @@ func _apply_fui_styling() -> void:
 	rebase_continue_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 	rebase_continue_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
+	# Bisect Action Strip (top of DAG)
+	var bisect_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("16120e"), FuiThemeBuilder.ACCENT_ACTION, 1, 12, 4)
+	bisect_sb.border_width_left = 3
+	bisect_action_strip.add_theme_stylebox_override("panel", bisect_sb)
+	bisect_status_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	bisect_good_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("0d1c20"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 8, 3))
+	bisect_good_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	bisect_bad_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("221015"), FuiThemeBuilder.ACCENT_DANGER, 1, 8, 3))
+	bisect_bad_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+	bisect_reset_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("141820"), FuiThemeBuilder.BORDER_FOCUS, 1, 8, 3))
+	bisect_reset_button.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 	# Right adversary crimson intent box
 	var intent_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("160d10"), FuiThemeBuilder.ACCENT_DANGER, 1, 10, 7)
 	intent_box.border_width_left = 4

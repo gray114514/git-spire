@@ -1,0 +1,79 @@
+[meta]
+id = "act3_03_rerere_deja_vu"
+act = 3
+floor = 3
+kind = "normal"
+title = "既视感回响 · Rerere 冲突记忆"
+enemy_name = "重复冲突幻影"
+enemy_dialogue = "你的 feat/v2 轨道上连续两条提交都触碰了 schema.ts 的版本字段！启用 `rerere` 记忆，把 feat/v2 干净变基到 main 上！"
+par_turns = 4
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "rebase",
+    "rebase",
+    "add_all",
+    "commit",
+    "switch_branch",
+    "restore_wd",
+]
+starting_relics = [
+    ".gitignore",
+    "rerere",
+]
+
+[repos.yours]
+init_script = '''
+git config rerere.enabled true
+write schema.ts "export const SCHEMA_VER = 1;\nexport const STRICT = false;\n"
+git add .
+git commit -m "chore: schema v1"
+git switch -c feat/v2
+write schema.ts "export const SCHEMA_VER = 2;\nexport const STRICT = false;\n"
+git add .
+git commit -m "feat: bump schema to v2"
+write schema.ts "export const SCHEMA_VER = 2;\nexport const STRICT = true;\n"
+git add .
+git commit -m "feat: enable strict schema"
+git switch main
+write schema.ts "export const SCHEMA_VER = 1;\nexport const STRICT = false;\nexport const AUDITED = true;\n"
+git add .
+git commit -m "hotfix: mark schema audited"
+git switch feat/v2
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "既视冲突"
+intent_desc = "相同冲突再次爆发，造成 12 点稳定度打击"
+dialogue = "仓库已启用 rerere.enabled=true，把 feat/v2 线性变基至 main 并确保保留 STRICT = true 与 AUDITED = true！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "feat/v2 线性变基至 main 且工作区干净无冲突"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/v2"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "schema.ts 保留 STRICT = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "schema.ts"
+substring = "STRICT = true"
+
+[[win_conditions]]
+label = "schema.ts 保留 AUDITED = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "schema.ts"
+substring = "AUDITED = true"

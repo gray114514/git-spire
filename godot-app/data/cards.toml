@@ -411,3 +411,203 @@ retain = true
 exhaust = false
 unplayable = true
 description = "不可打出。HEAD 未指向任何本地分支，新提交有丢失风险；用 switch -c 建分支或切回分支后消散。"
+
+[[card]]
+id = "revert"
+name = "安全逆转"
+kind = "attack"
+rarity = "uncommon"
+cost = 1
+command_template = "git revert --no-edit {target}"
+target_types = ["commit"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "生成一条反向补丁提交安全撤销目标提交，不改写已发布的公共历史。"
+
+[card.upgrade]
+name = "安全逆转+"
+cost = 0
+command_template = "git revert --no-edit {target}"
+description = "0 AP 生成一条反向补丁提交安全撤销目标提交，零重写修复线上事故。"
+
+[[card]]
+id = "reset_hard"
+name = "深渊抹除"
+kind = "attack"
+rarity = "rare"
+cost = 2
+command_template = "git reset --hard {target}"
+target_types = ["commit"]
+preview_mode = "reset_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "将分支指针、暂存区与工作区强制重置至目标提交（原提交退入 reflog 幽灵轨）。"
+
+[card.upgrade]
+name = "深渊抹除+"
+cost = 1
+command_template = "git reset --hard {target}"
+description = "1 AP 将指针与工作区彻底重置至目标提交，快速回退本地失控变更。"
+
+[[card]]
+id = "merge_squash"
+name = "压缩合流"
+kind = "attack"
+rarity = "uncommon"
+cost = 2
+command_template = "git merge --squash {target}"
+target_types = ["branch", "remote_branch"]
+preview_mode = "merge_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "将目标分支的所有改动压缩汇总到当前暂存区，便于整理为单条干净提交。"
+
+[card.upgrade]
+name = "压缩合流+"
+cost = 1
+command_template = "git merge --squash {target}"
+description = "1 AP 将目标分支改动压缩进暂存区，彻底消除零碎中间历史。"
+
+[[card]]
+id = "rebase_onto"
+name = "精准移植"
+kind = "attack"
+rarity = "rare"
+cost = 2
+command_template = "git rebase --onto {target} main HEAD"
+target_types = ["commit", "branch", "remote_branch"]
+preview_mode = "rebase_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "使用 --onto 将当前子分支相对 main 的增量提交精准移植到目标基底之上。"
+
+[card.upgrade]
+name = "精准移植+"
+cost = 1
+command_template = "git rebase --onto {target} main HEAD"
+description = "1 AP 执行精准子分支移植，干净剥离旧父分支的冗余依赖。"
+
+[[card]]
+id = "tag_release"
+name = "里程碑刻印"
+kind = "skill"
+rarity = "common"
+cost = 0
+command_template = "git tag v2.0.0"
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "0 AP 为当前 HEAD 提交打上不可变版本标签 v2.0.0，锁定发布里程碑。"
+
+[card.upgrade]
+name = "里程碑刻印+"
+cost = 0
+command_template = "git tag -a v2.0.0 -m \"release: v2.0.0\""
+description = "0 AP 创建带完整发布说明的附注标签（Annotated Tag），规范版本交付。"
+
+[[card]]
+id = "bisect_probe"
+name = "二分探针"
+kind = "skill"
+rarity = "uncommon"
+cost = 1
+command_template = "git bisect start HEAD HEAD~4"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "启动二进制折半排查，在多条提交中以 O(log N) 步数锁定引入缺陷的罪魁祸首。"
+
+[card.upgrade]
+name = "二分探针+"
+cost = 0
+command_template = "git bisect start HEAD HEAD~8"
+description = "0 AP 启动更宽范围的二分定位会话，快速覆盖长历史区间。"
+
+[[card]]
+id = "blame_lens"
+name = "溯源透镜"
+kind = "skill"
+rarity = "common"
+cost = 0
+command_template = "git blame {target}"
+target_types = ["file"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "0 AP 逐行追溯目标文件的历史提交与作者，快速定位异常常量的引入来源。"
+
+[card.upgrade]
+name = "溯源透镜+"
+cost = 0
+command_template = "git blame -w -M {target}"
+description = "0 AP 忽略空白改动并追踪跨行移动，精准穿透重构迷雾锁定根源提交。"
+
+[[card]]
+id = "worktree_split"
+name = "平行工作区"
+kind = "power"
+rarity = "rare"
+cost = 1
+command_template = "git worktree list"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = true
+unplayable = false
+description = "列出并激活平行工作区能力，在不打断当前特性分支的情况下并行处理热修（消耗）。"
+
+[card.upgrade]
+name = "平行工作区+"
+cost = 0
+command_template = "git worktree list --porcelain"
+description = "0 AP 以机器可读格式检视全部并行工作区状态，零切换成本应对紧急故障（消耗）。"
+
+[[card]]
+id = "clean_sweep"
+name = "清道夫"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git clean -fd"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "彻底清扫工作区中所有未追踪的临时文件与空目录，保留已追踪源码完好无损。"
+
+[card.upgrade]
+name = "清道夫+"
+cost = 0
+command_template = "git clean -fd"
+description = "0 AP 一键清除全部未追踪构建碎片，瞬间恢复纯净工作区。"
+
+[[card]]
+id = "cat_file_xray"
+name = "内核解剖"
+kind = "skill"
+rarity = "uncommon"
+cost = 0
+command_template = "git cat-file -p {target}"
+target_types = ["commit"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "0 AP 直接解码 .git/objects 底层对象内容，透视 Commit -> Tree -> Blob 真实结构。"
+
+[card.upgrade]
+name = "内核解剖+"
+cost = 0
+command_template = "git cat-file -p {target}"
+description = "0 AP 深入解剖任意底层 Git 对象及其父节点引用，辅助 X-Ray 考古与修复。"

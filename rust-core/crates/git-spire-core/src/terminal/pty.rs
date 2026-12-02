@@ -75,12 +75,15 @@ impl PtyRunner {
         }
 
         // Prevent accessing parent directories or host absolute paths outside the sandbox.
+        let is_git_worktree =
+            program == "git" && tokens.get(1).is_some_and(|s| s == "worktree");
         for arg in &tokens[1..] {
-            if is_disallowed_path_arg(arg) {
+            if is_disallowed_path_arg(arg)
+                && !(is_git_worktree && is_safe_sandbox_worktree_arg(arg))
+            {
                 return Err(PtyError::PathEscape(arg.clone()));
             }
         }
-
         let pty_system = native_pty_system();
         let pair = pty_system
             .openpty(PtySize {
@@ -169,6 +172,26 @@ fn is_disallowed_path_arg(arg: &str) -> bool {
         return true;
     }
     false
+}
+
+/// Permits single-level sibling worktree paths like `../hotfix` strictly inside the current
+/// encounter's sandbox directory (for `git worktree add ../hotfix -b ...` / `remove ../hotfix`),
+/// while still blocking escaping above the sandbox or touching reserved sandbox files.
+fn is_safe_sandbox_worktree_arg(arg: &str) -> bool {
+    let Some(rest) = arg.strip_prefix("../") else {
+        return false;
+    };
+    if rest.is_empty()
+        || rest.contains('/')
+        || rest.contains('\\')
+        || rest == "."
+        || rest == ".."
+        || matches!(rest, "home" | "gitconfig" | "origin" | "yours" | ".undo_stack")
+    {
+        return false;
+    }
+    rest.chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
 /// Minimal quote-aware tokenizer supporting single and double quotes without launching a host shell.

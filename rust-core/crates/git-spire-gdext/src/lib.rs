@@ -8,11 +8,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use git_spire_core::{
-    BattleEngine, BattleStateView, CardTargetPreview, ConflictFileData, ContentCatalog,
-    FileDiffData, LayoutConfig, PtyExecOutput, PtyRunner, RebaseOp, RebasePlan, RepoSnapshot,
-    RunState, SandboxManager, SelectNodeOutcome, XRayGraph, build_rebase_plan, complete_input,
-    compute_file_hunks, execute_interactive_rebase, parse_conflict_file, read_repo_snapshot,
-    read_xray_graph, stage_selected_hunks,
+    BattleEngine, BattleStateView, BisectState, CardTargetPreview, ConflictFileData,
+    ContentCatalog, FileDiffData, LayoutConfig, PtyExecOutput, PtyRunner, RebaseOp, RebasePlan,
+    RepoSnapshot, RepoState, RunState, SandboxManager, SelectNodeOutcome, XRayGraph,
+    build_free_sandbox_encounter, build_rebase_plan, complete_input, compute_file_hunks,
+    enrich_free_sandbox_from_catalog, execute_interactive_rebase, generate_daily_encounter,
+    inspect_local_repo_readonly, load_workshop_encounter, parse_conflict_file, read_bisect_state,
+    read_repo_snapshot, read_xray_graph, scan_workshop_packs, stage_selected_hunks,
 };
 use godot::prelude::*;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
@@ -33,6 +35,8 @@ enum WorkerEvent {
     DiffDataReady(Result<FileDiffData, String>),
     XRayGraphReady(Result<XRayGraph, String>),
     RebasePlanReady(Result<RebasePlan, String>),
+    BisectStateReady(BisectState),
+    LocalRepoReady(Result<(RepoSnapshot, XRayGraph), String>),
     BridgeError(String),
 }
 struct FsWatcherHandle {
@@ -108,12 +112,16 @@ impl INode for GitSpireBridge {
         for ev in events {
             match ev {
                 WorkerEvent::SnapshotReady(Ok(snap)) => {
+                    let is_bisecting = snap.repo_state == RepoState::Bisecting;
                     if let Ok(mut guard) = self.last_snapshot.lock() {
                         *guard = Some(snap.clone());
                     }
                     if let Ok(json) = serde_json::to_string(&snap) {
                         self.base_mut()
                             .emit_signal("snapshot_ready", &[GString::from(&json).to_variant()]);
+                    }
+                    if is_bisecting {
+                        self.request_bisect_state();
                     }
                 }
                 WorkerEvent::SnapshotReady(Err(err)) => {
@@ -186,6 +194,30 @@ impl INode for GitSpireBridge {
                 WorkerEvent::RebasePlanReady(Err(err)) => {
                     self.emit_error(&err);
                 }
+                WorkerEvent::BisectStateReady(bisect) => {
+                    if let Ok(json) = serde_json::to_string(&bisect) {
+                        self.base_mut().emit_signal(
+                            "bisect_state_ready",
+                            &[GString::from(&json).to_variant()],
+                        );
+                    }
+                }
+                WorkerEvent::LocalRepoReady(Ok((snap, xray))) => {
+                    if let (Ok(snap_json), Ok(xray_json)) =
+                        (serde_json::to_string(&snap), serde_json::to_string(&xray))
+                    {
+                        self.base_mut().emit_signal(
+                            "local_repo_ready",
+                            &[
+                                GString::from(&snap_json).to_variant(),
+                                GString::from(&xray_json).to_variant(),
+                            ],
+                        );
+                    }
+                }
+                WorkerEvent::LocalRepoReady(Err(err)) => {
+                    self.emit_error(&err);
+                }
                 WorkerEvent::BridgeError(err) => {
                     self.emit_error(&err);
                 }
@@ -222,6 +254,15 @@ impl GitSpireBridge {
 
     #[signal]
     fn run_state_changed(run_json: GString);
+
+    #[signal]
+    fn bisect_state_ready(bisect_json: GString);
+
+    #[signal]
+    fn local_repo_ready(snapshot_json: GString, xray_json: GString);
+
+    #[signal]
+    fn workshop_packs_ready(packs_json: GString);
 
     #[signal]
     fn bridge_error(message: GString);
@@ -1051,6 +1092,189 @@ impl GitSpireBridge {
     pub fn get_run_state_json(&self) -> GString {
         let json = self.serialize_run_state().unwrap_or_else(|| "{}".to_string());
         GString::from(&json)
+    }
+
+    // ==================== PHASE 3: BISECT, DAILY, SANDBOX, LOCAL INSPECTOR & WORKSHOP ====================
+
+    /// Reads `.git/refs/bisect/*`, `.git/BISECT_START`, `.git/BISECT_LOG`, and `HEAD` purely via
+    /// filesystem + `gix` (0 forks) on a background thread and emits `bisect_state_ready`.
+    #[func]
+    pub fn request_bisect_state(&self) {
+        let (Some(repo_dir), Some(tx)) = (self.repo_dir.clone(), self.tx.clone()) else {
+            return;
+        };
+        thread::spawn(move || {
+            let state = read_bisect_state(&repo_dir);
+            let _ = tx.send(WorkerEvent::BisectStateReady(state));
+        });
+    }
+
+    /// Deterministically synthesizes a Daily Production Emergency encounter from `date_seed`
+    /// (e.g. `20261203`), starts `BattleEngine` inside an isolated sandbox, and emits
+    /// `snapshot_ready` + `battle_state_changed`.
+    #[func]
+    pub fn start_daily_emergency(
+        &mut self,
+        base_dir: GString,
+        data_dir: GString,
+        date_seed: i64,
+        pure_cli_mode: bool,
+    ) -> GString {
+        let root_path = PathBuf::from(base_dir.to_string());
+        let data_path = PathBuf::from(data_dir.to_string());
+        let seed_u64 = date_seed as u64;
+        let encounter = generate_daily_encounter(seed_u64);
+        self.start_custom_battle_engine(root_path, data_path, encounter, seed_u64, pure_cli_mode, false)
+    }
+
+    /// Starts an unrestricted real Git Free Sandbox (`origin` + `yours`) with unlimited AP
+    /// (`99/99`) and all playable catalog cards available for experimentation.
+    #[func]
+    pub fn start_free_sandbox(&mut self, base_dir: GString, data_dir: GString) -> GString {
+        let root_path = PathBuf::from(base_dir.to_string());
+        let data_path = PathBuf::from(data_dir.to_string());
+        let mut encounter = build_free_sandbox_encounter();
+        if let Ok(catalog) = ContentCatalog::load_from_dir(&data_path) {
+            enrich_free_sandbox_from_catalog(&mut encounter, &catalog);
+        }
+        self.start_custom_battle_engine(root_path, data_path, encounter, 0x5A4D_B0C5, false, true)
+    }
+
+    /// Opens ANY real `.git` repository on the host filesystem strictly in read-only mode
+    /// (`gix::open`, zero writes, zero mutations) on a background thread and emits
+    /// `local_repo_ready(snapshot_json, xray_json)`.
+    #[func]
+    pub fn inspect_local_repo_readonly(&mut self, repo_path: GString, max_commits: i32) -> bool {
+        let path = PathBuf::from(repo_path.to_string());
+        if !path.exists() {
+            self.emit_error(&format!(
+                "inspect_local_repo_readonly failed: path does not exist: {}",
+                path.display()
+            ));
+            return false;
+        }
+        let Some(tx) = self.tx.clone() else {
+            return false;
+        };
+        let cap = if max_commits <= 0 {
+            64
+        } else {
+            max_commits as usize
+        };
+        thread::spawn(move || {
+            let res = inspect_local_repo_readonly(&path, cap).map_err(|e| e.to_string());
+            let _ = tx.send(WorkerEvent::LocalRepoReady(res));
+        });
+        true
+    }
+
+    /// Scans `workshop_dir` recursively for external TOML encounter packs, returning JSON summary
+    /// AND emitting `workshop_packs_ready`.
+    #[func]
+    pub fn scan_workshop_packs(&mut self, workshop_dir: GString) -> GString {
+        let dir = PathBuf::from(workshop_dir.to_string());
+        let packs = scan_workshop_packs(&dir);
+        let json = serde_json::to_string(&packs).unwrap_or_else(|_| "[]".to_string());
+        self.base_mut().emit_signal(
+            "workshop_packs_ready",
+            &[GString::from(&json).to_variant()],
+        );
+        GString::from(&json)
+    }
+
+    /// Loads a custom external `.toml` encounter and runs it safely inside an isolated sandbox.
+    #[func]
+    pub fn start_workshop_encounter(
+        &mut self,
+        base_dir: GString,
+        data_dir: GString,
+        encounter_toml_path: GString,
+        seed: i64,
+        pure_cli_mode: bool,
+    ) -> GString {
+        let root_path = PathBuf::from(base_dir.to_string());
+        let data_path = PathBuf::from(data_dir.to_string());
+        let toml_path = PathBuf::from(encounter_toml_path.to_string());
+        let seed_u64 = seed as u64;
+
+        let encounter = match load_workshop_encounter(&toml_path) {
+            Ok(enc) => enc,
+            Err(e) => {
+                self.emit_error(&format!("start_workshop_encounter failed: {e}"));
+                return GString::new();
+            }
+        };
+        self.start_custom_battle_engine(root_path, data_path, encounter, seed_u64, pure_cli_mode, false)
+    }
+
+    /// Returns a JSON array listing all authored encounters across Acts 1–3
+    /// (`[{ id, act, floor, kind, title, enemy_name, par_turns }]`).
+    #[func]
+    pub fn list_all_encounters_json(&mut self, data_dir: GString) -> GString {
+        let data_path = PathBuf::from(data_dir.to_string());
+        match ContentCatalog::list_all_encounters(&data_path) {
+            Ok(list) => {
+                let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+                GString::from(&json)
+            }
+            Err(e) => {
+                self.emit_error(&format!("list_all_encounters_json failed: {e}"));
+                GString::from("[]")
+            }
+        }
+    }
+
+    fn start_custom_battle_engine(
+        &mut self,
+        root_path: PathBuf,
+        data_path: PathBuf,
+        encounter: git_spire_core::EncounterDef,
+        seed_u64: u64,
+        pure_cli_mode: bool,
+        unlimited_ap: bool,
+    ) -> GString {
+        self.watcher = None;
+        match BattleEngine::start_custom_encounter(
+            &root_path,
+            &data_path,
+            encounter,
+            seed_u64,
+            pure_cli_mode,
+            unlimited_ap,
+        ) {
+            Ok(engine) => {
+                let sandbox_dir = engine.sandbox_dir().to_path_buf();
+                let repo_dir = engine.yours_dir().to_path_buf();
+                let initial_snap = engine.snapshot().clone();
+                let initial_state = engine.battle_state();
+
+                if let Ok(mut guard) = self.last_snapshot.lock() {
+                    *guard = Some(initial_snap.clone());
+                }
+
+                let shared_engine = Arc::new(Mutex::new(engine));
+                self.sandbox_root = Some(root_path);
+                self.sandbox_dir = Some(sandbox_dir);
+                self.repo_dir = Some(repo_dir.clone());
+                self.engine = Some(Arc::clone(&shared_engine));
+
+                if let Some(tx) = self.tx.clone() {
+                    let _ = tx.send(WorkerEvent::SnapshotReady(Ok(initial_snap)));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(initial_state));
+                    self.watcher = start_debounced_watcher(
+                        repo_dir.clone(),
+                        Arc::clone(&shared_engine),
+                        tx,
+                    );
+                }
+
+                GString::from(&repo_dir.display().to_string())
+            }
+            Err(e) => {
+                self.emit_error(&format!("start_custom_battle_engine failed: {e}"));
+                GString::new()
+            }
+        }
     }
 
     fn serialize_run_state(&self) -> Option<String> {

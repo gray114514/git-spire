@@ -32,6 +32,17 @@ const GIT_SUBCOMMANDS: &[(&str, &str)] = &[
     ("reset", "重置分支指针 (2 AP)"),
     ("revert", "生成反向撤销提交 (1 AP)"),
     ("tag", "创建或查看标签 (1 AP)"),
+    ("bisect", "二分查找引入缺陷的提交 (0/1 AP)"),
+    ("blame", "逐行追溯文件历史作者与提交 (0 AP)"),
+    ("worktree", "管理并行工作区 (0/1 AP)"),
+    ("clean", "清理未追踪文件与目录 (1 AP)"),
+    ("gc", "压缩松散对象为 Packfile (1 AP)"),
+    ("cat-file", "查看底层 Git 对象内容 (0 AP)"),
+    ("hash-object", "计算或写入底层 Blob 哈希 (0 AP)"),
+    ("write-tree", "从暂存区构建底层 Tree 对象 (0 AP)"),
+    ("commit-tree", "由 Tree 构建底层 Commit 对象 (0 AP)"),
+    ("update-ref", "原子更新底层 Git 引用指针 (1 AP)"),
+    ("symbolic-ref", "读写 HEAD 等符号引用 (1 AP)"),
     ("push", "推送分支至远端 (2 AP)"),
     ("pull", "拉取并合并远端分支 (2 AP)"),
 ];
@@ -122,7 +133,12 @@ pub fn complete_input(prefix: &str, snapshot: Option<&RepoSnapshot>) -> Vec<Comp
     let mut seen = HashSet::new();
 
     // Context-sensitive flags first when token starts with `-` or subcommand expects flags.
-    if token.starts_with('-') || matches!(subcommand, "rebase" | "merge" | "reset" | "stash") {
+    if token.starts_with('-')
+        || matches!(
+            subcommand,
+            "rebase" | "merge" | "reset" | "stash" | "bisect" | "worktree" | "cat-file" | "clean"
+        )
+    {
         let flags: &[(&str, &str)] = match subcommand {
             "rebase" => &[
                 ("--continue", "解决冲突后继续变基 (0 AP)"),
@@ -146,6 +162,21 @@ pub fn complete_input(prefix: &str, snapshot: Option<&RepoSnapshot>) -> Vec<Comp
             ],
             "add" => &[("-p", "交互式拆块暂存"), ("-A", "暂存所有变更")],
             "restore" => &[("--staged", "从暂存区撤回至工作区")],
+            "bisect" => &[
+                ("start", "启动二分排查会话"),
+                ("good", "标记当前提交为正常"),
+                ("bad", "标记当前提交为故障"),
+                ("reset", "结束二分排查并回到原分支"),
+                ("log", "查看二分排查日志 (0 AP)"),
+            ],
+            "worktree" => &[
+                ("list", "列出所有工作区 (0 AP)"),
+                ("add", "创建新的并行工作区"),
+                ("remove", "移除并行工作区"),
+                ("prune", "清理失效工作区记录"),
+            ],
+            "clean" => &[("-fd", "删除未追踪文件与目录"), ("-n", "仅预览待清理文件 (0 AP)")],
+            "cat-file" => &[("-p", "格式化输出对象内容"), ("-t", "查看对象类型")],
             "log" => &[("--oneline", "单行紧凑日志"), ("--graph", "ASCII 分支图")],
             "status" => &[("-sb", "紧凑分支与文件状态")],
             _ => &[],
@@ -163,7 +194,7 @@ pub fn complete_input(prefix: &str, snapshot: Option<&RepoSnapshot>) -> Vec<Comp
     }
 
     match subcommand {
-        "add" | "restore" | "diff" => {
+        "add" | "restore" | "diff" | "blame" => {
             let dirty_first = subcommand == "add" || subcommand == "restore";
             for item in complete_files(&base_prefix, token, snapshot, dirty_first) {
                 if seen.insert(item.label.clone()) {
@@ -189,7 +220,7 @@ pub fn complete_input(prefix: &str, snapshot: Option<&RepoSnapshot>) -> Vec<Comp
             append_refs(&mut out, &mut seen, &base_prefix, token, snapshot, true, true);
             append_commits(&mut out, &mut seen, &base_prefix, token, snapshot, true);
         }
-        "cherry-pick" | "revert" => {
+        "cherry-pick" | "revert" | "cat-file" | "bisect" => {
             append_commits(&mut out, &mut seen, &base_prefix, token, snapshot, true);
             append_refs(&mut out, &mut seen, &base_prefix, token, snapshot, true, true);
         }

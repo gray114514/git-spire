@@ -1,0 +1,79 @@
+[meta]
+id = "act3_06_worktree_hotfix"
+act = 3
+floor = 6
+kind = "elite"
+title = "精英战 · 平行工作区急诊"
+enemy_name = "并发危机调度器"
+enemy_dialogue = "你正在 feat/ui 上改了一半代码（工作区很脏），此时线上 main 急需热修 hotfix/cors！利用 `git worktree` 或 `stash` 在不丢失 feat/ui 改动的前提下，从 main 创建 hotfix/cors 分支并提交 CORS 修复！"
+par_turns = 5
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "worktree_split",
+    "stash",
+    "stash_pop",
+    "switch_branch",
+    "switch_create",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    ".gitignore",
+    "worktree_anchor",
+    "pre_commit_shield",
+]
+
+[repos.yours]
+init_script = '''
+write cors.ts "export const allowOrigin = \"*\";\n"
+write ui.ts "export const theme = \"dark\";\n"
+git add .
+git commit -m "chore: init web service"
+git switch -c feat/ui
+write ui.ts "export const theme = \"carbon-orange\";\nexport const draft = true;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "跨域漏洞警报"
+intent_desc = "生产环境 CORS 策略过宽，造成 14 点稳定度冲击"
+dialogue = "可用 `git worktree add ../hotfix -b hotfix/cors main` 并行修复，或在 stash 保护后切分支修复 hotfix/cors！"
+damage_if_unhandled = 14
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "并发上下文压力"
+intent_desc = "若 hotfix/cors 尚未包含新提交，再造成 14 点稳定度打击"
+dialogue = "确保 hotfix/cors 分支存在且推进了热修提交，同时保护好你的特性上下文！"
+damage_if_unhandled = 14
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已创建 hotfix/cors 分支"
+[win_conditions.check]
+type = "branch_exists"
+repo = "yours"
+branch = "hotfix/cors"
+
+[[win_conditions]]
+label = "hotfix/cors 线性派生自 main"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "hotfix/cors"
+ancestor = "main"
+clean_worktree = false
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "hotfix/cors 包含新的热修提交（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "hotfix/cors"
+min_commits = 2

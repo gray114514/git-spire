@@ -45,3 +45,27 @@ id = "diff_patience_lens"
 name = "Patience 透镜"
 config_hint = "git config --global diff.algorithm patience"
 desc = "启用更清晰的代码块对齐算法，每场战斗第 1 回合额外抽 1 张牌并优化 Hunk 拆块边界。"
+
+[[relic]]
+id = "commit_msg_hook"
+name = "commit-msg 校验器"
+config_hint = ".git/hooks/commit-msg (Conventional Commits)"
+desc = "自动拦截不合规的提交说明，阻挡因规范缺失导致的稳定度惩罚。"
+
+[[relic]]
+id = "bisect_automator"
+name = "bisect run 脚本"
+config_hint = "git bisect run ./test.sh"
+desc = "引入自动化回归判定脚本，使二分探针卡牌消耗减半并加速锁定缺陷提交。"
+
+[[relic]]
+id = "gc_pack_core"
+name = "Packfile 压缩核心"
+config_hint = "git gc --aggressive"
+desc = "高效压缩松散对象为紧凑 Packfile，每回合额外获得 +1 手牌上限与抽牌增益。"
+
+[[relic]]
+id = "worktree_anchor"
+name = "Worktree 锚点"
+config_hint = "git worktree add ../hotfix main"
+desc = "隔离并行工作目录上下文，防止脏工作区诅咒阻断分支切换与紧急热修。"

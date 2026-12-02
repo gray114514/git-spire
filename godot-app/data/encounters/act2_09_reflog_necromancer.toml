@@ -1,0 +1,86 @@
+[meta]
+id = "act2_09_reflog_necromancer"
+act = 2
+floor = 7
+kind = "elite"
+title = "精英战 · Reflog 死灵术士"
+enemy_name = "Reflog 死灵术士"
+enemy_dialogue = "哈哈哈！我刚刚对你的 main 执行了 `git reset --hard HEAD~2`，把你辛苦写的核心支付模块抹掉了！若能在幽灵轨里找到它并复活，我就认输！"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "reflog_eye",
+    "cherry_pick",
+    "reset_hard",
+    "switch_create",
+    "switch_branch",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    ".gitignore",
+    "reflog_watch",
+    "pre_commit_shield",
+]
+
+[repos.yours]
+init_script = '''
+write pay.ts "export const pay = () => \"v1\";\n"
+git add .
+git commit -m "chore: init pay"
+write pay.ts "export const pay = () => \"v2-idempotent\";\n"
+git add .
+git commit -m "feat: add idempotent payment key"
+write receipt.ts "export const signReceipt = true;\n"
+git add .
+git commit -m "feat: cryptographic receipt signing"
+git reset --hard HEAD~2
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "GC 倒计时"
+intent_desc = "幽灵对象正面临垃圾回收威胁，造成 12 点稳定度压迫"
+dialogue = "查看底部幽灵轨或运行 `git reflog`，用 `git reset --hard <oid>` 或 `git cherry-pick` 找回两项支付提交！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "虚空吞噬"
+intent_desc = "若核心代码仍未复活，再造成 14 点稳定度打击"
+dialogue = "在 Git 里只要提交过且未过期，reflog 就能把一切从深渊拉回！"
+damage_if_unhandled = 14
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "pay.ts 已复活幂等支付实现 v2-idempotent"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "pay.ts"
+substring = "v2-idempotent"
+
+[[win_conditions]]
+label = "receipt.ts 已复活签名模块 signReceipt"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "receipt.ts"
+substring = "signReceipt"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

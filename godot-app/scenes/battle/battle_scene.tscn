@@ -382,6 +382,49 @@ theme_override_font_sizes/font_size = 10
 text = "LAYOUT: -- us"
 horizontal_alignment = 2
 
+
+[node name="BisectActionStrip" type="PanelContainer" parent="RootVBox/MiddleHBox/CenterDagColumn"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BisectStripHBox" type="HBoxContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/BisectActionStrip"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BisectStatusLabel" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/BisectActionStrip/BisectStripHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "BISECT ACTIVE · 剩余候选 0"
+clip_text = true
+
+[node name="BisectGoodButton" type="Button" parent="RootVBox/MiddleHBox/CenterDagColumn/BisectActionStrip/BisectStripHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 24)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "标记 GOOD"
+
+[node name="BisectBadButton" type="Button" parent="RootVBox/MiddleHBox/CenterDagColumn/BisectActionStrip/BisectStripHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 24)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "标记 BAD"
+
+[node name="BisectResetButton" type="Button" parent="RootVBox/MiddleHBox/CenterDagColumn/BisectActionStrip/BisectStripHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 24)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "结束 BISECT"
 [node name="DagCanvas" type="Control" parent="RootVBox/MiddleHBox/CenterDagColumn"]
 unique_name_in_owner = true
 layout_mode = 2

@@ -74,6 +74,14 @@ var _jitter_oid: String = ""
 var _jitter_offset_x: float = 0.0
 var _jitter_tween: Tween = null
 var _jitter_activity_active: bool = false
+
+# Phase 3 Git Bisect telemetry state
+var _bisect_active: bool = false
+var _bisect_good_oids: Dictionary[String, bool] = {}
+var _bisect_bad_oids: Dictionary[String, bool] = {}
+var _bisect_current_oid: String = ""
+var _bisect_culprit_oid: String = ""
+var _bisect_remaining: int = 0
 # Cached viewport fit transform (logical coordinates -> local canvas space)
 var _content_scale: float = 1.0
 var _content_offset: Vector2 = Vector2.ZERO
@@ -272,6 +280,67 @@ func clear_preview() -> void:
 	_recompute_viewport_fit()
 	queue_redraw()
 
+
+## Phase 3 Bisect API: highlights known GOOD commits (cyan), BAD commits (crimson),
+## current bisect probe commit (Signal Orange reticle + BISECT PROBE tag), and culprit if found.
+func set_bisect_state(bisect: Dictionary) -> void:
+	_bisect_active = bool(bisect.get("active", false))
+	_bisect_good_oids.clear()
+	_bisect_bad_oids.clear()
+	_bisect_current_oid = str(bisect.get("current_oid", ""))
+	_bisect_culprit_oid = str(bisect.get("culprit_oid", ""))
+	_bisect_remaining = int(bisect.get("remaining_candidates", 0))
+
+	var raw_good: Variant = bisect.get("good_oids", [])
+	if raw_good is Array:
+		for item: Variant in raw_good:
+			var oid_str: String = str(item)
+			if not oid_str.is_empty():
+				_bisect_good_oids[oid_str] = true
+
+	var raw_bad: Variant = bisect.get("bad_oids", [])
+	if raw_bad is Array:
+		for item: Variant in raw_bad:
+			var oid_str: String = str(item)
+			if not oid_str.is_empty():
+				_bisect_bad_oids[oid_str] = true
+
+	queue_redraw()
+
+
+## Clears any active Bisect highlight overlay on the DAG.
+func clear_bisect_state() -> void:
+	if (
+		not _bisect_active
+		and _bisect_good_oids.is_empty()
+		and _bisect_bad_oids.is_empty()
+		and _bisect_current_oid.is_empty()
+		and _bisect_culprit_oid.is_empty()
+		and _bisect_remaining == 0
+	):
+		return
+	_bisect_active = false
+	_bisect_good_oids.clear()
+	_bisect_bad_oids.clear()
+	_bisect_current_oid = ""
+	_bisect_culprit_oid = ""
+	_bisect_remaining = 0
+	queue_redraw()
+
+
+func is_bisect_active() -> bool:
+	return _bisect_active
+
+
+func get_bisect_summary() -> Dictionary:
+	return {
+		"active": _bisect_active,
+		"good_count": _bisect_good_oids.size(),
+		"bad_count": _bisect_bad_oids.size(),
+		"current_oid": _bisect_current_oid,
+		"culprit_oid": _bisect_culprit_oid,
+		"remaining_candidates": _bisect_remaining,
+	}
 
 ## Finds the nearest commit node within `radius` pixels of `global_pos`.
 ## Returns `{ oid, short_oid, ref_name, global_pos }` or `{}` if none hit.
@@ -958,6 +1027,17 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 		else:
 			draw_arc(center, radius, 0.0, TAU, 36, stroke_col, stroke_w, true)
 
+		# Phase 3 Bisect rings & optical probe reticle (zero glow, crisp vector geometry)
+		var is_bisect_good: bool = _bisect_good_oids.has(oid)
+		var is_bisect_bad: bool = _bisect_bad_oids.has(oid)
+		var is_bisect_culprit: bool = (not _bisect_culprit_oid.is_empty() and oid == _bisect_culprit_oid)
+		var is_bisect_probe: bool = (_bisect_active and not _bisect_current_oid.is_empty() and oid == _bisect_current_oid)
+		if is_bisect_good:
+			draw_arc(center, radius + 5.0 * _content_scale, 0.0, TAU, 36, FuiThemeBuilder.ACCENT_SYSTEM, 2.2, true)
+		if is_bisect_bad or is_bisect_culprit:
+			draw_arc(center, radius + 5.0 * _content_scale, 0.0, TAU, 36, FuiThemeBuilder.ACCENT_DANGER, 2.4, true)
+		if is_bisect_probe and oid != _preview_target_oid:
+			_draw_reticle_brackets(center, radius + 11.0 * _content_scale, 10.0 * _content_scale, FuiThemeBuilder.ACCENT_ACTION, 2.0)
 		if font != null:
 			# Short OID centered inside node
 			_draw_centered_string(
@@ -1028,6 +1108,43 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 					maxi(9, font_size - 1),
 					false
 				)
+				tag_y -= tag_step
+			if is_bisect_good:
+				_draw_stencil_tag(
+					font,
+					Vector2(center.x, tag_y),
+					"GOOD",
+					Color("0c1c20"),
+					FuiThemeBuilder.ACCENT_SYSTEM,
+					FuiThemeBuilder.ACCENT_SYSTEM,
+					maxi(9, font_size - 1),
+					false
+				)
+				tag_y -= tag_step
+			if is_bisect_bad or is_bisect_culprit:
+				_draw_stencil_tag(
+					font,
+					Vector2(center.x, tag_y),
+					"CULPRIT" if is_bisect_culprit else "BAD",
+					FuiThemeBuilder.ACCENT_DANGER if is_bisect_culprit else Color("231015"),
+					FuiThemeBuilder.ACCENT_DANGER,
+					FuiThemeBuilder.BG_CANVAS if is_bisect_culprit else FuiThemeBuilder.ACCENT_DANGER,
+					maxi(9, font_size - 1),
+					false
+				)
+				tag_y -= tag_step
+			if is_bisect_probe:
+				_draw_stencil_tag(
+					font,
+					Vector2(center.x, tag_y),
+					"BISECT PROBE",
+					Color("24150e"),
+					FuiThemeBuilder.ACCENT_ACTION,
+					FuiThemeBuilder.ACCENT_ACTION,
+					maxi(9, font_size - 1),
+					false
+				)
+				tag_y -= tag_step
 
 
 func _draw_stencil_tag(

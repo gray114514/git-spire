@@ -1,0 +1,78 @@
+[meta]
+id = "act2_07_safe_revert"
+act = 2
+floor = 6
+kind = "normal"
+title = "安全逆转 · 零重写止血"
+enemy_name = "公共主干守护者"
+enemy_dialogue = "一条错误的计费倍率提交已经推送到了公共的 origin/main！绝对不能 reset 改写公共历史，请用 `git revert` 追加反向补丁恢复 billing.ts！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "revert",
+    "revert",
+    "fetch",
+    "add_all",
+    "commit",
+    "switch_branch",
+]
+starting_relics = [
+    ".gitignore",
+    "pre_commit_shield",
+]
+
+[repos.origin]
+init_script = '''
+write billing.ts "export const TAX_RATE = 0.08;\n"
+git add .
+git commit -m "chore: baseline billing"
+write billing.ts "export const TAX_RATE = 8.00;\n"
+git add .
+git commit -m "oops: wrong tax rate 800 percent"
+write readme.txt "public release v2.1\n"
+git add .
+git commit -m "docs: v2.1 notes"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch main
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "计费异常告警"
+intent_desc = "错误税率仍在生效，造成 12 点稳定度冲击"
+dialogue = "对 'oops: wrong tax rate 800 percent' 使用「安全逆转」（git revert），保持 origin/main 仍是祖先！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "main 保留公共历史 origin/main（严禁改写历史）"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "main"
+ancestor = "refs/remotes/origin/main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "main 已追加逆转提交（>= 4 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 4
+
+[[win_conditions]]
+label = "billing.ts 税率已安全恢复为 0.08"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "billing.ts"
+substring = "0.08"

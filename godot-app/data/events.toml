@@ -210,3 +210,156 @@ add_card = ""
 add_relic = "pre_commit_shield"
 upgrade_random = 0
 remove_card = false
+
+[[event]]
+id = "rebase_vs_merge_policy"
+act_min = 2
+act_max = 3
+title = "架构评审：Rebase 与 Merge 之争"
+subtitle = "团队主干合流规范投票"
+description = "架构委员会就主干集成策略展开激烈辩论：线性派主张全员使用 `rebase` 保持历史笔直，拓扑派坚持 `merge --no-ff` 保留完整特性上下文。你的立场将决定获得的工程强化。"
+
+[[event.options]]
+id = "adopt_linear_rebase"
+label = "推行线性变基规范（获得「精准移植」，随机升级 1 张卡牌）"
+hint = "加入稀有变基牌 rebase_onto 并强化卡组"
+hp_delta = 0
+token_delta = 0
+add_card = "rebase_onto"
+add_relic = ""
+upgrade_random = 1
+remove_card = false
+
+[[event.options]]
+id = "adopt_squash_merge"
+label = "采用压缩合流策略（获得「压缩合流」与 +45 代币）"
+hint = "加入 merge_squash 并补充预算"
+hp_delta = 0
+token_delta = 45
+add_card = "merge_squash"
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "enforce_commit_hook"
+label = "统一装配提交规范钩子（-6 稳定度，获得遗物「commit-msg 校验器」）"
+hint = "以少量磨合代价换取永久规范防御"
+hp_delta = -6
+token_delta = 0
+add_card = ""
+add_relic = "commit_msg_hook"
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "bisect_pager_duty"
+act_min = 2
+act_max = 3
+title = "凌晨 PagerDuty：回归告警"
+subtitle = "git bisect 紧急值班"
+description = "监控大盘突然报红，最近两周的 64 条提交中混入了一条导致内存泄漏的补丁。你可以立刻编写自动化检测脚本接入 `bisect run`，或者手动二分定位后先做安全回退。"
+
+[[event.options]]
+id = "wire_bisect_run"
+label = "编写自动化 bisect run 脚本（-10 稳定度，获得遗物「bisect run 脚本」）"
+hint = "大幅提升后续二分排查效率"
+hp_delta = -10
+token_delta = 0
+add_card = ""
+add_relic = "bisect_automator"
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "manual_revert_fix"
+label = "手动二分并执行安全逆转（获得「安全逆转」与「二分探针」）"
+hint = "直接补充 revert 关键战斗卡"
+hp_delta = 0
+token_delta = 0
+add_card = "revert"
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "escalate_oncall"
+label = "拉通全员协作止血（+14 稳定度，-25 代币）"
+hint = "消耗少量预算稳住系统健康度"
+hp_delta = 14
+token_delta = -25
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "objects_corruption_rescue"
+act_min = 2
+act_max = 3
+title = "对象库抢修：.git/objects 异常"
+subtitle = "Plumbing 底层数据救援"
+description = "磁盘抖动导致几个松散对象出现校验告警。你可以启动 `cat-file` 与 `gc` 重建紧凑对象包，也可以借助平行工作区把完好分支立即迁移到安全磁盘。"
+
+[[event.options]]
+id = "pack_and_compact"
+label = "深度打包压缩对象库（-8 稳定度，获得遗物「Packfile 压缩核心」）"
+hint = "永久提升手牌与抽牌流畅度"
+hp_delta = -8
+token_delta = 0
+add_card = ""
+add_relic = "gc_pack_core"
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "xray_cat_file"
+label = "逐层解剖恢复索引（获得「内核解剖」并移除 1 张冗余牌）"
+hint = "获得 cat_file_xray 同时精简卡组"
+hp_delta = 0
+token_delta = 0
+add_card = "cat_file_xray"
+add_relic = ""
+upgrade_random = 0
+remove_card = true
+
+[[event.options]]
+id = "anchor_worktree"
+label = "挂载平行工作区隔离风险（获得遗物「Worktree 锚点」）"
+hint = "免疫脏工作区导致的切分支阻滞"
+hp_delta = -6
+token_delta = 0
+add_card = ""
+add_relic = "worktree_anchor"
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "force_with_lease_review"
+act_min = 2
+act_max = 3
+title = "远端保护审查：--force-with-lease"
+subtitle = "分支保护规则升级"
+description = "仓库管理员正在收紧远端分支保护策略，要求所有重写历史后的推送必须经过租约校验，并清理历史中残留的未追踪测试垃圾。"
+
+[[event.options]]
+id = "upgrade_push_protocol"
+label = "升级推送与清理协议（获得「清道夫」并随机升级 1 张卡牌）"
+hint = "加入 clean_sweep 并强化现有卡组"
+hp_delta = 0
+token_delta = 0
+add_card = "clean_sweep"
+add_relic = ""
+upgrade_random = 1
+remove_card = false
+
+[[event.options]]
+id = "accept_audit_grant"
+label = "提交合规审计报告（+75 代币，+8 稳定度）"
+hint = "稳健收获研发经费与系统恢复"
+hp_delta = 8
+token_delta = 75
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false

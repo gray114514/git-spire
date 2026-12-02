@@ -5,9 +5,10 @@ pub mod terminal;
 
 pub use game::content::{
     CardDef, CardUpgradeDef, ContentCatalog, ContentError, EncounterDef, EncounterMeta,
-    EnemyTurnDef, EventDef, EventOptionDef, RelicDef, RepoSetupDef, WinConditionCheck,
-    WinConditionDef,
+    EncounterSummary, EnemyTurnDef, EventDef, EventOptionDef, RelicDef, RepoSetupDef,
+    WinConditionCheck, WinConditionDef,
 };
+pub use game::daily::generate_daily_encounter;
 pub use game::encounter::{
     AssertionResult, EncounterError, compute_rebase_replay_commits, evaluate_win_conditions,
     initialize_encounter_sandbox,
@@ -24,6 +25,11 @@ pub use game::run::{
     RunError, RunState, SAVE_FILENAME, SHOP_REMOVE_CARD_PRICE, SelectNodeOutcome, ShopCardOffer,
     ShopRelicOffer,
 };
+pub use game::workshop::{
+    WorkshopEncounterEntry, WorkshopError, WorkshopPackSummary, build_free_sandbox_encounter,
+    enrich_free_sandbox_from_catalog, load_workshop_encounter, scan_workshop_packs,
+};
+pub use git::bisect::{BisectState, read_bisect_state};
 pub use git::completion::{CompletionItem, complete_input};
 pub use git::diff::{
     ConflictBlock, ConflictFileData, DiffError, DiffHunk, DiffLine, FileDiffData,
@@ -31,7 +37,7 @@ pub use git::diff::{
     stage_selected_hunks,
 };
 pub use git::layout::{LayoutConfig, assign_layout};
-pub use git::reader::{GitReadError, read_repo_snapshot};
+pub use git::reader::{GitReadError, inspect_local_repo_readonly, read_repo_snapshot};
 pub use git::rebase::{
     RebaseError, RebaseOp, RebasePlan, RebasePlanCommit, build_rebase_plan,
     execute_interactive_rebase,

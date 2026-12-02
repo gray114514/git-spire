@@ -1,0 +1,133 @@
+[meta]
+id = "act2_12_fork_behemoth_boss"
+act = 2
+floor = 9
+kind = "boss"
+title = "第二幕首领 · 凌晨三点分叉巨兽 · 完全体"
+enemy_name = "凌晨三点分叉巨兽 · 完全体"
+enemy_dialogue = "轰隆——！origin/main 已被紧急热修改写，你的 feat/checkout 不仅分叉冲突，还漏掉了 legacy/patch 分支上的关键加密修复！同步远端、线性变基、摘取救命补丁并彻底净化工作区！"
+par_turns = 6
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "fetch",
+    "rebase",
+    "rebase",
+    "cherry_pick",
+    "cherry_pick",
+    "add_all",
+    "add_patch",
+    "commit",
+    "stash",
+    "switch_branch",
+    "reflog_eye",
+]
+starting_relics = [
+    ".gitignore",
+    "rerere",
+    "reflog_watch",
+    "pre_commit_shield",
+]
+
+[repos.origin]
+init_script = '''
+write .gitignore "*.log\n"
+write checkout.ts "export const currency = \"USD\";\n"
+write crypto.ts "export const cipher = \"sha1\";\n"
+git add .
+git commit -m "chore: init checkout service"
+write ledger.ts "export const ledger = \"v1\";\n"
+git add .
+git commit -m "feat: ledger v1"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch -c legacy/patch
+write legacy_junk.ts "export const deprecated = true;\n"
+git add .
+git commit -m "chore: legacy noise"
+write crypto.ts "export const cipher = \"aes-256-gcm\";\n"
+git add .
+git commit -m "fix: upgrade cipher to aes-256-gcm"
+git switch main
+git switch -c feat/checkout
+write checkout.ts "export const currency = \"USD\";\nexport const taxEngine = \"v2\";\n"
+git add .
+git commit -m "feat: checkout tax engine v2"
+write checkout.ts "export const currency = \"USD\";\nexport const taxEngine = \"v2\";\nexport const receipt = true;\n"
+git add .
+git commit -m "feat: checkout receipt"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "热修强推 I"
+intent_desc = "向 origin/main 强推紧急货币补丁，与 feat/checkout 制造分叉与冲突"
+dialogue = "origin/main 刚上线紧急货币校验补丁！先 fetch，再把 feat/checkout 线性变基过去！"
+damage_if_unhandled = 14
+repo = "origin"
+script = '''
+write checkout.ts "export const currency = \"USD-STRICT\";\n"
+git add checkout.ts
+git commit -m "hotfix: strict currency guard"
+'''
+
+[[enemy_turns]]
+turn = 2
+intent_title = "加密合规警报"
+intent_desc = "检测到 crypto.ts 仍停留在不安全的 sha1 算法，造成 14 点稳定度冲击"
+dialogue = "别忘了从 legacy/patch 摘取 aes-256-gcm 修复提交（不要合并 legacy_junk.ts）！"
+damage_if_unhandled = 14
+repo = "origin"
+script = '''
+write ledger.ts "export const ledger = \"v1.1-audited\";\n"
+git add ledger.ts
+git commit -m "hotfix: ledger audit flag"
+'''
+
+[[enemy_turns]]
+turn = 3
+intent_title = "分叉风暴"
+intent_desc = "主干与特性轨仍未收敛，触发 16 点高额稳定度震荡"
+dialogue = "拉取最新 origin/main，完成线性变基并解决全部冲突，方可击破分叉巨兽！"
+damage_if_unhandled = 16
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已同步最新远端 origin/main"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/remotes/origin/main"
+remote_repo = "origin"
+remote_ref = "refs/heads/main"
+require_ahead_of = "refs/heads/main"
+
+[[win_conditions]]
+label = "feat/checkout 线性变基至 origin/main 且工作区干净无冲突"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/checkout"
+ancestor = "refs/remotes/origin/main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "已从 legacy/patch 摘取 aes-256-gcm 加密修复"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "crypto.ts"
+substring = "aes-256-gcm"
+
+[[win_conditions]]
+label = "未混入废弃文件 legacy_junk.ts"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = "legacy_junk.ts"

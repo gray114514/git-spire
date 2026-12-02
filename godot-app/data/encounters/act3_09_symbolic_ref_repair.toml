@@ -1,0 +1,79 @@
+[meta]
+id = "act3_09_symbolic_ref_repair"
+act = 3
+floor = 7
+kind = "normal"
+title = "符号引用修复 · Plumbing 指针术"
+enemy_name = "断链幽灵"
+enemy_dialogue = "HEAD 目前漂移在游离态（Detached HEAD），且最新验证过的补丁提交不在 main 上！用 `git update-ref` / `git symbolic-ref` 或 `git switch` 将 main 推进到该提交并让 HEAD 重新指向 main！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "cat_file_xray",
+    "switch_branch",
+    "merge",
+    "cherry_pick",
+    "reset_hard",
+    "reflog_eye",
+]
+starting_relics = [
+    ".gitignore",
+    "reflog_watch",
+]
+
+[repos.yours]
+init_script = '''
+write ref_guard.ts "export const linked = false;\n"
+git add .
+git commit -m "chore: init ref guard"
+git switch --detach HEAD
+write ref_guard.ts "export const linked = true;\n"
+git add .
+git commit -m "fix: restore symbolic ref integrity"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "游离漂移"
+intent_desc = "HEAD 仍未归位至 main，造成 12 点稳定度冲击"
+dialogue = "在终端可用 `git update-ref refs/heads/main HEAD && git symbolic-ref HEAD refs/heads/main` 瞬间完成底层指针修复！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 已脱离游离态并重新指向 main"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "HEAD 不再处于游离态"
+[win_conditions.check]
+type = "head_detached"
+repo = "yours"
+expected = false
+
+[[win_conditions]]
+label = "ref_guard.ts 已保留 linked = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "ref_guard.ts"
+substring = "linked = true"
+
+[[win_conditions]]
+label = "main 包含最新修复提交（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

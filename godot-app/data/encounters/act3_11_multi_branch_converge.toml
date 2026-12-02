@@ -1,0 +1,86 @@
+[meta]
+id = "act3_11_multi_branch_converge"
+act = 3
+floor = 8
+kind = "normal"
+title = "双热修汇聚 · 里程碑封版"
+enemy_name = "发布列车调度长"
+enemy_dialogue = "hotfix/db 与 hotfix/cache 两条并行修复分支均已通过测试。将两条分支全部合入 main，并打上最终版本标签 v2.0.0！"
+par_turns = 4
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "merge",
+    "merge",
+    "merge_squash",
+    "tag_release",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    ".gitignore",
+    "alias_feather",
+]
+
+[repos.yours]
+init_script = '''
+write server.ts "export const boot = true;\n"
+git add .
+git commit -m "chore: init server"
+git switch -c hotfix/db
+write db.ts "export const poolSize = 32;\n"
+git add .
+git commit -m "fix: tune db connection pool"
+git switch main
+git switch -c hotfix/cache
+write cache.ts "export const cacheEnabled = true;\n"
+git add .
+git commit -m "fix: re-enable redis cache"
+git switch main
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "发版倒计时"
+intent_desc = "双热修分支尚未合流封版，扣除 12 点稳定度"
+dialogue = "在 main 上先后合并 hotfix/db 和 hotfix/cache，最后打出「里程碑刻印」创建 v2.0.0！"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "hotfix/db 已合入 main"
+[win_conditions.check]
+type = "branch_merged_into"
+repo = "yours"
+branch = "hotfix/db"
+into = "main"
+
+[[win_conditions]]
+label = "hotfix/cache 已合入 main"
+[win_conditions.check]
+type = "branch_merged_into"
+repo = "yours"
+branch = "hotfix/cache"
+into = "main"
+
+[[win_conditions]]
+label = "已创建发布标签 v2.0.0"
+[win_conditions.check]
+type = "tag_exists"
+repo = "yours"
+tag = "v2.0.0"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

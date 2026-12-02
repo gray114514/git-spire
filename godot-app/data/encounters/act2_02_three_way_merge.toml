@@ -1,0 +1,77 @@
+[meta]
+id = "act2_02_three_way_merge"
+act = 2
+floor = 2
+kind = "normal"
+title = "双轨合流 · 保留特性拓扑"
+enemy_name = "发布审计官"
+enemy_dialogue = "审计要求在 main 上保留完整的特性开发脉络！切回 main 并使用 `git merge --no-ff feat/audit-log` 生成显式三方合并节点。"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "merge",
+    "add_all",
+    "commit",
+    "stash",
+    "restore_wd",
+]
+starting_relics = [
+    ".gitignore",
+    "pre_commit_shield",
+]
+
+[repos.yours]
+init_script = '''
+write core.ts "export const version = 1;\n"
+git add .
+git commit -m "chore: init core"
+git switch -c feat/audit-log
+write audit.ts "export const logAudit = (e: string) => e;\n"
+git add .
+git commit -m "feat: add audit logger"
+git switch main
+write readme.txt "release train active\n"
+git add .
+git commit -m "docs: update release notes"
+git switch feat/audit-log
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "审计追踪催办"
+intent_desc = "若未完成双轨合流，造成 10 点稳定度损耗"
+dialogue = "两条分支修改了不同文件，切回 main 后直接打出「双轨合流」即可无冲突合并！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "feat/audit-log 已合入 main"
+[win_conditions.check]
+type = "branch_merged_into"
+repo = "yours"
+branch = "feat/audit-log"
+into = "main"
+
+[[win_conditions]]
+label = "audit.ts 已存在于工作区"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "audit.ts"
+substring = "logAudit"
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"
