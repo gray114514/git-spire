@@ -8,6 +8,10 @@ extends Control
 ## Zero OS.execute calls; zero idle _process() polling.
 
 const CONFLICT_MODAL_SCENE: PackedScene = preload("res://scenes/workbench/conflict_resolver_modal.tscn")
+const HUNK_STAGER_SCENE: PackedScene = preload("res://scenes/workbench/hunk_stager_modal.tscn")
+const REBASE_EDITOR_SCENE: PackedScene = preload("res://scenes/workbench/rebase_editor_modal.tscn")
+const XRAY_OVERLAY_SCENE: PackedScene = preload("res://scenes/xray/xray_overlay.tscn")
+const GLITCH_SHADER: Shader = preload("res://shaders/conflict_glitch.gdshader")
 const DEFAULT_ENCOUNTER_ID: String = "act2_hotfix_beast"
 const DEFAULT_SEED: int = 20261202
 
@@ -17,6 +21,10 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 	"reflog_watch": "◷",
 	"pre_commit_shield": "⛨",
 	"alias_feather": "⚡",
+	"bisect_compass": "⌖",
+	"stash_pouch": "▤",
+	"commit_template": "≡",
+	"gpg_seal": "◈",
 }
 
 @onready var top_telemetry_bar: PanelContainer = %TopTelemetryBar
@@ -104,11 +112,24 @@ var _last_preview_valid: bool = false
 var _pre_drag_terminal_text: String = ""
 var _suppress_cli_preview: bool = false
 
-# Conflict resolution modal tracking
+# Conflict / Hunk / Rebase / X-Ray modal tracking
 var _active_conflict_modal: ConflictResolverModal = null
+var _active_hunk_modal: HunkStagerModal = null
+var _active_rebase_modal: RebaseEditorModal = null
+var _active_xray_overlay: XRayOverlay = null
+var _pending_hunk_ap_cost: int = 1
+var _pending_rebase_ap_cost: int = 2
 var _first_conflicted_path: String = ""
 var _had_conflicts_last_snapshot: bool = false
+var _last_outcome_announced: String = "ongoing"
 var _current_seed: int = DEFAULT_SEED
+var _using_director_bridge: bool = false
+
+# 120ms screen-space conflict glitch overlay (strictly 0.0 idle; zero _process)
+var _glitch_rect: ColorRect = null
+var _glitch_mat: ShaderMaterial = null
+var _glitch_tween: Tween = null
+var _glitch_activity: bool = false
 
 
 func _ready() -> void:
@@ -116,12 +137,15 @@ func _ready() -> void:
 	theme = FuiThemeBuilder.build_theme()
 
 	_apply_fui_styling()
+	_setup_conflict_glitch_overlay()
 	_connect_ui_signals()
 	_set_pty_expanded(false)
 	outcome_overlay.visible = false
 
-	# Initialize Rust GDExtension bridge if registered, otherwise load rich fallback Phase 1 demo state.
-	if ClassDB.class_exists(&"GitSpireBridge"):
+	var director: Node = _get_game_director()
+	if director != null and bool(director.call("is_battle_managed")):
+		_bind_director_bridge(director)
+	elif ClassDB.class_exists(&"GitSpireBridge"):
 		_init_rust_bridge()
 	else:
 		_load_fallback_demo_mode("GitSpireBridge dylib not loaded — rendering fallback Act 2 demo state.")
@@ -129,6 +153,13 @@ func _ready() -> void:
 	# Guarantee non-null initial focus for keyboard / gamepad navigation.
 	terminal_line_edit.grab_focus()
 
+
+func _exit_tree() -> void:
+	_stop_glitch_tween()
+	if _using_director_bridge:
+		var director: Node = _get_game_director()
+		if director != null:
+			_disconnect_director_signals(director)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
@@ -262,6 +293,10 @@ func _init_rust_bridge() -> void:
 			_bridge.connect("diff_data_ready", _on_bridge_diff_data_ready)
 		if _bridge.has_signal(&"completions_ready"):
 			_bridge.connect("completions_ready", _on_bridge_completions_ready)
+		if _bridge.has_signal(&"xray_graph_ready"):
+			_bridge.connect("xray_graph_ready", _on_bridge_xray_graph_ready)
+		if _bridge.has_signal(&"rebase_plan_ready"):
+			_bridge.connect("rebase_plan_ready", _on_bridge_rebase_plan_ready)
 
 		var data_dir: String = ProjectSettings.globalize_path("res://data")
 		var repo_path: Variant = _bridge.call(
@@ -279,6 +314,56 @@ func _init_rust_bridge() -> void:
 		_apply_battle_state_dict(_build_fallback_battle_state())
 		pty_drawer.append_system_line("Phase 0 sandbox initialized (fallback deck active): %s" % str(repo_path))
 
+
+func _bind_director_bridge(director: Node) -> void:
+	_using_director_bridge = true
+	_bridge = director.call("ensure_bridge") as Node
+	_bridge_connected = (_bridge != null)
+	_phase1_bridge_active = (_bridge != null and _bridge.has_method(&"start_encounter"))
+
+	director.connect(&"battle_snapshot_updated", _apply_snapshot_dict)
+	director.connect(&"battle_state_updated", _apply_battle_state_dict)
+	director.connect(&"bridge_command_finished", _on_director_command_finished)
+	director.connect(&"bridge_conflict_ready", _show_conflict_modal)
+	director.connect(&"bridge_diff_ready", _handle_diff_data_dict)
+	director.connect(&"bridge_xray_ready", _show_xray_overlay)
+	director.connect(&"bridge_rebase_plan_ready", _show_rebase_editor_modal)
+	director.connect(&"bridge_error_received", _on_bridge_error)
+
+	var snap: Variant = director.call("get_cached_snapshot")
+	if snap is Dictionary and not (snap as Dictionary).is_empty():
+		_apply_snapshot_dict(snap as Dictionary)
+	elif not _bridge_connected:
+		_apply_snapshot_dict(_build_fallback_demo_snapshot())
+
+	var state: Variant = director.call("get_cached_battle_state")
+	if state is Dictionary and not (state as Dictionary).is_empty():
+		_apply_battle_state_dict(state as Dictionary)
+	elif not _bridge_connected:
+		_apply_battle_state_dict(_build_fallback_battle_state())
+
+
+func _disconnect_director_signals(director: Node) -> void:
+	if director.is_connected(&"battle_snapshot_updated", _apply_snapshot_dict):
+		director.disconnect(&"battle_snapshot_updated", _apply_snapshot_dict)
+	if director.is_connected(&"battle_state_updated", _apply_battle_state_dict):
+		director.disconnect(&"battle_state_updated", _apply_battle_state_dict)
+	if director.is_connected(&"bridge_command_finished", _on_director_command_finished):
+		director.disconnect(&"bridge_command_finished", _on_director_command_finished)
+	if director.is_connected(&"bridge_conflict_ready", _show_conflict_modal):
+		director.disconnect(&"bridge_conflict_ready", _show_conflict_modal)
+	if director.is_connected(&"bridge_diff_ready", _handle_diff_data_dict):
+		director.disconnect(&"bridge_diff_ready", _handle_diff_data_dict)
+	if director.is_connected(&"bridge_xray_ready", _show_xray_overlay):
+		director.disconnect(&"bridge_xray_ready", _show_xray_overlay)
+	if director.is_connected(&"bridge_rebase_plan_ready", _show_rebase_editor_modal):
+		director.disconnect(&"bridge_rebase_plan_ready", _show_rebase_editor_modal)
+	if director.is_connected(&"bridge_error_received", _on_bridge_error):
+		director.disconnect(&"bridge_error_received", _on_bridge_error)
+
+
+func _on_director_command_finished(out: Dictionary) -> void:
+	pty_drawer.append_command_output(out)
 
 func _load_fallback_demo_mode(reason: String) -> void:
 	var fallback_snap: Dictionary = _build_fallback_demo_snapshot()
@@ -329,25 +414,32 @@ func _on_bridge_diff_data_ready(diff_json: String) -> void:
 	var parsed: Variant = JSON.parse_string(diff_json)
 	if not (parsed is Dictionary):
 		return
-	var diff_dict: Dictionary = parsed as Dictionary
-	var path: String = str(diff_dict.get("path", ""))
+	_handle_diff_data_dict(parsed as Dictionary)
+
+
+func _handle_diff_data_dict(diff_dict: Dictionary) -> void:
 	var hunks_val: Variant = diff_dict.get("hunks", [])
 	var hunks: Array = hunks_val if hunks_val is Array else []
+	if not hunks.is_empty():
+		_show_hunk_stager_modal(diff_dict, _pending_hunk_ap_cost)
+		_pending_hunk_ap_cost = 1
+		return
+
+	var path: String = str(diff_dict.get("path", ""))
 	_set_pty_expanded(true)
-	pty_drawer.append_system_line("DIFF %s (%d hunks)" % [path, hunks.size()])
-	for item: Variant in hunks:
-		if not (item is Dictionary):
-			continue
-		var h: Dictionary = item
-		pty_drawer.append_system_line(str(h.get("header", "")))
-		var lines_val: Variant = h.get("lines", [])
-		if lines_val is Array:
-			for ln_item: Variant in lines_val:
-				if ln_item is Dictionary:
-					var ldict: Dictionary = ln_item
-					pty_drawer.append_system_line("%s%s" % [str(ldict.get("kind", " ")), str(ldict.get("text", ""))])
+	pty_drawer.append_system_line("DIFF %s (0 hunks)" % path)
 
 
+func _on_bridge_xray_graph_ready(xray_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(xray_json)
+	if parsed is Dictionary:
+		_show_xray_overlay(parsed as Dictionary)
+
+
+func _on_bridge_rebase_plan_ready(plan_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(plan_json)
+	if parsed is Dictionary:
+		_show_rebase_editor_modal(parsed as Dictionary)
 func _on_bridge_completions_ready(_completions_json: String) -> void:
 	# Synchronous return value of request_completions handles immediate Tab UX cleanly.
 	pass
@@ -474,12 +566,13 @@ func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 
 	_rebuild_file_matrix(snapshot)
 
-	# Trigger 120ms conflict glitch jitter when new conflicts appear.
+	# Trigger 120ms conflict glitch jitter + shader burst + SFX when new conflicts appear.
 	var has_conflicts_now: bool = not _first_conflicted_path.is_empty()
 	if has_conflicts_now and not _had_conflicts_last_snapshot:
 		dag_canvas.trigger_conflict_jitter(head_oid)
+		_trigger_conflict_glitch_burst()
+		_play_sfx(&"play_conflict_glitch")
 	_had_conflicts_last_snapshot = has_conflicts_now
-
 	# Only synthesize fallback assertions when BattleEngine hasn't delivered authoritative ones.
 	var engine_assertions: Variant = _last_battle_state.get("assertions", [])
 	if not (engine_assertions is Array) or (engine_assertions as Array).is_empty():
@@ -597,7 +690,7 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 			path_btn.tooltip_text = "点击打开三方冲突解决器 (0 AP)"
 			path_btn.pressed.connect(open_conflict_modal_for_path.bind(path))
 		else:
-			path_btn.tooltip_text = "点击查看 %s 的统一 Diff" % path
+			path_btn.tooltip_text = "点击打开 Hunk Stager 拆块暂存器 (git add -p)"
 			path_btn.pressed.connect(_on_file_row_diff_requested.bind(path))
 		hbox.add_child(path_btn)
 	else:
@@ -664,11 +757,12 @@ func _make_zone_cell(symbol: String, color: Color, width: float) -> Label:
 
 
 func _on_file_row_diff_requested(rel_path: String) -> void:
+	_pending_hunk_ap_cost = 1
+	_play_sfx(&"play_ui_click")
 	if is_phase1_bridge_active() and _bridge.has_method(&"request_file_diff"):
 		_bridge.call("request_file_diff", rel_path)
 	else:
-		_dispatch_git_command("git diff -- %s" % rel_path)
-
+		_show_hunk_stager_modal(_build_fallback_diff_data(rel_path), 1)
 
 # ==================== CARD DRAG / TARGETING / PLAY WORKFLOW ====================
 
@@ -701,6 +795,7 @@ func _on_card_drag_moved(card: CardView, global_pos: Vector2) -> void:
 			if oid != _locked_target_oid:
 				_locked_target_oid = oid
 				_locked_target_ref = ref_name
+				_play_sfx(&"play_target_lock")
 				_update_card_target_preview(card, oid, ref_name)
 			var aim_col: Color = FuiThemeBuilder.ACCENT_ACTION if _last_preview_valid else FuiThemeBuilder.ACCENT_DANGER
 			card.set_locked_target(ref_name)
@@ -836,14 +931,28 @@ func _update_card_target_preview(card: CardView, target_oid: String, target_ref:
 
 
 func _execute_play_card(card: CardView, target_ref: String) -> void:
+	_play_sfx(&"play_card_play")
+	var cmd_tpl: String = str(card.card_data.get("command_template", "")).strip_edges()
+	if cmd_tpl.begins_with("git add -p"):
+		_pending_hunk_ap_cost = 0
+	elif cmd_tpl.begins_with("git rebase -i"):
+		_pending_rebase_ap_cost = 0
+
 	if is_phase1_bridge_active() and _bridge.has_method(&"play_card"):
 		_bridge.call("play_card", card.instance_id, target_ref)
+		# If upgraded interactive rebase card wasn't auto-handled by an older bridge, request plan directly.
+		if cmd_tpl.begins_with("git rebase -i") and not _bridge.has_method(&"execute_interactive_rebase"):
+			open_rebase_editor_for_ref(target_ref if not target_ref.is_empty() else "origin/main", 0)
 	else:
-		var cmd: String = str(card.card_data.get("command_template", "")).replace("{target}", target_ref).strip_edges()
-		if not cmd.is_empty():
-			_dispatch_git_command(cmd)
-
-
+		if cmd_tpl.begins_with("git add -p"):
+			var fpath: String = target_ref if not target_ref.is_empty() else _pick_default_dirty_file()
+			_show_hunk_stager_modal(_build_fallback_diff_data(fpath if not fpath.is_empty() else "ui.ts"), 0)
+		elif cmd_tpl.begins_with("git rebase -i"):
+			open_rebase_editor_for_ref(target_ref if not target_ref.is_empty() else "origin/main", 0)
+		else:
+			var cmd: String = cmd_tpl.replace("{target}", target_ref).strip_edges()
+			if not cmd.is_empty():
+				_dispatch_git_command(cmd)
 func _is_above_hand_zone(global_pos: Vector2) -> bool:
 	var cockpit_rect: Rect2 = bottom_cockpit_panel.get_global_rect()
 	return global_pos.y < (cockpit_rect.position.y + 8.0)
@@ -1142,10 +1251,16 @@ func _on_cli_mode_toggled(toggled_on: bool) -> void:
 
 
 func _on_xray_toggled(toggled_on: bool) -> void:
-	pty_drawer.append_system_line("X-RAY plumbing overlay: %s (Phase 3 target)" % ("ON" if toggled_on else "OFF"))
+	_play_sfx(&"play_ui_click")
+	if not toggled_on:
+		if _active_xray_overlay != null and is_instance_valid(_active_xray_overlay):
+			_active_xray_overlay.call("_close_overlay")
+		return
+	open_xray_overlay()
 
 
 func _on_undo_pressed() -> void:
+	_play_sfx(&"play_ui_click")
 	if is_phase1_bridge_active() and _bridge.has_method(&"undo_step"):
 		_bridge.call("undo_step")
 	else:
@@ -1153,17 +1268,39 @@ func _on_undo_pressed() -> void:
 
 
 func _on_map_pressed() -> void:
-	pty_drawer.append_system_line("Spire Map screen queued for Phase 2.")
+	_play_sfx(&"play_ui_click")
+	var director: Node = _get_game_director()
+	if director != null and bool(director.call("is_in_campaign_run")):
+		director.call("goto_map")
+	else:
+		pty_drawer.append_system_line("快速演练模式未绑定战役路线图；从主菜单启动新战役以进入 Spire Map。")
 
 
 func _on_deck_pressed() -> void:
-	var hand_cnt: int = card_hand.get_card_count()
-	var draw_cnt: int = int(_last_battle_state.get("draw_pile_count", 0))
-	var disc_cnt: int = int(_last_battle_state.get("discard_pile_count", 0))
-	pty_drawer.append_system_line("DECK STATUS: hand=%d, draw=%d, discard=%d" % [hand_cnt, draw_cnt, disc_cnt])
+	_play_sfx(&"play_ui_click")
+	var cards_to_show: Array = []
+	var director: Node = _get_game_director()
+	if director != null and bool(director.call("is_in_campaign_run")):
+		var run_st: Variant = director.call("get_cached_run_state")
+		if run_st is Dictionary:
+			var d_val: Variant = (run_st as Dictionary).get("deck", [])
+			if d_val is Array:
+				cards_to_show = d_val as Array
+	if cards_to_show.is_empty():
+		var hand_val: Variant = _last_battle_state.get("hand", [])
+		if hand_val is Array:
+			cards_to_show = hand_val as Array
+	var modal := DeckViewerModal.new()
+	var stack: Node = _get_screen_stack()
+	if stack != null and stack.has_method(&"push_modal"):
+		stack.call("push_modal", modal, self)
+	else:
+		add_child(modal)
+	modal.load_deck(cards_to_show)
 
 
 func _on_end_turn_pressed() -> void:
+	_play_sfx(&"play_turn_end")
 	dag_canvas.clear_preview()
 	aiming_overlay.clear_aim()
 	if is_phase1_bridge_active() and _bridge.has_method(&"end_turn"):
@@ -1173,7 +1310,16 @@ func _on_end_turn_pressed() -> void:
 
 
 func _on_restart_encounter_pressed() -> void:
+	_play_sfx(&"play_ui_click")
 	outcome_overlay.visible = false
+	var director: Node = _get_game_director()
+	if director != null and bool(director.call("is_in_campaign_run")):
+		var is_victory: bool = (str(_last_battle_state.get("outcome", "")).to_lower() == "victory")
+		var hp: int = int(_last_battle_state.get("hp", 0))
+		var pure_cli: bool = bool(_last_battle_state.get("pure_cli_intact", false))
+		director.call("complete_current_battle", is_victory, hp, pure_cli)
+		return
+
 	_current_seed += 1
 	if is_phase1_bridge_active() and _bridge.has_method(&"start_encounter"):
 		var base_dir: String = OS.get_user_data_dir().path_join("sandboxes")
@@ -1182,7 +1328,6 @@ func _on_restart_encounter_pressed() -> void:
 	else:
 		_load_fallback_demo_mode("Restarted fallback Act 2 demo encounter.")
 	terminal_line_edit.grab_focus()
-
 
 func _on_commit_selected(oid: String, short_oid: String) -> void:
 	pty_drawer.append_system_line("Selected commit %s (%s)" % [short_oid, oid.left(12)])
@@ -1348,10 +1493,18 @@ func _make_assertion_card(passed: bool, description: String) -> PanelContainer:
 
 func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, pure_cli_intact: bool) -> void:
 	if outcome != "victory" and outcome != "defeat":
+		_last_outcome_announced = "ongoing"
 		outcome_overlay.visible = false
 		return
 
 	var is_victory: bool = (outcome == "victory")
+	if _last_outcome_announced != outcome:
+		_last_outcome_announced = outcome
+		if is_victory:
+			_play_sfx(&"play_victory_chord")
+		else:
+			_play_sfx(&"play_conflict_glitch")
+
 	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM if is_victory else FuiThemeBuilder.ACCENT_DANGER
 	outcome_index_label.text = "ENCOUNTER RESOLVED // VICTORY" if is_victory else "ENCOUNTER FAILED // REPOSITORY COLLAPSED"
 	outcome_index_label.add_theme_color_override("font_color", accent)
@@ -1360,13 +1513,19 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 	outcome_stats_label.text = "用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp]
 	outcome_cli_badge.visible = is_victory and pure_cli_intact
 
+	var director: Node = _get_game_director()
+	var in_campaign: bool = (director != null and bool(director.call("is_in_campaign_run")))
+	if in_campaign:
+		restart_encounter_button.text = "继续爬塔 · 领取奖励 ▸" if is_victory else "返回高塔结算 ▸"
+	else:
+		restart_encounter_button.text = "重新挑战 ▸"
+
 	var banner_sb: StyleBoxFlat = FuiThemeBuilder.make_box(FuiThemeBuilder.BG_BAR, accent, 1, 24, 20)
 	banner_sb.border_width_top = 4
 	outcome_banner_panel.add_theme_stylebox_override("panel", banner_sb)
 
 	outcome_overlay.visible = true
 	restart_encounter_button.grab_focus()
-
 
 # ==================== HELPERS & STYLING ====================
 
@@ -1827,5 +1986,282 @@ func _build_fallback_demo_snapshot() -> Dictionary:
 			{"path": "router.ts", "in_head": true, "in_index": false, "in_workdir": true, "status": "clean", "added": 0, "removed": 0},
 			{"path": "config.toml", "in_head": true, "in_index": false, "in_workdir": true, "status": "clean", "added": 0, "removed": 0},
 			{"path": "debug.log", "in_head": false, "in_index": false, "in_workdir": true, "status": "ignored", "added": 0, "removed": 0},
+		],
+	}
+
+
+# ==================== PHASE 2: HUNK STAGER, REBASE EDITOR, X-RAY & GLITCH ====================
+
+func open_hunk_stager_for_path(rel_path: String, ap_cost: int = 1) -> void:
+	_pending_hunk_ap_cost = ap_cost
+	if is_phase1_bridge_active() and _bridge.has_method(&"request_file_diff"):
+		_bridge.call("request_file_diff", rel_path)
+	else:
+		_show_hunk_stager_modal(_build_fallback_diff_data(rel_path), ap_cost)
+
+
+func open_rebase_editor_for_ref(base_ref: String, ap_cost: int = 2) -> void:
+	_pending_rebase_ap_cost = ap_cost
+	if is_phase1_bridge_active() and _bridge.has_method(&"request_rebase_plan"):
+		_bridge.call("request_rebase_plan", base_ref)
+	else:
+		_show_rebase_editor_modal(_build_fallback_rebase_plan(base_ref))
+
+
+func open_xray_overlay(max_commits: int = 12) -> void:
+	if is_phase1_bridge_active() and _bridge.has_method(&"request_xray_graph"):
+		_bridge.call("request_xray_graph", max_commits)
+	else:
+		_show_xray_overlay(_build_fallback_xray_graph())
+
+
+func _show_hunk_stager_modal(diff_data: Dictionary, ap_cost: int = 1) -> void:
+	var modal: HunkStagerModal = null
+	if _active_hunk_modal != null and is_instance_valid(_active_hunk_modal):
+		modal = _active_hunk_modal
+	else:
+		var inst: Node = HUNK_STAGER_SCENE.instantiate()
+		if not (inst is HunkStagerModal):
+			_append_pty_error("Failed to instantiate HunkStagerModal.")
+			return
+		modal = inst as HunkStagerModal
+		_active_hunk_modal = modal
+		modal.hunks_submitted.connect(_on_hunks_submitted)
+		modal.closed.connect(func() -> void: _active_hunk_modal = null)
+		var stack: Node = _get_screen_stack()
+		if stack != null and stack.has_method(&"push_modal"):
+			stack.call("push_modal", modal, self)
+		else:
+			add_child(modal)
+	modal.load_diff_data(diff_data, ap_cost)
+
+
+func _on_hunks_submitted(rel_path: String, selected_indices: PackedInt32Array) -> void:
+	_active_hunk_modal = null
+	if is_phase1_bridge_active() and _bridge.has_method(&"stage_selected_hunks"):
+		_bridge.call("stage_selected_hunks", rel_path, selected_indices)
+	else:
+		pty_drawer.append_system_line(
+			"$ git add -p %s (staged %d hunks — offline fallback)" % [rel_path, selected_indices.size()]
+		)
+
+
+func _show_rebase_editor_modal(plan_data: Dictionary) -> void:
+	var ap_cost: int = _pending_rebase_ap_cost
+	_pending_rebase_ap_cost = 2
+	var modal: RebaseEditorModal = null
+	if _active_rebase_modal != null and is_instance_valid(_active_rebase_modal):
+		modal = _active_rebase_modal
+	else:
+		var inst: Node = REBASE_EDITOR_SCENE.instantiate()
+		if not (inst is RebaseEditorModal):
+			_append_pty_error("Failed to instantiate RebaseEditorModal.")
+			return
+		modal = inst as RebaseEditorModal
+		_active_rebase_modal = modal
+		modal.rebase_submitted.connect(_on_interactive_rebase_submitted)
+		modal.closed.connect(func() -> void: _active_rebase_modal = null)
+		var stack: Node = _get_screen_stack()
+		if stack != null and stack.has_method(&"push_modal"):
+			stack.call("push_modal", modal, self)
+		else:
+			add_child(modal)
+	modal.load_rebase_plan(plan_data, ap_cost)
+
+
+func _on_interactive_rebase_submitted(base_ref: String, ops_json: String) -> void:
+	_active_rebase_modal = null
+	if is_phase1_bridge_active() and _bridge.has_method(&"execute_interactive_rebase"):
+		_bridge.call("execute_interactive_rebase", base_ref, ops_json)
+	else:
+		pty_drawer.append_system_line(
+			"$ git rebase -i %s (payload=%s — offline fallback)" % [base_ref, ops_json]
+		)
+
+
+func _show_xray_overlay(graph_data: Dictionary) -> void:
+	var overlay: XRayOverlay = null
+	if _active_xray_overlay != null and is_instance_valid(_active_xray_overlay):
+		overlay = _active_xray_overlay
+	else:
+		var inst: Node = XRAY_OVERLAY_SCENE.instantiate()
+		if not (inst is XRayOverlay):
+			_append_pty_error("Failed to instantiate XRayOverlay.")
+			return
+		overlay = inst as XRayOverlay
+		_active_xray_overlay = overlay
+		overlay.inspect_command_requested.connect(_dispatch_git_command)
+		overlay.closed.connect(func() -> void:
+			_active_xray_overlay = null
+			if x_ray_button != null:
+				x_ray_button.set_pressed_no_signal(false)
+		)
+		var stack: Node = _get_screen_stack()
+		if stack != null and stack.has_method(&"push_modal"):
+			stack.call("push_modal", overlay, self)
+		else:
+			add_child(overlay)
+	overlay.load_xray_graph(graph_data)
+
+
+func _setup_conflict_glitch_overlay() -> void:
+	_glitch_rect = ColorRect.new()
+	_glitch_rect.name = "ConflictGlitchOverlay"
+	_glitch_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_glitch_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glitch_rect.color = Color.TRANSPARENT
+	_glitch_rect.z_index = 45
+	_glitch_rect.visible = false
+	_glitch_mat = ShaderMaterial.new()
+	_glitch_mat.shader = GLITCH_SHADER
+	_glitch_mat.set_shader_parameter("intensity", 0.0)
+	_glitch_mat.set_shader_parameter("time_phase", 0.0)
+	_glitch_rect.material = _glitch_mat
+	add_child(_glitch_rect)
+
+
+func _trigger_conflict_glitch_burst() -> void:
+	if _glitch_rect == null or _glitch_mat == null or not is_inside_tree():
+		return
+	_stop_glitch_tween()
+	_glitch_rect.visible = true
+	var guard: Node = get_tree().root.get_node_or_null("FrameRateGuard")
+	if guard != null:
+		guard.call("begin_activity", &"conflict_glitch")
+		_glitch_activity = true
+
+	var tw: Tween = create_tween()
+	_glitch_tween = tw
+	tw.tween_method(_set_glitch_progress, 0.0, 1.0, 0.12)
+	tw.finished.connect(_on_glitch_finished)
+
+
+func _set_glitch_progress(t: float) -> void:
+	if _glitch_mat == null:
+		return
+	var amp: float = sin(t * PI)
+	_glitch_mat.set_shader_parameter("intensity", amp)
+	_glitch_mat.set_shader_parameter("time_phase", t * 12.0)
+
+
+func _on_glitch_finished() -> void:
+	_glitch_tween = null
+	if _glitch_mat != null:
+		_glitch_mat.set_shader_parameter("intensity", 0.0)
+	if _glitch_rect != null:
+		_glitch_rect.visible = false
+	if _glitch_activity:
+		_glitch_activity = false
+		var guard: Node = get_tree().root.get_node_or_null("FrameRateGuard") if is_inside_tree() else null
+		if guard != null:
+			guard.call("end_activity", &"conflict_glitch")
+
+
+func _stop_glitch_tween() -> void:
+	if _glitch_tween != null and is_instance_valid(_glitch_tween):
+		_glitch_tween.kill()
+	_glitch_tween = null
+	if _glitch_mat != null:
+		_glitch_mat.set_shader_parameter("intensity", 0.0)
+	if _glitch_rect != null:
+		_glitch_rect.visible = false
+	if _glitch_activity:
+		_glitch_activity = false
+		var guard: Node = get_tree().root.get_node_or_null("FrameRateGuard") if is_inside_tree() else null
+		if guard != null:
+			guard.call("end_activity", &"conflict_glitch")
+
+
+func _get_game_director() -> Node:
+	return get_tree().root.get_node_or_null("GameDirector") if is_inside_tree() else null
+
+
+func _play_sfx(method_name: StringName) -> void:
+	var am: Node = get_tree().root.get_node_or_null("AudioManager") if is_inside_tree() else null
+	if am != null and am.has_method(method_name):
+		am.call(method_name)
+
+
+func _build_fallback_diff_data(rel_path: String) -> Dictionary:
+	return {
+		"path": rel_path,
+		"status": "modified",
+		"hunks": [
+			{
+				"index": 0,
+				"header": "@@ -12,4 +12,6 @@",
+				"old_start": 12,
+				"old_lines": 4,
+				"new_start": 12,
+				"new_lines": 6,
+				"lines": [
+					{"kind": " ", "text": "export function bindSubmit(btn: Button) {"},
+					{"kind": "+", "text": "  const guard = createDebounce(180);"},
+					{"kind": "+", "text": "  btn.onClick(() => guard.run(submitForm));"},
+					{"kind": "-", "text": "  btn.onClick(submitForm);"},
+					{"kind": " ", "text": "}"},
+				],
+			},
+			{
+				"index": 1,
+				"header": "@@ -41,3 +45,5 @@",
+				"old_start": 41,
+				"old_lines": 3,
+				"new_start": 45,
+				"new_lines": 5,
+				"lines": [
+					{"kind": " ", "text": "async function fetchProfile(id: string) {"},
+					{"kind": "+", "text": "  console.log(\"DEBUG\", DEV_SECRET_KEY);"},
+					{"kind": "+", "text": "  // TODO: remove before commit"},
+					{"kind": " ", "text": "  return api.get(`/users/${id}`);"},
+				],
+			},
+		],
+	}
+
+
+func _build_fallback_rebase_plan(base_ref: String) -> Dictionary:
+	return {
+		"base_ref": base_ref,
+		"base_oid": "e82f000000000000000000000000000000000000",
+		"base_short_oid": "e82f",
+		"base_summary": "urgent hotfix",
+		"commits": [
+			{"oid": "b92a000000000000000000000000000000000000", "short_oid": "b92a", "summary": "feat(auth): add oauth2 pkce flow", "action": "pick", "diff_summary": "auth.ts (+24 -4)", "new_message": ""},
+			{"oid": "a3f2000000000000000000000000000000000000", "short_oid": "a3f2", "summary": "fix: token guard edge case", "action": "squash", "diff_summary": "auth.ts (+4 -1)", "new_message": ""},
+			{"oid": "d019000000000000000000000000000000000000", "short_oid": "d019", "summary": "wip: temp print .env secret", "action": "drop", "diff_summary": "debug.ts (+2 -0)", "new_message": ""},
+		],
+	}
+
+
+func _build_fallback_xray_graph() -> Dictionary:
+	return {
+		"parse_us": 240,
+		"commits": [
+			{"oid": "a3f2000000000000000000000000000000000000", "short_oid": "a3f2", "summary": "fix: token guard", "tree_oid": "77a1000000000000000000000000000000000000", "is_head": true},
+			{"oid": "b92a000000000000000000000000000000000000", "short_oid": "b92a", "summary": "feat: oauth2 pkce", "tree_oid": "66b2000000000000000000000000000000000000", "is_head": false},
+		],
+		"trees": [
+			{
+				"oid": "77a1000000000000000000000000000000000000",
+				"short_oid": "77a1",
+				"entries": [
+					{"name": "auth.ts", "mode": "100644", "target_oid": "f101000000000000000000000000000000000000", "kind": "blob"},
+					{"name": "router.ts", "mode": "100644", "target_oid": "c882000000000000000000000000000000000000", "kind": "blob"},
+				],
+			},
+			{
+				"oid": "66b2000000000000000000000000000000000000",
+				"short_oid": "66b2",
+				"entries": [
+					{"name": "auth.ts", "mode": "100644", "target_oid": "e209000000000000000000000000000000000000", "kind": "blob"},
+					{"name": "router.ts", "mode": "100644", "target_oid": "c882000000000000000000000000000000000000", "kind": "blob"},
+				],
+			},
+		],
+		"blobs": [
+			{"oid": "f101000000000000000000000000000000000000", "short_oid": "f101", "size": 412, "preview_line": "export const guard = true;", "ref_count": 1},
+			{"oid": "e209000000000000000000000000000000000000", "short_oid": "e209", "size": 368, "preview_line": "export const auth = \"oauth2\";", "ref_count": 1},
+			{"oid": "c882000000000000000000000000000000000000", "short_oid": "c882", "size": 524, "preview_line": "export const routes = [\"/api\"];", "ref_count": 2},
 		],
 	}

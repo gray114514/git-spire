@@ -8,9 +8,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use git_spire_core::{
-    BattleEngine, BattleStateView, CardTargetPreview, ConflictFileData, FileDiffData, LayoutConfig,
-    PtyExecOutput, PtyRunner, RepoSnapshot, SandboxManager, complete_input, compute_file_hunks,
-    parse_conflict_file, read_repo_snapshot,
+    BattleEngine, BattleStateView, CardTargetPreview, ConflictFileData, ContentCatalog,
+    FileDiffData, LayoutConfig, PtyExecOutput, PtyRunner, RebaseOp, RebasePlan, RepoSnapshot,
+    RunState, SandboxManager, SelectNodeOutcome, XRayGraph, build_rebase_plan, complete_input,
+    compute_file_hunks, execute_interactive_rebase, parse_conflict_file, read_repo_snapshot,
+    read_xray_graph, stage_selected_hunks,
 };
 use godot::prelude::*;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
@@ -29,9 +31,10 @@ enum WorkerEvent {
     },
     ConflictDataReady(Result<ConflictFileData, String>),
     DiffDataReady(Result<FileDiffData, String>),
+    XRayGraphReady(Result<XRayGraph, String>),
+    RebasePlanReady(Result<RebasePlan, String>),
     BridgeError(String),
 }
-
 struct FsWatcherHandle {
     _watcher: RecommendedWatcher,
     stop_flag: Arc<AtomicBool>,
@@ -58,6 +61,10 @@ pub struct GitSpireBridge {
     watcher: Option<FsWatcherHandle>,
     rx: Option<Receiver<WorkerEvent>>,
     tx: Option<Sender<WorkerEvent>>,
+    run_state: Option<RunState>,
+    run_catalog: Option<ContentCatalog>,
+    run_save_dir: Option<PathBuf>,
+    run_data_dir: Option<PathBuf>,
 }
 
 #[godot_api]
@@ -74,6 +81,10 @@ impl INode for GitSpireBridge {
             watcher: None,
             rx: Some(rx),
             tx: Some(tx),
+            run_state: None,
+            run_catalog: None,
+            run_save_dir: None,
+            run_data_dir: None,
         }
     }
 
@@ -153,6 +164,28 @@ impl INode for GitSpireBridge {
                 WorkerEvent::DiffDataReady(Err(err)) => {
                     self.emit_error(&err);
                 }
+                WorkerEvent::XRayGraphReady(Ok(graph)) => {
+                    if let Ok(json) = serde_json::to_string(&graph) {
+                        self.base_mut().emit_signal(
+                            "xray_graph_ready",
+                            &[GString::from(&json).to_variant()],
+                        );
+                    }
+                }
+                WorkerEvent::XRayGraphReady(Err(err)) => {
+                    self.emit_error(&err);
+                }
+                WorkerEvent::RebasePlanReady(Ok(plan)) => {
+                    if let Ok(json) = serde_json::to_string(&plan) {
+                        self.base_mut().emit_signal(
+                            "rebase_plan_ready",
+                            &[GString::from(&json).to_variant()],
+                        );
+                    }
+                }
+                WorkerEvent::RebasePlanReady(Err(err)) => {
+                    self.emit_error(&err);
+                }
                 WorkerEvent::BridgeError(err) => {
                     self.emit_error(&err);
                 }
@@ -182,8 +215,16 @@ impl GitSpireBridge {
     fn completions_ready(completions_json: GString);
 
     #[signal]
-    fn bridge_error(message: GString);
+    fn xray_graph_ready(xray_json: GString);
 
+    #[signal]
+    fn rebase_plan_ready(plan_json: GString);
+
+    #[signal]
+    fn run_state_changed(run_json: GString);
+
+    #[signal]
+    fn bridge_error(message: GString);
     /// Backward-compatible Phase 0 demo sandbox initializer (keeps `test_phase0_ui.gd` green).
     #[func]
     pub fn init_demo_sandbox(&mut self, base_dir: GString) -> GString {
@@ -317,12 +358,28 @@ impl GitSpireBridge {
         thread::spawn(move || match engine_arc.lock() {
             Ok(mut engine) => match engine.play_card(card_id, &target) {
                 Ok(outcome) => {
+                    let tags = outcome.battle_state.last_event_tags.clone();
                     let _ = tx.send(WorkerEvent::CommandFinished {
                         result: Ok(outcome.command_output),
                         auto_snapshot: false,
                     });
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(outcome.snapshot)));
                     let _ = tx.send(WorkerEvent::BattleStateChanged(outcome.battle_state));
+
+                    // If an upgraded interactive modal card (`add_patch+` or `rebase+`) was played,
+                    // proactively emit `diff_data_ready` or `rebase_plan_ready` so Godot opens the modal.
+                    for tag in tags {
+                        if let Some(rel_path) = tag.strip_prefix("open_hunk_modal:") {
+                            let res =
+                                engine.request_file_diff(rel_path).map_err(|e| e.to_string());
+                            let _ = tx.send(WorkerEvent::DiffDataReady(res));
+                        } else if let Some(base_ref) = tag.strip_prefix("open_rebase_modal:") {
+                            let res = engine
+                                .request_rebase_plan(base_ref)
+                                .map_err(|e| e.to_string());
+                            let _ = tx.send(WorkerEvent::RebasePlanReady(res));
+                        }
+                    }
                 }
                 Err(e) => {
                     let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -522,6 +579,549 @@ impl GitSpireBridge {
         GString::from(&json)
     }
 
+
+    // ==================== PHASE 2: HUNK STAGING, INTERACTIVE REBASE, X-RAY ====================
+
+    /// Applies only the selected hunk indices (`git add -p`) into Git's real Index on a worker
+    /// thread, emitting `command_finished`, `snapshot_ready`, and `battle_state_changed`.
+    #[func]
+    pub fn stage_selected_hunks(
+        &self,
+        rel_path: GString,
+        selected_hunk_indices: PackedInt32Array,
+    ) {
+        let Some(tx) = self.tx.clone() else {
+            return;
+        };
+        let path = rel_path.to_string();
+        let indices: Vec<usize> = selected_hunk_indices
+            .as_slice()
+            .iter()
+            .filter_map(|&v| usize::try_from(v).ok())
+            .collect();
+
+        if let Some(engine_arc) = self.engine.clone() {
+            thread::spawn(move || match engine_arc.lock() {
+                Ok(mut engine) => match engine.stage_selected_hunks(&path, &indices) {
+                    Ok((cmd_out, snap, state)) => {
+                        let _ = tx.send(WorkerEvent::CommandFinished {
+                            result: Ok(cmd_out),
+                            auto_snapshot: false,
+                        });
+                        let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
+                        let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                    }
+                    Err(e) => {
+                        let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
+                    }
+                },
+                Err(_) => {
+                    let _ = tx.send(WorkerEvent::BridgeError("engine lock poisoned".to_string()));
+                }
+            });
+            return;
+        }
+
+        let (Some(root), Some(sandbox_dir), Some(repo_dir)) = (
+            self.sandbox_root.clone(),
+            self.sandbox_dir.clone(),
+            self.repo_dir.clone(),
+        ) else {
+            return;
+        };
+        thread::spawn(move || {
+            let res = SandboxManager::new(root)
+                .map_err(|e| e.to_string())
+                .and_then(|mgr| {
+                    stage_selected_hunks(&mgr, &sandbox_dir, &repo_dir, &path, &indices)
+                        .map_err(|e| e.to_string())
+                });
+            let _ = tx.send(WorkerEvent::CommandFinished {
+                result: res,
+                auto_snapshot: true,
+            });
+        });
+    }
+
+    /// Builds the chronological `base_ref..HEAD` interactive rebase commit plan via `gix`
+    /// on a background thread and emits `rebase_plan_ready`.
+    #[func]
+    pub fn request_rebase_plan(&self, base_ref: GString) {
+        let (Some(repo_dir), Some(tx)) = (self.repo_dir.clone(), self.tx.clone()) else {
+            return;
+        };
+        let base = base_ref.to_string();
+        thread::spawn(move || {
+            let res = build_rebase_plan(&repo_dir, &base).map_err(|e| e.to_string());
+            let _ = tx.send(WorkerEvent::RebasePlanReady(res));
+        });
+    }
+
+    /// Executes a REAL `git rebase -i <base_ref>` using deterministic POSIX sequence & message
+    /// editor shims strictly inside the sandbox, emitting `command_finished`, `snapshot_ready`,
+    /// and `battle_state_changed`.
+    #[func]
+    pub fn execute_interactive_rebase(&self, base_ref: GString, ops_json: GString) {
+        let Some(tx) = self.tx.clone() else {
+            return;
+        };
+        let base = base_ref.to_string();
+        let ops: Vec<RebaseOp> = match serde_json::from_str(&ops_json.to_string()) {
+            Ok(parsed) => parsed,
+            Err(e) => {
+                let _ = tx.send(WorkerEvent::BridgeError(format!(
+                    "invalid rebase ops_json: {e}"
+                )));
+                return;
+            }
+        };
+
+        if let Some(engine_arc) = self.engine.clone() {
+            thread::spawn(move || match engine_arc.lock() {
+                Ok(mut engine) => match engine.execute_interactive_rebase(&base, &ops) {
+                    Ok((cmd_out, snap, state)) => {
+                        let _ = tx.send(WorkerEvent::CommandFinished {
+                            result: Ok(cmd_out),
+                            auto_snapshot: false,
+                        });
+                        let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
+                        let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                    }
+                    Err(e) => {
+                        let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
+                    }
+                },
+                Err(_) => {
+                    let _ = tx.send(WorkerEvent::BridgeError("engine lock poisoned".to_string()));
+                }
+            });
+            return;
+        }
+
+        let (Some(root), Some(sandbox_dir), Some(repo_dir)) = (
+            self.sandbox_root.clone(),
+            self.sandbox_dir.clone(),
+            self.repo_dir.clone(),
+        ) else {
+            return;
+        };
+        thread::spawn(move || {
+            let res = SandboxManager::new(root)
+                .map_err(|e| e.to_string())
+                .and_then(|mgr| {
+                    execute_interactive_rebase(&mgr, &sandbox_dir, &repo_dir, &base, &ops)
+                        .map_err(|e| e.to_string())
+                });
+            let _ = tx.send(WorkerEvent::CommandFinished {
+                result: res,
+                auto_snapshot: true,
+            });
+        });
+    }
+
+    /// Traverses `Commit -> Tree -> Blob` objects purely via `gix` (0 forks) on a background
+    /// thread and emits `xray_graph_ready`.
+    #[func]
+    pub fn request_xray_graph(&self, max_commits: i32) {
+        let (Some(repo_dir), Some(tx)) = (self.repo_dir.clone(), self.tx.clone()) else {
+            return;
+        };
+        let cap = if max_commits <= 0 {
+            16
+        } else {
+            max_commits as usize
+        };
+        thread::spawn(move || {
+            let res = read_xray_graph(&repo_dir, cap).map_err(|e| e.to_string());
+            let _ = tx.send(WorkerEvent::XRayGraphReady(res));
+        });
+    }
+
+    // ==================== PHASE 2: ROGUELIKE RUN, MAP, REWARDS & SAVES ====================
+
+    /// Starts a fresh seeded roguelike campaign run, persists `save_v1.json` atomically, and
+    /// emits `run_state_changed`.
+    #[func]
+    pub fn start_new_run(&mut self, save_dir: GString, data_dir: GString, act: i32, seed: i64) {
+        let save_path = PathBuf::from(save_dir.to_string());
+        let data_path = PathBuf::from(data_dir.to_string());
+        let act_u32 = act.clamp(1, 3) as u32;
+        let seed_u64 = seed as u64;
+
+        let catalog = match ContentCatalog::load_from_dir(&data_path) {
+            Ok(c) => c,
+            Err(e) => {
+                self.emit_error(&format!("load catalog failed: {e}"));
+                return;
+            }
+        };
+        let run = match RunState::start_new(&data_path, act_u32, seed_u64) {
+            Ok(r) => r,
+            Err(e) => {
+                self.emit_error(&format!("start_new_run failed: {e}"));
+                return;
+            }
+        };
+        if let Err(e) = run.save_atomic(&save_path) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+
+        self.watcher = None;
+        self.engine = None;
+        self.run_save_dir = Some(save_path);
+        self.run_data_dir = Some(data_path);
+        self.run_catalog = Some(catalog);
+        self.run_state = Some(run);
+        self.emit_run_state_now();
+    }
+
+    /// Loads an existing versioned `save_v1.json` (with `.bak` fallback) and emits `run_state_changed`.
+    #[func]
+    pub fn load_run(&mut self, save_dir: GString, data_dir: GString) -> bool {
+        let save_path = PathBuf::from(save_dir.to_string());
+        let data_path = PathBuf::from(data_dir.to_string());
+
+        let catalog = match ContentCatalog::load_from_dir(&data_path) {
+            Ok(c) => c,
+            Err(e) => {
+                self.emit_error(&format!("load catalog failed: {e}"));
+                return false;
+            }
+        };
+        match RunState::load_atomic(&save_path) {
+            Ok(run) => {
+                self.watcher = None;
+                self.engine = None;
+                self.run_save_dir = Some(save_path);
+                self.run_data_dir = Some(data_path);
+                self.run_catalog = Some(catalog);
+                self.run_state = Some(run);
+                self.emit_run_state_now();
+                true
+            }
+            Err(e) => {
+                self.emit_error(&format!("load_run failed: {e}"));
+                false
+            }
+        }
+    }
+
+    /// Returns `true` if a loadable run save exists in `save_dir`.
+    #[func]
+    pub fn has_saved_run(&self, save_dir: GString) -> bool {
+        RunState::has_saved_run(&PathBuf::from(save_dir.to_string()))
+    }
+
+    /// Validates reachability of `node_id` on the Spire map, advances run state, saves atomically,
+    /// and either starts the battle encounter (emitting `snapshot_ready` + `battle_state_changed`
+    /// + `run_state_changed`) or opens a campfire/shop/event modal (`run_state_changed`).
+    #[func]
+    pub fn select_map_node(&mut self, node_id: GString, pure_cli_mode: bool) {
+        let nid = node_id.to_string();
+        let (Some(run), Some(catalog), Some(save_dir), Some(data_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+            self.run_data_dir.clone(),
+        ) else {
+            self.emit_error("no active run; call start_new_run or load_run first");
+            return;
+        };
+
+        let outcome = match run.select_map_node(catalog, &nid, pure_cli_mode) {
+            Ok(out) => out,
+            Err(e) => {
+                self.emit_error(&format!("select_map_node failed: {e}"));
+                return;
+            }
+        };
+
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+
+        let battle_params = match outcome {
+            SelectNodeOutcome::StartBattle {
+                encounter_id,
+                battle_seed,
+                pure_cli_mode,
+            } => Some((
+                encounter_id,
+                battle_seed,
+                pure_cli_mode,
+                run.deck.clone(),
+                run.relics.clone(),
+                run.hp,
+                run.max_hp,
+            )),
+            SelectNodeOutcome::NodeModalOpened { .. } => None,
+        };
+
+        if let Some((enc_id, battle_seed, cli_mode, deck, relics, hp, max_hp)) = battle_params {
+            let sandbox_root = save_dir.join("sandboxes");
+            self.start_battle_from_run(
+                sandbox_root,
+                data_dir,
+                &enc_id,
+                battle_seed,
+                cli_mode,
+                &deck,
+                &relics,
+                hp,
+                max_hp,
+            );
+        }
+
+        self.emit_run_state_now();
+    }
+
+    /// Concludes the current battle inside the active run, generates card/relic/token/Pure-CLI
+    /// rewards, saves atomically, and emits `run_state_changed`.
+    #[func]
+    pub fn complete_battle_in_run(
+        &mut self,
+        victory: bool,
+        remaining_hp: i32,
+        pure_cli_master: bool,
+    ) {
+        self.watcher = None;
+        let (Some(run), Some(catalog), Some(save_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+
+        if let Err(e) = run.complete_battle(catalog, victory, remaining_hp, pure_cli_master) {
+            self.emit_error(&format!("complete_battle_in_run failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Claims a reward card (`card_id`) or skips card reward (`""`), saves, and emits `run_state_changed`.
+    #[func]
+    pub fn claim_card_reward(&mut self, card_id: GString) {
+        let cid = card_id.to_string();
+        let (Some(run), Some(catalog), Some(save_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+        if let Err(e) = run.claim_card_reward(catalog, &cid) {
+            self.emit_error(&format!("claim_card_reward failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Claims the offered relic reward (`relic_id`) or skips (`""`), saves, and emits `run_state_changed`.
+    #[func]
+    pub fn claim_relic_reward(&mut self, relic_id: GString) {
+        let rid = relic_id.to_string();
+        let (Some(run), Some(catalog), Some(save_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+        if let Err(e) = run.claim_relic_reward(catalog, &rid) {
+            self.emit_error(&format!("claim_relic_reward failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Applies a campfire action (`"upgrade"` | `"remove"` | `"rest"` | `"leave"`), saves, and emits `run_state_changed`.
+    #[func]
+    pub fn campfire_action(&mut self, action: GString, card_instance_id: i64) {
+        let act = action.to_string();
+        let cid = card_instance_id.max(0) as u64;
+        let (Some(run), Some(catalog), Some(save_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+        if let Err(e) = run.campfire_action(catalog, &act, cid) {
+            self.emit_error(&format!("campfire_action failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Buys a shop item (`"card"` | `"relic"` | `"remove_card"` | `"leave"`), saves, and emits `run_state_changed`.
+    #[func]
+    pub fn shop_buy(&mut self, kind: GString, item_id: GString) {
+        let k = kind.to_string();
+        let id = item_id.to_string();
+        let (Some(run), Some(catalog), Some(save_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+        if let Err(e) = run.shop_buy(catalog, &k, &id) {
+            self.emit_error(&format!("shop_buy failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Chooses an option in the active tech-dilemma event, saves, and emits `run_state_changed`.
+    #[func]
+    pub fn choose_event_option(&mut self, option_id: GString) {
+        let opt = option_id.to_string();
+        let (Some(run), Some(catalog), Some(save_dir)) = (
+            self.run_state.as_mut(),
+            self.run_catalog.as_ref(),
+            self.run_save_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+        if let Err(e) = run.choose_event_option(catalog, &opt) {
+            self.emit_error(&format!("choose_event_option failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Transitions Act 1 -> Act 2 -> Act 3 keeping deck/relics/HP, saves, and emits `run_state_changed`.
+    #[func]
+    pub fn advance_to_next_act(&mut self) {
+        let (Some(run), Some(save_dir), Some(data_dir)) = (
+            self.run_state.as_mut(),
+            self.run_save_dir.clone(),
+            self.run_data_dir.clone(),
+        ) else {
+            self.emit_error("no active run");
+            return;
+        };
+        if let Err(e) = run.advance_to_next_act(&data_dir) {
+            self.emit_error(&format!("advance_to_next_act failed: {e}"));
+            return;
+        }
+        if let Err(e) = run.save_atomic(&save_dir) {
+            self.emit_error(&format!("save run failed: {e}"));
+            return;
+        }
+        self.emit_run_state_now();
+    }
+
+    /// Synchronous getter returning the current enriched run state JSON (or `"{}"` if no run active).
+    #[func]
+    pub fn get_run_state_json(&self) -> GString {
+        let json = self.serialize_run_state().unwrap_or_else(|| "{}".to_string());
+        GString::from(&json)
+    }
+
+    fn serialize_run_state(&self) -> Option<String> {
+        let run = self.run_state.as_ref()?;
+        let catalog = self.run_catalog.as_ref()?;
+        serde_json::to_string(&run.to_enriched_json(catalog)).ok()
+    }
+
+    fn emit_run_state_now(&mut self) {
+        if let Some(json) = self.serialize_run_state() {
+            self.base_mut()
+                .emit_signal("run_state_changed", &[GString::from(&json).to_variant()]);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_battle_from_run(
+        &mut self,
+        sandbox_root: PathBuf,
+        data_dir: PathBuf,
+        encounter_id: &str,
+        seed: u64,
+        pure_cli_mode: bool,
+        deck: &[git_spire_core::RunCardInstance],
+        relics: &[String],
+        hp: i32,
+        max_hp: i32,
+    ) {
+        self.watcher = None;
+        match BattleEngine::start_encounter_with_run_deck(
+            &sandbox_root,
+            &data_dir,
+            encounter_id,
+            seed,
+            pure_cli_mode,
+            deck,
+            relics,
+            hp,
+            max_hp,
+        ) {
+            Ok(engine) => {
+                let sandbox_dir = engine.sandbox_dir().to_path_buf();
+                let repo_dir = engine.yours_dir().to_path_buf();
+                let initial_snap = engine.snapshot().clone();
+                let initial_state = engine.battle_state();
+
+                if let Ok(mut guard) = self.last_snapshot.lock() {
+                    *guard = Some(initial_snap.clone());
+                }
+
+                let shared_engine = Arc::new(Mutex::new(engine));
+                self.sandbox_root = Some(sandbox_root);
+                self.sandbox_dir = Some(sandbox_dir);
+                self.repo_dir = Some(repo_dir.clone());
+                self.engine = Some(Arc::clone(&shared_engine));
+
+                if let Some(tx) = self.tx.clone() {
+                    let _ = tx.send(WorkerEvent::SnapshotReady(Ok(initial_snap)));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(initial_state));
+                    self.watcher = start_debounced_watcher(
+                        repo_dir,
+                        Arc::clone(&shared_engine),
+                        tx,
+                    );
+                }
+            }
+            Err(e) => {
+                self.emit_error(&format!("start_battle_from_run failed: {e}"));
+            }
+        }
+    }
     fn emit_error(&mut self, msg: &str) {
         self.base_mut()
             .emit_signal("bridge_error", &[GString::from(msg).to_variant()]);

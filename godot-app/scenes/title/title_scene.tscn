@@ -1,0 +1,142 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/title/title_scene.gd" id="1_title"]
+[ext_resource type="Script" path="res://scenes/title/title_backdrop_canvas.gd" id="2_backdrop"]
+
+[node name="TitleScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="BackdropCanvas" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_backdrop")
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 72
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 72
+theme_override_constants/margin_bottom = 36
+
+[node name="RootVBox" type="VBoxContainer" parent="RootMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="TopSpacer" type="Control" parent="RootMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.6
+mouse_filter = 2
+
+[node name="ContentHBox" type="HBoxContainer" parent="RootMargin/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MainCardPanel" type="PanelContainer" parent="RootMargin/RootVBox/ContentHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(540, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SystemIndexLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "GIT SPIRE // REAL GIT DECKBUILDER"
+
+[node name="TitleLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "GIT SPIRE"
+
+[node name="SubtitleLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "真实本地 Git 沙盒驱动的爬塔构筑 Roguelike · 每次出牌都在真实改写提交拓扑"
+autowrap_mode = 3
+
+[node name="Rule1" type="ColorRect" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="NewCampaignButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "新战役 (ACT 1 · 单兵废墟) ▸"
+
+[node name="ContinueButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "继续战役"
+
+[node name="QuickDrillButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "快速演练 (凌晨热修精英战)"
+
+[node name="SeedRowHBox" type="HBoxContainer" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SeedLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/SeedRowHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 11
+text = "RUN SEED #"
+
+[node name="SeedLineEdit" type="LineEdit" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/SeedRowHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+placeholder_text = "留空随机生成，或输入数字/十六进制种子"
+caret_blink = false
+
+[node name="QuitButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "退出"
+
+[node name="BottomSpacer" type="Control" parent="RootMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="StatusFooterLabel" type="Label" parent="RootMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "GIT SPIRE // V3 INDUSTRIAL MINIMALIST FUI"

@@ -1,0 +1,88 @@
+[meta]
+id = "act1_05_gitignore_shield"
+act = 1
+floor = 3
+kind = "normal"
+title = "噪声隔离 · 剥离追踪"
+enemy_name = "日志泛滥魔"
+enemy_dialogue = ".env 和 debug.log 已经被前人提交进仓库了！光靠 .gitignore 拦不住已追踪文件，必须用 git rm --cached 剥离追踪再提交。"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "rm_cached",
+    "rm_cached",
+    "add_all",
+    "commit",
+    "restore_staged",
+    "add_patch",
+]
+starting_relics = [
+    ".gitignore",
+]
+
+[repos.yours]
+init_script = '''
+write app.ts "export const app = \"core\";\n"
+git add .
+git commit -m "chore: init app"
+write .env "DB_PASS=secret123\n"
+write debug.log "trace: boot ok\n"
+git add .
+git commit -m "oops: accidentally tracked env and log"
+write .gitignore "*.log\n.env\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "追踪泄漏扩散"
+intent_desc = "已追踪的日志与密钥持续污染版本库，造成 8 点稳定度冲击"
+dialogue = "记住：.gitignore 只忽略未追踪文件，对已入库文件需配合 git rm --cached！"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "仓库膨胀冲击"
+intent_desc = "冗余日志文件触发配额告警，造成 10 点稳定度冲击"
+dialogue = "把 .env 与 debug.log 剥离追踪，然后提交 .gitignore 与移除记录！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = ".gitignore 包含 *.log 规则"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = ".gitignore"
+substring = "*.log"
+
+[[win_conditions]]
+label = ".env 不再处于追踪或未忽略状态"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = ".env"
+
+[[win_conditions]]
+label = "*.log 不再处于追踪或未忽略状态"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = "*.log"
+
+[[win_conditions]]
+label = "main 分支提交清理记录（>= 3 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 3
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

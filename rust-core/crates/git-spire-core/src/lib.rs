@@ -5,7 +5,8 @@ pub mod terminal;
 
 pub use game::content::{
     CardDef, CardUpgradeDef, ContentCatalog, ContentError, EncounterDef, EncounterMeta,
-    EnemyTurnDef, RelicDef, RepoSetupDef, WinConditionCheck, WinConditionDef,
+    EnemyTurnDef, EventDef, EventOptionDef, RelicDef, RepoSetupDef, WinConditionCheck,
+    WinConditionDef,
 };
 pub use game::encounter::{
     AssertionResult, EncounterError, compute_rebase_replay_commits, evaluate_win_conditions,
@@ -16,14 +17,27 @@ pub use game::engine::{
     DEFAULT_DRAW_COUNT, DeckZones, EnemyIntentView, HAND_CAP, PlayCardOutcome, ProjectedCommit,
     RelicView, SplitMix64, classify_cli_ap_cost,
 };
+pub use game::map::{SPIRE_LANES, SPIRE_LAYERS, SpireMap, SpireMapNode, act_title};
+pub use game::run::{
+    ActiveCampfire, ActiveEvent, ActiveShop, CAMPFIRE_HEAL_AMOUNT, CURRENT_SAVE_SCHEMA_VERSION,
+    DEFAULT_STARTING_HP, DEFAULT_STARTING_TOKENS, PendingReward, RewardCardChoice, RunCardInstance,
+    RunError, RunState, SAVE_FILENAME, SHOP_REMOVE_CARD_PRICE, SelectNodeOutcome, ShopCardOffer,
+    ShopRelicOffer,
+};
 pub use git::completion::{CompletionItem, complete_input};
 pub use git::diff::{
     ConflictBlock, ConflictFileData, DiffError, DiffHunk, DiffLine, FileDiffData,
     apply_conflict_resolution, compute_file_hunks, compute_unified_hunks, parse_conflict_file,
+    stage_selected_hunks,
 };
 pub use git::layout::{LayoutConfig, assign_layout};
 pub use git::reader::{GitReadError, read_repo_snapshot};
+pub use git::rebase::{
+    RebaseError, RebaseOp, RebasePlan, RebasePlanCommit, build_rebase_plan,
+    execute_interactive_rebase,
+};
 pub use git::sandbox::{SandboxError, SandboxManager};
+pub use git::xray::{XRayBlob, XRayCommit, XRayGraph, XRayTree, XRayTreeEntry, read_xray_graph};
 pub use snapshot::{
     CommitNode, FileStatus, FileStatusKind, HeadMode, HeadState, RefInfo, RefKind, RepoSnapshot,
     RepoState,

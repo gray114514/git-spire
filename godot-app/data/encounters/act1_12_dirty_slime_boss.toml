@@ -1,0 +1,139 @@
+[meta]
+id = "act1_12_dirty_slime_boss"
+act = 1
+floor = 9
+kind = "boss"
+title = "关底首领 · 脏代码史莱姆"
+enemy_name = "脏代码史莱姆"
+enemy_dialogue = "咕噜咕噜……我会每回合往你的工作区喷吐临时文件 *.tmp 与日志 *.log！用 .gitignore 筑起防线、剥离已追踪的 slime.log，并在 feat/clean 上固化净化后的 core.ts！"
+par_turns = 5
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "rm_cached",
+    "add_patch",
+    "add_all",
+    "commit",
+    "commit_amend",
+    "switch_create",
+    "switch_branch",
+    "stash",
+    "restore_wd",
+    "restore_staged",
+]
+starting_relics = [
+    ".gitignore",
+    "pre_commit_shield",
+    "default_branch_seal",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "dist/\n"
+write core.ts "export const purified = false;\n"
+git add .
+git commit -m "chore: init core"
+write slime.log "slime residue v0\n"
+git add slime.log
+git commit -m "oops: slime.log tracked in repo"
+write core.ts "export const purified = true;\n"
+write goo_0.tmp "sticky temp blob\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "黏液喷吐 I"
+intent_desc = "向工作区注入未追踪的 goo_1.tmp 与 trace_1.log，造成 12 点稳定度冲击"
+dialogue = "咕噜！快在 .gitignore 中补齐 *.tmp 与 *.log，并用 git rm --cached slime.log 剥离旧追踪！"
+damage_if_unhandled = 12
+repo = "yours"
+script = '''
+write goo_1.tmp "slime wave 1\n"
+write trace_1.log "slime log 1\n"
+'''
+
+[[enemy_turns]]
+turn = 2
+intent_title = "黏液喷吐 II"
+intent_desc = "继续喷洒临时缓存 goo_2.tmp 并腐蚀稳定度 14 点"
+dialogue = "没有 .gitignore 护盾的话，我的临时文件会无限淹没你的工作区！"
+damage_if_unhandled = 14
+repo = "yours"
+script = '''
+write goo_2.tmp "slime wave 2\n"
+'''
+
+[[enemy_turns]]
+turn = 3
+intent_title = "脏工作区震荡"
+intent_desc = "若未在 feat/clean 上完成净化提交并清空工作区，造成 16 点重击"
+dialogue = "切到 feat/clean 分支，把 .gitignore、移除 slime.log 与 core.ts 净化全部提交！"
+damage_if_unhandled = 16
+repo = "yours"
+script = '''
+write goo_3.tmp "slime wave 3\n"
+'''
+
+[[win_conditions]]
+label = ".gitignore 已屏蔽 *.tmp 临时文件"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = ".gitignore"
+substring = "*.tmp"
+
+[[win_conditions]]
+label = ".gitignore 已屏蔽 *.log 日志文件"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = ".gitignore"
+substring = "*.log"
+
+[[win_conditions]]
+label = "仓库中无任何未忽略的 *.tmp 文件"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = "*.tmp"
+
+[[win_conditions]]
+label = "仓库中无任何已追踪或未忽略的 *.log 文件"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = "*.log"
+
+[[win_conditions]]
+label = "已创建并切换至 feat/clean 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "feat/clean"
+
+[[win_conditions]]
+label = "feat/clean 线性派生自 main 且工作区干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/clean"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "feat/clean 包含净化提交（>= 3 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/clean"
+min_commits = 3
+
+[[win_conditions]]
+label = "core.ts 已净化为 purified = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "core.ts"
+substring = "purified = true"

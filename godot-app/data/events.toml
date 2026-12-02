@@ -1,0 +1,212 @@
+[[event]]
+id = "legacy_checkout_scroll"
+act_min = 1
+act_max = 3
+title = "遗留 checkout 卷轴"
+subtitle = "现代 Git 命令迁移抉择"
+description = "你在废弃文档库中发现一卷写满旧时代 `git checkout` 咒语的手册。将它重构为职责分明的 `switch` 与 `restore` 可以显著降低误操作风险，或者将其打包归档换取工程代币。"
+
+[[event.options]]
+id = "modernize_upgrade"
+label = "重构为 switch / restore（随机升级 1 张卡牌）"
+hint = "强化卡组中一张未升级卡牌至 + 形态"
+hp_delta = 0
+token_delta = 0
+add_card = ""
+add_relic = ""
+upgrade_random = 1
+remove_card = false
+
+[[event.options]]
+id = "archive_sell"
+label = "打包归档换取预算（+65 代币）"
+hint = "稳健扩充商店采购预算"
+hp_delta = 0
+token_delta = 65
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "study_restore"
+label = "抄录工作区回滚术（获得「撤出暂存」）"
+hint = "向卡组加入 0 AP 技能牌 restore_staged"
+hp_delta = 0
+token_delta = 0
+add_card = "restore_staged"
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "leaked_env_audit"
+act_min = 1
+act_max = 3
+title = "安全审计：.env 暂存告警"
+subtitle = "CI 密钥扫描拦截"
+description = "安全机器人检测到你的暂存区曾出现未脱敏的 `.env` 凭证。立即执行 `git rm --cached` 剥离并补齐防线需要消耗一些时间精力，或者紧急支付热修预算绕过审计队列。"
+
+[[event.options]]
+id = "strip_and_shield"
+label = "彻底剥离并掌握剥离追踪（-8 稳定度，获得「剥离追踪」与 +40 代币）"
+hint = "付出少量稳定度换取 rm_cached 关键工具卡与奖励"
+hp_delta = -8
+token_delta = 40
+add_card = "rm_cached"
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "pay_audit_fee"
+label = "支付紧急审计加急费（-35 代币，+10 稳定度）"
+hint = "用代币换取系统稳定度恢复"
+hp_delta = 10
+token_delta = -35
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "ignore_warning"
+label = "暂时跳过并继续巡检（无变化）"
+hint = "保守撤离，不消耗任何资源"
+hp_delta = 0
+token_delta = 0
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "senior_gitconfig_vault"
+act_min = 1
+act_max = 3
+title = "架构师的 .gitconfig 秘库"
+subtitle = "高阶工程配置传承"
+description = "一台封存的终端机里保存着资深架构师调校多年的全局 `.gitconfig` 模板。直接导入并适应这套严苛配置会带来短暂阵痛，但能永久赋予你强大的工程被动能力。"
+
+[[event.options]]
+id = "import_patience"
+label = "导入 Patience Diff 配置（-10 稳定度，获得遗物「Patience 透镜」）"
+hint = "每场战斗首回合多抽 1 张牌"
+hp_delta = -10
+token_delta = 0
+add_card = ""
+add_relic = "diff_patience_lens"
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "import_autostash"
+label = "导入 rebase.autoStash 配置（-10 稳定度，获得遗物「autostash 腰带」）"
+hint = "脏工作区也可安全触发变基保护"
+hp_delta = -10
+token_delta = 0
+add_card = ""
+add_relic = "autostash_belt"
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "leave_vault"
+label = "保持现有默认配置（+6 稳定度）"
+hint = "稍作休整，恢复少量仓库稳定度"
+hp_delta = 6
+token_delta = 0
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "monorepo_gc_cleanup"
+act_min = 1
+act_max = 3
+title = "Monorepo 垃圾回收站"
+subtitle = "git gc --prune=now"
+description = "你抵达了一座巨大的对象打包站，压缩松散对象并清理沉重冗余指令可以让你的卡组循环显著提速，同时恢复受损的仓库稳定度。"
+
+[[event.options]]
+id = "prune_and_heal"
+label = "执行深度瘦身与修复（移除 1 张冗余牌，+12 稳定度）"
+hint = "精简卡组并恢复仓库健康度"
+hp_delta = 12
+token_delta = 0
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = true
+
+[[event.options]]
+id = "full_rest"
+label = "仅做系统静默维护（+22 稳定度）"
+hint = "大幅回复稳定度，保留当前卡组结构"
+hp_delta = 22
+token_delta = 0
+add_card = ""
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "midnight_force_push_temptation"
+act_min = 1
+act_max = 3
+title = "午夜强推的诱惑"
+subtitle = "git push -f vs --force-with-lease"
+description = "发布窗口只剩最后五分钟。一条捷径允许你直接 `push -f` 拿走高额上线奖金，但可能把脏工作区诅咒带入卡组；你也可以选择严谨的 `--force-with-lease` 流程。"
+
+[[event.options]]
+id = "take_risky_bounty"
+label = "冒险强推领奖金（+90 代币，加入「脏工作区阻滞」诅咒）"
+hint = "高额代币收益，但会污染卡组"
+hp_delta = 0
+token_delta = 90
+add_card = "dirty_worktree_curse"
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event.options]]
+id = "choose_safe_lease"
+label = "坚守租约校验（获得稀有卡「安全推送」）"
+hint = "加入 push_lease，安全重写远端历史"
+hp_delta = 0
+token_delta = 0
+add_card = "push_lease"
+add_relic = ""
+upgrade_random = 0
+remove_card = false
+
+[[event]]
+id = "ci_pipeline_tuning"
+act_min = 1
+act_max = 3
+title = "CI 流水线调优台"
+subtitle = "Hooks 与自动化质检"
+description = "一台闲置的持续集成控制台正向你开放权限。你可以借此批量打磨两张常用指令卡，或者直接为仓库装配一层 `pre-commit` 防护盾并领取研发津贴。"
+
+[[event.options]]
+id = "upgrade_two"
+label = "批量打磨工作流（随机升级 2 张卡牌）"
+hint = "快速提升卡组整体强度"
+hp_delta = 0
+token_delta = 0
+add_card = ""
+add_relic = ""
+upgrade_random = 2
+remove_card = false
+
+[[event.options]]
+id = "install_hook_shield"
+label = "装配 pre-commit 护盾并领津贴（获得遗物「pre-commit 护盾」与 +50 代币）"
+hint = "增强防御能力并补充代币"
+hp_delta = 0
+token_delta = 50
+add_card = ""
+add_relic = "pre_commit_shield"
+upgrade_random = 0
+remove_card = false

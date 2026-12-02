@@ -1,0 +1,494 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/map/spire_map_scene.gd" id="1_map"]
+[ext_resource type="Script" path="res://scenes/map/spire_route_canvas.gd" id="2_route"]
+
+[node name="SpireMapScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_map")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0431373, 0.0509804, 0.0627451, 1)
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopBarPanel" type="PanelContainer" parent="RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TopBarHBox" type="HBoxContainer" parent="RootVBox/TopBarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StabilityBox" type="HBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StabTitles" type="VBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox/StabilityBox"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="StabEng" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/StabilityBox/StabTitles"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 9
+text = "STABILITY"
+
+[node name="StabZh" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/StabilityBox/StabTitles"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "仓库稳定度"
+
+[node name="StabilitySegments" type="HBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox/StabilityBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 3
+
+[node name="StabilityValueLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/StabilityBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "80/80"
+
+[node name="Sep1" type="ColorRect" parent="RootVBox/TopBarPanel/TopBarHBox"]
+custom_minimum_size = Vector2(1, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="ActMetaBox" type="VBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="ActCodeLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/ActMetaBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "CAMPAIGN ROUTE // ACT.01"
+
+[node name="ActTitleLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/ActMetaBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "单兵废墟 · 分支高塔导航"
+
+[node name="Sep2" type="ColorRect" parent="RootVBox/TopBarPanel/TopBarHBox"]
+custom_minimum_size = Vector2(1, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="RelicsBox" type="HBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="RelicsLbl" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/RelicsBox"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 10
+text = "RELICS"
+
+[node name="RelicSlots" type="HBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox/RelicsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 5
+
+[node name="RightTelemetryBox" type="HBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="TokensBadgeLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/RightTelemetryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "◈ 80 TOKEN"
+
+[node name="SeedBadgeLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/RightTelemetryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "SEED: #7A4F2C"
+
+[node name="DeckButton" type="Button" parent="RootVBox/TopBarPanel/TopBarHBox/RightTelemetryBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 28)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "牌组 10"
+
+[node name="CliStreakLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/RightTelemetryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "★ 0 CLI"
+
+[node name="MenuButton" type="Button" parent="RootVBox/TopBarPanel/TopBarHBox/RightTelemetryBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 28)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "≡ 主菜单"
+
+[node name="TopHairline" type="ColorRect" parent="RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="LeftSectorMargin" type="MarginContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(256, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="LeftSectorVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftSectorMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="SectorIndexLbl" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "01 // CAMPAIGN SECTOR"
+
+[node name="SectorTitleLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "单兵废墟"
+
+[node name="SectorMetaLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ACT 01 OF 03 · 9 LAYERS"
+
+[node name="ActTabsVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Act1TabPanel" type="PanelContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/ActTabsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Act1TabLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/ActTabsVBox/Act1TabPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "● ACT.01  单兵废墟"
+
+[node name="Act2TabPanel" type="PanelContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/ActTabsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Act2TabLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/ActTabsVBox/Act2TabPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "○ ACT.02  分叉高塔"
+
+[node name="Act3TabPanel" type="PanelContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/ActTabsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Act3TabLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/ActTabsVBox/Act3TabPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "○ ACT.03  深渊内核"
+
+[node name="LeftRule1" type="ColorRect" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="LegendHdr" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "NODE LEGEND // 节点图例（点击高亮）"
+
+[node name="LegendVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="LeftRule2" type="ColorRect" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="BuildHdr" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "BUILD ARCHETYPE // 当前构筑"
+
+[node name="BuildPanel" type="PanelContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BuildSummaryLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/BuildPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.603922, 0.647059, 0.705882, 1)
+theme_override_font_sizes/font_size = 11
+text = "牌组精简度：10 张"
+autowrap_mode = 3
+
+[node name="LeftSpacer" type="Control" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="MasteryRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+layout_mode = 2
+
+[node name="MasteryLbl" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/MasteryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "SECTOR CLIMB PROGRESS"
+
+[node name="MasteryValueLabel" type="Label" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/MasteryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "0%"
+
+[node name="MasteryTrack" type="ColorRect" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.0941176, 0.117647, 0.152941, 1)
+
+[node name="MasteryFillRect" type="ColorRect" parent="RootVBox/MainHBox/LeftSectorMargin/LeftSectorVBox/MasteryTrack"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.211765, 0.760784, 0.811765, 1)
+
+[node name="LeftDivider" type="ColorRect" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="CenterMapVBox" type="VBoxContainer" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="MapHeaderMargin" type="MarginContainer" parent="RootVBox/MainHBox/CenterMapVBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 6
+
+[node name="MapHeaderHBox" type="HBoxContainer" parent="RootVBox/MainHBox/CenterMapVBox/MapHeaderMargin"]
+layout_mode = 2
+
+[node name="MapIdxLbl" type="Label" parent="RootVBox/MainHBox/CenterMapVBox/MapHeaderMargin/MapHeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "02 // SPIRE BRANCHING ROUTE · SELECT NEXT COMMIT NODE"
+
+[node name="MapHintLbl" type="Label" parent="RootVBox/MainHBox/CenterMapVBox/MapHeaderMargin/MapHeaderHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.27451, 0.313726, 0.376471, 1)
+theme_override_font_sizes/font_size = 10
+text = "←→ 切换节点 · ENTER 进入 · 4 BRANCH LANES"
+
+[node name="SpireRouteCanvas" type="Control" parent="RootVBox/MainHBox/CenterMapVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_route")
+
+[node name="RightDivider" type="ColorRect" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="RightBriefingMargin" type="MarginContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(336, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="RightBriefingVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightBriefingMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="BriefingIdxLbl" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.368627, 0.101961, 1)
+theme_override_font_sizes/font_size = 10
+text = "03 // ENCOUNTER BRIEFING"
+
+[node name="BriefingTitleLabel" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "首次提交 · 干净工作区"
+autowrap_mode = 3
+
+[node name="BriefingMetaLabel" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "FL.01 BATTLE // PAR: 3 TURNS"
+
+[node name="StatusBannerPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="StatusBannerVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox/StatusBannerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StatusBannerLabel" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox/StatusBannerPanel/StatusBannerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+
+[node name="AdvanceActButton" type="Button" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox/StatusBannerPanel/StatusBannerVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "跃迁至下一章高塔 ▸"
+
+[node name="ThreatHdr" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.231373, 0.305882, 1)
+theme_override_font_sizes/font_size = 10
+text = "THREAT INTEL // 节点情报"
+
+[node name="ThreatPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ThreatBodyLabel" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox/ThreatPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.603922, 0.647059, 0.705882, 1)
+theme_override_font_sizes/font_size = 12
+text = "常规 Git 事故遭遇战。"
+autowrap_mode = 3
+
+[node name="CmdHdr" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 10
+text = "RELEVANT GIT COMMANDS"
+
+[node name="CommandsHBox" type="HBoxContainer" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RewardsHdr" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.211765, 0.760784, 0.811765, 1)
+theme_override_font_sizes/font_size = 10
+text = "CLEAR REWARDS // 节点收益"
+
+[node name="RewardsPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RewardsBodyLabel" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox/RewardsPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "◆ Git 卡牌三选一"
+autowrap_mode = 3
+
+[node name="RightSpacer" type="Control" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="PureCliCheckbox" type="CheckBox" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "以「纯 CLI 大师挑战」进入（禁用撤销）"
+
+[node name="DeployButton" type="Button" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "部署并进入战斗 [ ENTER ] ▸"
+
+[node name="TipLbl" type="Label" parent="RootVBox/MainHBox/RightBriefingMargin/RightBriefingVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "按方向键切换分支节点 · 点击图例高亮路线"
+horizontal_alignment = 1

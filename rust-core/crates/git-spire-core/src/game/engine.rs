@@ -9,16 +9,20 @@ use crate::game::encounter::{
     AssertionResult, EncounterError, compute_rebase_replay_commits, evaluate_win_conditions,
     initialize_encounter_sandbox,
 };
+use crate::game::run::RunCardInstance;
 use crate::git::diff::{
     ConflictFileData, DiffError, FileDiffData, apply_conflict_resolution, compute_file_hunks,
-    parse_conflict_file,
+    parse_conflict_file, stage_selected_hunks,
 };
 use crate::git::layout::LayoutConfig;
 use crate::git::reader::{GitReadError, read_repo_snapshot};
+use crate::git::rebase::{
+    RebaseError, RebaseOp, RebasePlan, build_rebase_plan, execute_interactive_rebase,
+};
 use crate::git::sandbox::{SandboxError, SandboxManager};
+use crate::git::xray::{XRayGraph, read_xray_graph};
 use crate::snapshot::{FileStatusKind, RefKind, RepoSnapshot, RepoState};
 use crate::terminal::pty::{PtyError, PtyExecOutput, PtyRunner};
-
 pub const HAND_CAP: usize = 10;
 pub const DEFAULT_DRAW_COUNT: usize = 5;
 const MAX_UNDO_DEPTH: usize = 12;
@@ -35,6 +39,8 @@ pub enum BattleError {
     GitRead(#[from] GitReadError),
     #[error("diff/conflict error: {0}")]
     Diff(#[from] DiffError),
+    #[error("rebase error: {0}")]
+    Rebase(#[from] RebaseError),
     #[error("pty error: {0}")]
     Pty(#[from] PtyError),
     #[error("battle already ended with outcome '{0}'")]
@@ -267,6 +273,33 @@ impl DeckZones {
         })
     }
 
+    /// Builds battle deck zones from a persistent roguelike run deck, honoring each card's
+    /// `upgraded` flag so `[card.upgrade]` stats & commands take effect in combat.
+    pub fn from_run_deck(
+        run_deck: &[RunCardInstance],
+        catalog: &ContentCatalog,
+        seed: u64,
+    ) -> Result<Self, ContentError> {
+        let mut draw_pile = Vec::with_capacity(run_deck.len());
+        let mut next_id = 1u64;
+        for inst in run_deck {
+            let def = catalog.card(&inst.card_id)?;
+            draw_pile.push(CardInstance::from_def(next_id, def, inst.upgraded));
+            next_id += 1;
+        }
+        let mut rng = SplitMix64::new(seed);
+        rng.shuffle(&mut draw_pile);
+        Ok(Self {
+            draw_pile,
+            hand: Vec::new(),
+            limbo: Vec::new(),
+            discard_pile: Vec::new(),
+            exhaust_pile: Vec::new(),
+            rng,
+            next_instance_id: next_id,
+        })
+    }
+
     pub fn alloc_id(&mut self) -> u64 {
         let id = self.next_instance_id;
         self.next_instance_id += 1;
@@ -383,8 +416,9 @@ struct EngineCheckpoint {
     zones: DeckZones,
     pre_commit_shield_used: bool,
     alias_discount_used_this_turn: bool,
+    pending_free_hunk_stage: bool,
+    pending_free_interactive_rebase: bool,
 }
-
 #[derive(Debug, Clone)]
 pub struct PlayCardOutcome {
     pub command_output: PtyExecOutput,
@@ -426,8 +460,9 @@ pub struct BattleEngine {
     undo_seq: u64,
     pre_commit_shield_used: bool,
     alias_discount_used_this_turn: bool,
+    pending_free_hunk_stage: bool,
+    pending_free_interactive_rebase: bool,
 }
-
 impl BattleEngine {
     /// Starts a playable encounter from TOML data files inside an isolated sandbox.
     pub fn start_encounter(
@@ -437,6 +472,47 @@ impl BattleEngine {
         seed: u64,
         pure_cli_mode: bool,
     ) -> Result<Self, BattleError> {
+        let encounter = ContentCatalog::load_encounter(data_dir, encounter_id)?;
+        let run_deck: Vec<RunCardInstance> = encounter
+            .meta
+            .starter_deck
+            .iter()
+            .enumerate()
+            .map(|(i, id)| RunCardInstance {
+                run_card_id: (i + 1) as u64,
+                card_id: id.clone(),
+                upgraded: false,
+            })
+            .collect();
+        let starting_relics = encounter.meta.starting_relics.clone();
+        let max_hp = encounter.meta.max_hp;
+        Self::start_encounter_with_run_deck(
+            base_dir,
+            data_dir,
+            encounter_id,
+            seed,
+            pure_cli_mode,
+            &run_deck,
+            &starting_relics,
+            max_hp,
+            max_hp,
+        )
+    }
+
+    /// Starts a playable encounter using a persistent roguelike run's deck (honoring upgraded `+`
+    /// cards), relics, and current/max stability HP.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_encounter_with_run_deck(
+        base_dir: &Path,
+        data_dir: &Path,
+        encounter_id: &str,
+        seed: u64,
+        pure_cli_mode: bool,
+        deck: &[RunCardInstance],
+        relic_ids: &[String],
+        hp: i32,
+        max_hp: i32,
+    ) -> Result<Self, BattleError> {
         let catalog = ContentCatalog::load_from_dir(data_dir)?;
         let encounter = ContentCatalog::load_encounter(data_dir, encounter_id)?;
         let sandbox_manager = SandboxManager::new(base_dir.to_path_buf())?;
@@ -444,28 +520,43 @@ impl BattleEngine {
         let (sandbox_dir, yours_dir) =
             initialize_encounter_sandbox(&sandbox_manager, &encounter, &sandbox_name)?;
 
-        let mut zones =
-            DeckZones::from_starter_deck(&encounter.meta.starter_deck, &catalog, seed)?;
-        let starter_deck_size = encounter.meta.starter_deck.len();
+        let mut zones = DeckZones::from_run_deck(deck, &catalog, seed)?;
+        let starter_deck_size = deck.len();
 
-        // Draw opening hand (5 cards).
-        zones.draw(DEFAULT_DRAW_COUNT);
+        let mut relics = Vec::with_capacity(relic_ids.len());
+        for relic_id in relic_ids {
+            if let Ok(def) = catalog.relic(relic_id) {
+                relics.push(RelicView {
+                    id: def.id.clone(),
+                    name: def.name.clone(),
+                    config_hint: def.config_hint.clone(),
+                    desc: def.desc.clone(),
+                    triggered_count: 0,
+                });
+            }
+        }
 
-        let mut relics = Vec::with_capacity(encounter.meta.starting_relics.len());
-        for relic_id in &encounter.meta.starting_relics {
-            let def = catalog.relic(relic_id)?;
-            relics.push(RelicView {
-                id: def.id.clone(),
-                name: def.name.clone(),
-                config_hint: def.config_hint.clone(),
-                desc: def.desc.clone(),
-                triggered_count: 0,
-            });
+        // Apply Turn-1 passive relic effects.
+        let mut draw_count = DEFAULT_DRAW_COUNT;
+        if let Some(r) = relics.iter_mut().find(|r| r.id == "diff_patience_lens") {
+            draw_count += 1;
+            r.triggered_count += 1;
+        }
+        zones.draw(draw_count);
+
+        let max_ap = encounter.meta.max_ap;
+        let mut start_ap = max_ap;
+        if let Some(r) = relics.iter_mut().find(|r| r.id == "default_branch_seal") {
+            start_ap += 1;
+            r.triggered_count += 1;
         }
 
         let snapshot = read_repo_snapshot(&yours_dir, "yours", 200, LayoutConfig::default())?;
         let assertions =
             evaluate_win_conditions(&sandbox_dir, &snapshot, &encounter.win_conditions);
+
+        let effective_max_hp = max_hp.max(1);
+        let effective_hp = hp.clamp(1, effective_max_hp);
 
         let mut engine = Self {
             sandbox_manager,
@@ -473,10 +564,10 @@ impl BattleEngine {
             yours_dir,
             catalog,
             enemy_dialogue: encounter.meta.enemy_dialogue.clone(),
-            max_hp: encounter.meta.max_hp,
-            hp: encounter.meta.max_hp,
-            max_ap: encounter.meta.max_ap,
-            ap: encounter.meta.max_ap,
+            max_hp: effective_max_hp,
+            hp: effective_hp,
+            max_ap,
+            ap: start_ap,
             encounter,
             turn: 1,
             pure_cli_mode,
@@ -493,6 +584,8 @@ impl BattleEngine {
             undo_seq: 0,
             pre_commit_shield_used: false,
             alias_discount_used_this_turn: false,
+            pending_free_hunk_stage: false,
+            pending_free_interactive_rebase: false,
         };
 
         engine.sync_repo_derived_cards();
@@ -666,10 +759,24 @@ impl BattleEngine {
                         });
                     }
                 }
+                "reset_ghost" => {
+                    if let Some(target_oid) = target_oid.as_deref()
+                        && let Some(c) = self
+                            .last_snapshot
+                            .commits
+                            .iter()
+                            .find(|c| c.oid == target_oid || c.short_oid == target_oid)
+                    {
+                        projected_commits.push(ProjectedCommit {
+                            oid: c.oid.clone(),
+                            short_oid: c.short_oid.clone(),
+                            summary: format!("reset -> {}", c.summary),
+                        });
+                    }
+                }
                 _ => {}
             }
         }
-
         CardTargetPreview {
             valid,
             command_preview,
@@ -725,7 +832,31 @@ impl BattleEngine {
             });
         }
 
-        let command_line = render_command_template(&card.command_template, &resolved_target);
+        let mut command_line = render_command_template(&card.command_template, &resolved_target);
+
+        // Interactive modal cards (`git add -p` / `git rebase -i`): grant a 0-AP execution token
+        // and instruct Godot UI to open the visual modal rather than spawning a blocking TTY editor!
+        let is_interactive_add_p = command_line.starts_with("git add -p");
+        let is_interactive_rebase = command_line.starts_with("git rebase -i");
+
+        // `autostash_belt` relic automatically appends `--autostash` to non-interactive rebase when dirty.
+        let mut used_autostash = false;
+        if !is_interactive_rebase
+            && card.card_id == "rebase"
+            && self.has_relic("autostash_belt")
+            && !command_line.contains("--autostash")
+            && self.last_snapshot.files.iter().any(|f| {
+                matches!(
+                    f.status,
+                    FileStatusKind::Modified
+                        | FileStatusKind::Staged
+                        | FileStatusKind::StagedAndModified
+                )
+            })
+        {
+            command_line = command_line.replacen("git rebase ", "git rebase --autostash ", 1);
+            used_autostash = true;
+        }
 
         // Save checkpoint before mutating sandbox or battle state.
         self.push_undo_checkpoint()?;
@@ -739,19 +870,48 @@ impl BattleEngine {
         self.pure_cli_intact = false;
         let _ = self.zones.move_hand_to_limbo(instance_id);
 
-        let runner = PtyRunner::new(self.sandbox_dir.clone(), self.yours_dir.clone());
-        let cmd_result = runner.run_command_line(&command_line);
-
-        // Always finish moving card out of limbo so zone invariant holds even on non-zero exit (e.g. conflict!).
-        self.zones.finish_from_limbo(instance_id);
-
-        let command_output = cmd_result?;
+        let command_output = if is_interactive_add_p {
+            self.pending_free_hunk_stage = true;
+            self.zones.finish_from_limbo(instance_id);
+            let msg = format!("$ {command_line}\nOpening Visual Hunk Stager for {resolved_target}...");
+            PtyExecOutput {
+                command: command_line,
+                exit_code: 0,
+                raw_ansi: msg.clone(),
+                screen_text: msg,
+            }
+        } else if is_interactive_rebase {
+            self.pending_free_interactive_rebase = true;
+            self.zones.finish_from_limbo(instance_id);
+            let msg = format!("$ {command_line}\nOpening Visual Interactive Rebase Sequence Editor...");
+            PtyExecOutput {
+                command: command_line,
+                exit_code: 0,
+                raw_ansi: msg.clone(),
+                screen_text: msg,
+            }
+        } else {
+            let runner = PtyRunner::new(self.sandbox_dir.clone(), self.yours_dir.clone());
+            let cmd_result = runner.run_command_line(&command_line);
+            // Always finish moving card out of limbo so zone invariant holds even on non-zero exit (e.g. conflict!).
+            self.zones.finish_from_limbo(instance_id);
+            cmd_result?
+        };
 
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
 
         self.last_event_tags.clear();
         self.last_event_tags.push(format!("card_played:{}", card.card_id));
+        if is_interactive_add_p {
+            self.last_event_tags.push(format!("open_hunk_modal:{resolved_target}"));
+        }
+        if is_interactive_rebase {
+            self.last_event_tags.push(format!("open_rebase_modal:{resolved_target}"));
+        }
+        if used_autostash {
+            self.increment_relic_trigger("autostash_belt");
+        }
         if card.card_id == "reflog_eye" {
             self.increment_relic_trigger("reflog_watch");
         }
@@ -893,9 +1053,10 @@ impl BattleEngine {
         self.turn += 1;
         self.ap = self.max_ap;
         self.alias_discount_used_this_turn = false;
+        self.pending_free_hunk_stage = false;
+        self.pending_free_interactive_rebase = false;
         self.zones.discard_non_retain_hand();
         self.zones.draw(DEFAULT_DRAW_COUNT);
-
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
 
@@ -939,7 +1100,8 @@ impl BattleEngine {
         self.zones = checkpoint.zones;
         self.pre_commit_shield_used = checkpoint.pre_commit_shield_used;
         self.alias_discount_used_this_turn = checkpoint.alias_discount_used_this_turn;
-
+        self.pending_free_hunk_stage = checkpoint.pending_free_hunk_stage;
+        self.pending_free_interactive_rebase = checkpoint.pending_free_interactive_rebase;
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
         self.last_event_tags = vec!["step_undone".to_string()];
@@ -999,6 +1161,121 @@ impl BattleEngine {
     /// Reads pure-Rust unified diff hunks for a file inside `yours`.
     pub fn request_file_diff(&self, rel_path: &str) -> Result<FileDiffData, BattleError> {
         Ok(compute_file_hunks(&self.yours_dir, rel_path)?)
+    }
+
+    /// Stages only the selected diff hunks of `rel_path` into Git's real Index (`git add -p`).
+    /// Costs 0 AP if invoked via an upgraded `add_patch+` card token, otherwise costs 1 AP.
+    pub fn stage_selected_hunks(
+        &mut self,
+        rel_path: &str,
+        selected_hunk_indices: &[usize],
+    ) -> Result<(PtyExecOutput, RepoSnapshot, BattleStateView), BattleError> {
+        if self.outcome != "ongoing" {
+            return Err(BattleError::BattleEnded(self.outcome.clone()));
+        }
+        let ap_cost = if self.pending_free_hunk_stage { 0 } else { 1 };
+        if self.ap < ap_cost {
+            return Err(BattleError::InsufficientAp {
+                need: ap_cost,
+                have: self.ap,
+            });
+        }
+
+        self.push_undo_checkpoint()?;
+        let output = stage_selected_hunks(
+            &self.sandbox_manager,
+            &self.sandbox_dir,
+            &self.yours_dir,
+            rel_path,
+            selected_hunk_indices,
+        )?;
+
+        if self.pending_free_hunk_stage {
+            self.pending_free_hunk_stage = false;
+        } else {
+            self.ap = self.ap.saturating_sub(ap_cost);
+        }
+
+        let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
+        self.last_snapshot = snap.clone();
+        self.last_event_tags = vec!["hunks_staged".to_string()];
+        self.sync_repo_derived_cards();
+        self.assertions = evaluate_win_conditions(
+            &self.sandbox_dir,
+            &self.last_snapshot,
+            &self.encounter.win_conditions,
+        );
+        self.update_outcome_from_assertions();
+
+        Ok((output, snap, self.battle_state()))
+    }
+
+    /// Builds the chronological `base_ref..HEAD` interactive rebase commit plan via `gix`.
+    pub fn request_rebase_plan(&self, base_ref: &str) -> Result<RebasePlan, BattleError> {
+        Ok(build_rebase_plan(&self.yours_dir, base_ref)?)
+    }
+
+    /// Executes a REAL `git rebase -i <base_ref>` with deterministic sequence/message editor shims.
+    /// Costs 0 AP if invoked via an upgraded `rebase+` card token, otherwise costs 2 AP (1 AP with
+    /// unused `alias_feather` discount).
+    pub fn execute_interactive_rebase(
+        &mut self,
+        base_ref: &str,
+        ops: &[RebaseOp],
+    ) -> Result<(PtyExecOutput, RepoSnapshot, BattleStateView), BattleError> {
+        if self.outcome != "ongoing" {
+            return Err(BattleError::BattleEnded(self.outcome.clone()));
+        }
+        let (ap_cost, used_alias_discount) = if self.pending_free_interactive_rebase {
+            (0, false)
+        } else if !self.alias_discount_used_this_turn && self.has_relic("alias_feather") {
+            (1, true)
+        } else {
+            (2, false)
+        };
+        if self.ap < ap_cost {
+            return Err(BattleError::InsufficientAp {
+                need: ap_cost,
+                have: self.ap,
+            });
+        }
+
+        self.push_undo_checkpoint()?;
+        let output = execute_interactive_rebase(
+            &self.sandbox_manager,
+            &self.sandbox_dir,
+            &self.yours_dir,
+            base_ref,
+            ops,
+        )?;
+
+        if self.pending_free_interactive_rebase {
+            self.pending_free_interactive_rebase = false;
+        } else {
+            self.ap = self.ap.saturating_sub(ap_cost);
+            if used_alias_discount {
+                self.alias_discount_used_this_turn = true;
+                self.increment_relic_trigger("alias_feather");
+            }
+        }
+
+        let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
+        self.last_snapshot = snap.clone();
+        self.last_event_tags = vec!["interactive_rebase_executed".to_string()];
+        self.sync_repo_derived_cards();
+        self.assertions = evaluate_win_conditions(
+            &self.sandbox_dir,
+            &self.last_snapshot,
+            &self.encounter.win_conditions,
+        );
+        self.update_outcome_from_assertions();
+
+        Ok((output, snap, self.battle_state()))
+    }
+
+    /// Pure `gix` zero-fork Commit -> Tree -> Blob X-Ray object graph for the active sandbox repo.
+    pub fn request_xray_graph(&self, max_commits: usize) -> Result<XRayGraph, BattleError> {
+        Ok(read_xray_graph(&self.yours_dir, max_commits)?)
     }
 
     fn effective_card_cost(&self, card: &CardInstance) -> u32 {
@@ -1349,8 +1626,9 @@ impl BattleEngine {
             zones: self.zones.clone(),
             pre_commit_shield_used: self.pre_commit_shield_used,
             alias_discount_used_this_turn: self.alias_discount_used_this_turn,
+            pending_free_hunk_stage: self.pending_free_hunk_stage,
+            pending_free_interactive_rebase: self.pending_free_interactive_rebase,
         });
-
         while self.undo_stack.len() > MAX_UNDO_DEPTH {
             let oldest = self.undo_stack.remove(0);
             let _ = self.sandbox_manager.safe_remove(&oldest.snapshot_dir);

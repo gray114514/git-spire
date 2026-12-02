@@ -27,3 +27,21 @@ id = "alias_feather"
 name = "alias 羽毛"
 config_hint = "git config --global alias.rb 'rebase --autostash'"
 desc = "常用复合 Git 别名提速，使首张高费变基/合并卡牌费用 -1 AP。"
+
+[[relic]]
+id = "autostash_belt"
+name = "autostash 腰带"
+config_hint = "git config --global rebase.autoStash true"
+desc = "允许在脏工作区状态下直接安全变基，自动在变基前后暂存与恢复未提交改动。"
+
+[[relic]]
+id = "default_branch_seal"
+name = "main 铭印"
+config_hint = "git config --global init.defaultBranch main"
+desc = "规范化仓库主干初始化流程，每场遭遇战第 1 回合额外获得 +1 AP。"
+
+[[relic]]
+id = "diff_patience_lens"
+name = "Patience 透镜"
+config_hint = "git config --global diff.algorithm patience"
+desc = "启用更清晰的代码块对齐算法，每场战斗第 1 回合额外抽 1 张牌并优化 Hunk 拆块边界。"

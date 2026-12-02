@@ -1,0 +1,86 @@
+[meta]
+id = "act1_09_detached_rescue"
+act = 1
+floor = 6
+kind = "elite"
+title = "游离态救援 · 锚定漂流提交"
+enemy_name = "悬空指针风暴"
+enemy_dialogue = "糟糕！你在 Detached HEAD 游离状态下提交了关键修复 rescue.ts！一旦切走就会沦为幽灵提交，快用 git switch -c rescue 把它锚定到正式分支！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_create",
+    "switch_branch",
+    "add_all",
+    "commit",
+    "reflog_eye",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "reflog_watch",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write core.ts "export const core = \"v1\";\n"
+git add .
+git commit -m "chore: init core"
+git checkout --detach HEAD
+write rescue.ts "export const rescued = true;\n"
+git add rescue.ts
+git commit -m "fix: critical patch on detached HEAD"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "游离漂移风险"
+intent_desc = "HEAD 仍未绑定到任何本地分支，造成 10 点稳定度冲击"
+dialogue = "在终端执行 git switch -c rescue，直接从当前游离提交创建并切入 rescue 分支！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "垃圾回收逼近"
+intent_desc = "未锚定的提交即将进入 GC 清理视野，造成 14 点稳定度冲击"
+dialogue = "别丢掉 rescue.ts！立即用 switch -c rescue 锁定这条提交链。"
+damage_if_unhandled = 14
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已创建救援分支 rescue"
+[win_conditions.check]
+type = "branch_exists"
+repo = "yours"
+branch = "rescue"
+
+[[win_conditions]]
+label = "HEAD 已安全绑定至 rescue 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "rescue"
+
+[[win_conditions]]
+label = "rescue 线性派生自 main 且工作区干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "rescue"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "rescue.ts 完整保留 rescued = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "rescue.ts"
+substring = "rescued = true"

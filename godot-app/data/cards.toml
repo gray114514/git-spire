@@ -183,3 +183,231 @@ retain = true
 exhaust = false
 unplayable = true
 description = "不可打出。点击左侧冲突文件解决三方标记并 git add 后立即碎裂净化。"
+
+[[card]]
+id = "init_repo"
+name = "创世仓库"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git init -b main"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = true
+unplayable = false
+description = "初始化以 main 为默认主干的 Git 仓库元数据（消耗）。"
+
+[card.upgrade]
+name = "创世仓库+"
+cost = 0
+command_template = "git init -b main"
+description = "0 AP 初始化以 main 为默认主干的 Git 仓库元数据（消耗）。"
+
+[[card]]
+id = "restore_wd"
+name = "回滚工作区"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git restore {target}"
+target_types = ["file"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "丢弃目标文件在工作区的未暂存修改，恢复到暂存区或 HEAD 状态。"
+
+[card.upgrade]
+name = "回滚工作区+"
+cost = 0
+command_template = "git restore --source=HEAD {target}"
+description = "0 AP 直接从 HEAD 强制覆写恢复目标文件的工作区内容。"
+
+[[card]]
+id = "restore_staged"
+name = "撤出暂存"
+kind = "skill"
+rarity = "common"
+cost = 0
+command_template = "git restore --staged {target}"
+target_types = ["file"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "0 AP 将目标文件从暂存区（Index）撤回，保留工作区内容不丢失。"
+
+[card.upgrade]
+name = "撤出暂存+"
+cost = 0
+command_template = "git restore --staged ."
+description = "0 AP 一键将全部已暂存变更撤回工作区，零损耗重新编排提交。"
+
+[[card]]
+id = "rm_cached"
+name = "剥离追踪"
+kind = "skill"
+rarity = "uncommon"
+cost = 1
+command_template = "git rm --cached {target}"
+target_types = ["file"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "仅从 Git 暂存区与追踪索引中移除敏感/临时文件，保留本地磁盘文件。"
+
+[card.upgrade]
+name = "剥离追踪+"
+cost = 0
+command_template = "git rm --cached -f {target}"
+description = "0 AP 强制从追踪索引中剥离目标文件，配合 .gitignore 彻底阻断泄漏。"
+
+[[card]]
+id = "switch_create"
+name = "开辟支线"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git switch -c feat/patch"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "从当前 HEAD 节点开辟全新特性分支 feat/patch 并立即切入。"
+
+[card.upgrade]
+name = "开辟支线+"
+cost = 0
+command_template = "git switch -c feat/patch"
+description = "0 AP 从当前 HEAD 节点开辟全新特性分支 feat/patch 并立即切入。"
+
+[[card]]
+id = "stash_pop"
+name = "弹出储物箱"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git stash pop"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "从 Stash 栈顶弹出最近一次暂存的改动并应用到当前工作区。"
+
+[card.upgrade]
+name = "弹出储物箱+"
+cost = 0
+command_template = "git stash pop --index"
+description = "0 AP 弹出 Stash 栈顶改动并同时还原原有的暂存区状态。"
+
+[[card]]
+id = "commit_amend"
+name = "修订顶层"
+kind = "skill"
+rarity = "uncommon"
+cost = 1
+command_template = "git commit --amend --no-edit"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "将当前暂存区的补充改动修补进最近一次提交，不产生多余垃圾记录。"
+
+[card.upgrade]
+name = "修订顶层+"
+cost = 0
+command_template = "git commit --amend --no-edit"
+description = "0 AP 将当前暂存区改动修补进最新提交，保持历史记录高度原子化。"
+
+[[card]]
+id = "reset_soft"
+name = "软重置指针"
+kind = "attack"
+rarity = "uncommon"
+cost = 1
+command_template = "git reset --soft {target}"
+target_types = ["commit", "branch"]
+preview_mode = "reset_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "仅将分支指针回退到目标提交，改动完整保留在暂存区等待重塑。"
+
+[card.upgrade]
+name = "软重置指针+"
+cost = 0
+command_template = "git reset --soft {target}"
+description = "0 AP 将分支指针回退至目标提交，保留全部暂存变更以压缩历史。"
+
+[[card]]
+id = "reset_mixed"
+name = "混合重置"
+kind = "attack"
+rarity = "uncommon"
+cost = 1
+command_template = "git reset --mixed {target}"
+target_types = ["commit", "branch"]
+preview_mode = "reset_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "回退分支指针并清空暂存区，改动退回工作区以便重新拆块提交。"
+
+[card.upgrade]
+name = "混合重置+"
+cost = 0
+command_template = "git reset --mixed {target}"
+description = "0 AP 回退分支指针并重置暂存区，全部修改安全留在工作区。"
+
+[[card]]
+id = "push_lease"
+name = "安全推送"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git push --force-with-lease origin HEAD"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "附带远端租约校验推送当前分支，避免粗暴强推覆盖队友未同步提交。"
+
+[card.upgrade]
+name = "安全推送+"
+cost = 0
+command_template = "git push --force-with-lease --force-if-includes origin HEAD"
+description = "0 AP 执行带本地包含校验的安全强推，兼顾重写历史与团队零覆盖。"
+
+[[card]]
+id = "dirty_worktree_curse"
+name = "脏工作区阻滞"
+kind = "curse"
+rarity = "curse"
+cost = 0
+command_template = "error: Your local changes would be overwritten"
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = true
+description = "不可打出。工作区残留未提交改动，阻挡切分支与变基；使用 stash / restore / commit 清理后消散。"
+
+[[card]]
+id = "detached_head_curse"
+name = "游离态漂移"
+kind = "curse"
+rarity = "curse"
+cost = 0
+command_template = "HEAD detached at commit"
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = true
+description = "不可打出。HEAD 未指向任何本地分支，新提交有丢失风险；用 switch -c 建分支或切回分支后消散。"

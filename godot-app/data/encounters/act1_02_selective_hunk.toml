@@ -1,0 +1,72 @@
+[meta]
+id = "act1_02_selective_hunk"
+act = 1
+floor = 2
+kind = "normal"
+title = "精准拆块 · 手术刀暂存"
+enemy_name = "调试噪声寄生体"
+enemy_dialogue = "service.ts 里混进了正式修复和临时调试日志！用 add -p 只暂存修复块，再把调试噪声丢弃掉。"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_patch",
+    "add_patch",
+    "commit",
+    "restore_wd",
+    "restore_staged",
+    "add_all",
+]
+starting_relics = [
+    ".gitignore",
+    "diff_patience_lens",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write service.ts "export const serviceName = \"gateway\";\nexport const retryLimit = 1;\nexport const timeoutMs = 3000;\n\nfunction stepA() { return 1; }\nfunction stepB() { return 2; }\nfunction stepC() { return 3; }\nfunction stepD() { return 4; }\nfunction stepE() { return 5; }\nfunction stepF() { return 6; }\nfunction stepG() { return 7; }\nfunction stepH() { return 8; }\n\nexport function run() {\n  return stepA() + stepH();\n}\n"
+git add .
+git commit -m "feat: initial gateway service"
+write service.ts "export const serviceName = \"gateway\";\nexport const retryLimit = 3;\nexport const timeoutMs = 3000;\n\nfunction stepA() { return 1; }\nfunction stepB() { return 2; }\nfunction stepC() { return 3; }\nfunction stepD() { return 4; }\nfunction stepE() { return 5; }\nfunction stepF() { return 6; }\nfunction stepG() { return 7; }\nfunction stepH() { return 8; }\n\nexport function run() {\n  console.log(\"DEBUG_NOISE_DO_NOT_COMMIT\");\n  return stepA() + stepH();\n}\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "代码审查警告"
+intent_desc = "提醒分离业务修复与调试代码，若未处理造成 7 点稳定度损耗"
+dialogue = "别直接 git add . 一把梭！点开左侧 service.ts 或使用 add -p 做 Hunk 拆块暂存。"
+damage_if_unhandled = 7
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "上线门禁扫描"
+intent_desc = "检测到未清理的调试代码残片，造成 9 点稳定度冲击"
+dialogue = "只提交 retryLimit = 3，并回滚掉残留的调试代码块！"
+damage_if_unhandled = 9
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "main 分支提交修复快照（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "service.ts 保留 retryLimit = 3 修复"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "service.ts"
+substring = "retryLimit = 3"
+
+[[win_conditions]]
+label = "工作区与暂存区保持干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

@@ -544,12 +544,13 @@ func _test_live_phase1_bridge_encounter_flow() -> bool:
 		_assert_true(_live_state_count > prev_state_count, "play_card emitted updated battle_state_changed")
 		_assert_eq(bool(_live_last_state.get("pure_cli_intact", true)), false, "playing a card clears pure_cli_intact")
 
-	# 4. End turn (`end_turn`) and confirm turn advances + AI origin runs
+	# 4. End turn (`end_turn`) and confirm turn advances + AI origin runs.
+	# Wait until `turn` actually increments (avoid picking up a trailing 30ms watcher state emission).
 	var turn_before: int = int(_live_last_state.get("turn", 1))
 	var state_before_end: int = _live_state_count
 	bridge.call("end_turn")
 	var t_end: int = Time.get_ticks_msec()
-	while _live_state_count <= state_before_end and _live_error_msg.is_empty():
+	while (int(_live_last_state.get("turn", 0)) < turn_before + 1) and _live_error_msg.is_empty():
 		if float(Time.get_ticks_msec() - t_end) / 1000.0 > BRIDGE_TIMEOUT_SEC:
 			break
 		await process_frame
@@ -557,7 +558,6 @@ func _test_live_phase1_bridge_encounter_flow() -> bool:
 	_assert_true(_live_error_msg.is_empty(), "no bridge_error on end_turn: %s" % _live_error_msg)
 	_assert_true(_live_state_count > state_before_end, "end_turn emitted battle_state_changed")
 	_assert_eq(int(_live_last_state.get("turn", 0)), turn_before + 1, "turn incremented after end_turn")
-
 	bridge.queue_free()
 	await process_frame
 	return true

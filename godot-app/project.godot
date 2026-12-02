@@ -7,15 +7,21 @@ config_version=5
 
 config/name="Git Spire"
 config/description="A Slay-the-Spire-inspired deckbuilding roguelike powered by real Git."
-run/main_scene="res://scenes/battle/battle_scene.tscn"
+run/main_scene="res://scenes/title/title_scene.tscn"
 run/low_processor_mode=true
 run/low_processor_mode_sleep_usec=33000
 config/features=PackedStringArray("4.7", "Mobile")
+
+[audio]
+
+buses/default_bus_layout="res://audio/default_bus_layout.tres"
 
 [autoload]
 
 FrameRateGuard="*res://autoload/frame_rate_guard.gd"
 ScreenStack="*res://autoload/screen_stack.gd"
+AudioManager="*res://autoload/audio_manager.gd"
+GameDirector="*res://autoload/game_director.gd"
 
 [display]
 

@@ -1,0 +1,82 @@
+[meta]
+id = "act1_08_stash_evacuate"
+act = 1
+floor = 5
+kind = "elite"
+title = "紧急热修 · 储物箱撤离"
+enemy_name = "线上告警蜂鸣器"
+enemy_dialogue = "线上 main 分支突发故障，但你的 feat/ui 分支满是未完成的脏改！快用 git stash -u 暂存现场，切回 main 提交热修！"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "stash",
+    "stash_pop",
+    "switch_branch",
+    "add_all",
+    "commit",
+    "restore_staged",
+]
+starting_relics = [
+    ".gitignore",
+    "pre_commit_shield",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write hotfix.ts "export const hotfixStatus = \"broken\";\n"
+write ui.ts "export const panel = \"v1\";\n"
+git add .
+git commit -m "chore: production baseline"
+git switch -c feat/ui
+write ui.ts "export const panel = \"v2-wip\";\n"
+write draft_notes.ts "export const draft = true;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "线上熔断倒计时"
+intent_desc = "main 分支热修尚未落地，线上错误率飙升造成 10 点稳定度冲击"
+dialogue = "先用 git stash -u 收纳未提交改动与未追踪文件，再 git switch main 处理热修！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "SLA 违约冲击"
+intent_desc = "热修响应超时，造成 12 点稳定度冲击"
+dialogue = "切到 main 后将 hotfix.ts 改为 hotfixStatus = \"fixed\" 并提交，保持工作区干净。"
+damage_if_unhandled = 12
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "hotfix.ts 已修复为 fixed"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "hotfix.ts"
+substring = "fixed"
+
+[[win_conditions]]
+label = "main 分支提交热修快照（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区干净无脏文件残留"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

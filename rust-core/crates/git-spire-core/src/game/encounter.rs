@@ -230,6 +230,133 @@ fn evaluate_single_condition(
                 .map(|s| s.contains(substring))
                 .unwrap_or(false)
         }
+        WinConditionCheck::FileStaged { repo, path } => {
+            if repo == "yours" {
+                yours_snapshot.files.iter().any(|f| {
+                    f.path == *path
+                        && matches!(
+                            f.status,
+                            FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                        )
+                })
+            } else {
+                false
+            }
+        }
+        WinConditionCheck::FileClean { repo, path } => {
+            if repo == "yours" {
+                yours_snapshot.files.iter().any(|f| {
+                    f.path == *path
+                        && matches!(f.status, FileStatusKind::Clean | FileStatusKind::Ignored)
+                })
+            } else {
+                false
+            }
+        }
+        WinConditionCheck::StashCountAtLeast { repo, min_count } => {
+            let repo_path = sandbox_dir.join(repo);
+            count_stash_entries(&repo_path) >= *min_count
+        }
+        WinConditionCheck::CommitCountAtLeast {
+            repo,
+            branch,
+            min_commits,
+        } => {
+            let repo_path = sandbox_dir.join(repo);
+            let Ok(gix_repo) = gix::open(&repo_path) else {
+                return false;
+            };
+            let tip_oid = if let Some(br) = branch {
+                resolve_ref_oid(&repo_path, &normalize_branch_ref(br))
+            } else {
+                gix_repo.head().ok().and_then(|h| h.id().map(|id| id.detach()))
+            };
+            let Some(oid) = tip_oid else {
+                return false;
+            };
+            count_first_parent_commits(&gix_repo, oid) >= *min_commits
+        }
+        WinConditionCheck::CommitMessageContains {
+            repo,
+            branch,
+            substring,
+        } => {
+            let repo_path = sandbox_dir.join(repo);
+            let Ok(gix_repo) = gix::open(&repo_path) else {
+                return false;
+            };
+            let tip_oid = if let Some(br) = branch {
+                resolve_ref_oid(&repo_path, &normalize_branch_ref(br))
+            } else {
+                gix_repo.head().ok().and_then(|h| h.id().map(|id| id.detach()))
+            };
+            let Some(oid) = tip_oid else {
+                return false;
+            };
+            let Ok(commit) = gix_repo.find_commit(oid) else {
+                return false;
+            };
+            let msg = String::from_utf8_lossy(commit.message_raw_sloppy().as_ref());
+            msg.contains(substring.as_str())
+        }
+        WinConditionCheck::NoUntrackedFiles { repo } => {
+            if repo == "yours" {
+                !yours_snapshot
+                    .files
+                    .iter()
+                    .any(|f| f.status == FileStatusKind::Untracked)
+            } else {
+                false
+            }
+        }
+        WinConditionCheck::BranchMergedInto { repo, branch, into } => {
+            let repo_path = sandbox_dir.join(repo);
+            let Ok(gix_repo) = gix::open(&repo_path) else {
+                return false;
+            };
+            let Some(branch_oid) = resolve_ref_oid(&repo_path, &normalize_branch_ref(branch))
+            else {
+                return false;
+            };
+            let Some(into_oid) = resolve_ref_oid(&repo_path, &normalize_branch_ref(into)) else {
+                return false;
+            };
+            is_ancestor(&gix_repo, branch_oid, into_oid)
+        }
+        WinConditionCheck::HeadDetached { repo, expected } => {
+            if repo == "yours" {
+                (yours_snapshot.head.mode == HeadMode::Detached) == *expected
+            } else {
+                let repo_path = sandbox_dir.join(repo);
+                let Ok(gix_repo) = gix::open(&repo_path) else {
+                    return false;
+                };
+                gix_repo
+                    .head()
+                    .map(|h| h.is_detached() == *expected)
+                    .unwrap_or(false)
+            }
+        }
+        WinConditionCheck::FileNotInIndex { repo, path } => {
+            if repo == "yours" {
+                !yours_snapshot
+                    .files
+                    .iter()
+                    .any(|f| f.path == *path && f.in_index)
+            } else {
+                let repo_path = sandbox_dir.join(repo);
+                let Ok(gix_repo) = gix::open(&repo_path) else {
+                    return false;
+                };
+                let Ok(index) = gix_repo.index_or_empty() else {
+                    return true;
+                };
+                !index
+                    .entries()
+                    .iter()
+                    .any(|e| String::from_utf8_lossy(e.path(&index).as_ref()) == *path)
+            }
+        }
     }
 }
 
@@ -403,6 +530,24 @@ fn count_first_parent_commits(repo: &gix::Repository, tip_oid: ObjectId) -> usiz
         current = commit.parent_ids().next().map(|p| p.detach());
     }
     count
+}
+
+fn count_stash_entries(repo_path: &Path) -> usize {
+    let Ok(repo) = gix::open(repo_path) else {
+        return 0;
+    };
+    let stash_log = repo.git_dir().join("logs").join("refs").join("stash");
+    if let Ok(content) = fs::read_to_string(&stash_log) {
+        let count = content.lines().filter(|l| !l.trim().is_empty()).count();
+        if count > 0 {
+            return count;
+        }
+    }
+    if repo.find_reference("refs/stash").is_ok() {
+        1
+    } else {
+        0
+    }
 }
 
 fn normalize_branch_ref(branch: &str) -> String {

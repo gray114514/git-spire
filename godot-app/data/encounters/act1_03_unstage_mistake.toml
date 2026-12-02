@@ -1,0 +1,82 @@
+[meta]
+id = "act1_03_unstage_mistake"
+act = 1
+floor = 2
+kind = "normal"
+title = "误入暂存 · 密钥紧急撤回"
+enemy_name = "安全审计哨兵"
+enemy_dialogue = "警报！.env 生产密钥被误加入暂存区了！立刻用 git restore --staged 撤出它，只提交干净的 auth.ts。"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "restore_staged",
+    "restore_staged",
+    "commit",
+    "add_patch",
+    "restore_wd",
+    "add_all",
+]
+starting_relics = [
+    ".gitignore",
+    "pre_commit_shield",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n.env\n"
+write auth.ts "export const tokenTTL = 60;\n"
+git add .
+git commit -m "chore: init auth module"
+write auth.ts "export const tokenTTL = 300;\n"
+write .env "PROD_SECRET=sk_live_99102\n"
+git add auth.ts
+git add -f .env
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "密钥泄漏警报"
+intent_desc = "暂存区仍滞留敏感 .env 文件，触发安全告警扣减 8 点稳定度"
+dialogue = "千万别直接提交！先用 restore --staged 把 .env 撤出暂存区。"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "合规封锁"
+intent_desc = "未在窗口内完成安全提交，造成 10 点稳定度冲击"
+dialogue = "一旦 .env 撤出暂存区，.gitignore 会自动将它安全隔离。"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = ".env 不在暂存区或未忽略文件列表中"
+[win_conditions.check]
+type = "no_file_matching"
+repo = "yours"
+pattern = ".env"
+
+[[win_conditions]]
+label = "auth.ts 保留 tokenTTL = 300 更新"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "auth.ts"
+substring = "tokenTTL = 300"
+
+[[win_conditions]]
+label = "main 分支固化合法变更（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区与暂存区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

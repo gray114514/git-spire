@@ -1,0 +1,225 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/workbench/hunk_stager_modal.gd" id="1_hunk"]
+
+[node name="HunkStagerModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_hunk")
+
+[node name="BackdropRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0196078, 0.0235294, 0.0313726, 0.72)
+
+[node name="CenterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 180
+theme_override_constants/margin_top = 42
+theme_override_constants/margin_right = 180
+theme_override_constants/margin_bottom = 42
+
+[node name="ModalFrame" type="PanelContainer" parent="CenterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="HeaderPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="ModalIndexLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "MODAL.02 // HUNK STAGER (精准手术刀+)"
+
+[node name="FileRow" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FileNameLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox/FileRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "ui.ts"
+
+[node name="HunkSummaryLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox/FileRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0 HUNKS · 0 SELECTED"
+
+[node name="CloseButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(74, 28)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ ESC ]"
+
+[node name="HeaderRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="ToolbarPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ToolbarHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HintLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel/ToolbarHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 11
+text = "勾选需暂存代码块（快捷键 Y 选中 / N 跳过 / ↑↓ 切换）："
+
+[node name="SelectAllButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "全选"
+
+[node name="ClearAllButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "清空暂存"
+
+[node name="ToolbarRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="BodyMargin" type="MarginContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="BodyVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="HunkScroll" type="ScrollContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="HunkListVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/HunkScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="PreviewStripPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PreviewVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewStripPanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="PreviewTitle" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewStripPanel/PreviewVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.211765, 0.760784, 0.811765, 1)
+theme_override_font_sizes/font_size = 10
+text = "INDEX SNAPSHOT RESULT"
+
+[node name="PreviewStripLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewStripPanel/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "将把已勾选代码块写入 Git Index 暂存区。"
+clip_text = true
+
+[node name="FooterRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="FooterPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FooterHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StatusDot" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.211765, 0.760784, 0.811765, 1)
+
+[node name="CommandPreviewLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "$ git add -p ui.ts"
+clip_text = true
+
+[node name="SubmitButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 36)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "暂存已选 0 块 · -1 AP ▸"

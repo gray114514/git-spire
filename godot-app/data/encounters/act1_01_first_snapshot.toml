@@ -1,0 +1,74 @@
+[meta]
+id = "act1_01_first_snapshot"
+act = 1
+floor = 1
+kind = "normal"
+title = "三区初醒 · 首个快照"
+enemy_name = "未追踪游魂"
+enemy_dialogue = "这些零散修改还漂浮在工作区里，快把它们送进暂存区并固化成你的第一条快照！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_all",
+    "add_all",
+    "commit",
+    "commit",
+    "restore_wd",
+    "restore_staged",
+]
+starting_relics = [
+    ".gitignore",
+    "default_branch_seal",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write README.md "# Git Spire Act 1\n"
+write app.ts "export const boot = \"v0\";\n"
+git add .
+git commit -m "chore: init repository"
+write app.ts "export const boot = \"v1\";\n"
+write config.ts "export const port = 8080;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "工作区漂移"
+intent_desc = "未提交的变更长期滞留工作区，若未及时固化将造成 6 点稳定度损耗"
+dialogue = "工作区不是保险箱，快用 git add 与 git commit 锁定变更！"
+damage_if_unhandled = 6
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "环境抖动"
+intent_desc = "未入库的本地修改面临丢失风险，造成 8 点稳定度冲击"
+dialogue = "再不提交，你的 config.ts 就要在断电中化为乌有了。"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "main 分支至少包含 2 条提交记录"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "config.ts 保留 port = 8080 配置"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "config.ts"
+substring = "port = 8080"
+
+[[win_conditions]]
+label = "工作区与暂存区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

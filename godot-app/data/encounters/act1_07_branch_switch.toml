@@ -1,0 +1,87 @@
+[meta]
+id = "act1_07_branch_switch"
+act = 1
+floor = 4
+kind = "normal"
+title = "开辟支线 · 特性分支隔离"
+enemy_name = "主干污染警卫"
+enemy_dialogue = "严禁直接把未验证的新功能提交到 main 主干！立即用 git switch -c feat/login 开辟特性分支并在新分支上提交 login.ts。"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_create",
+    "switch_branch",
+    "add_all",
+    "commit",
+    "restore_staged",
+    "add_patch",
+]
+starting_relics = [
+    ".gitignore",
+    "default_branch_seal",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write main.ts "export const mainVersion = \"1.0\";\n"
+git add .
+git commit -m "chore: init main trunk"
+write login.ts "export function login(user: string) { return Boolean(user); }\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "分支保护拦截"
+intent_desc = "检测到开发工作仍停留在 main 主干，造成 8 点稳定度冲击"
+dialogue = "在终端执行 git switch -c feat/login，再把 login.ts 暂存并提交到 feat/login！"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "主干锁定警告"
+intent_desc = "未在期限内切换到特性分支提交，造成 10 点稳定度冲击"
+dialogue = "保持 main 只有初始提交，把新功能隔离在 feat/login 轨道上。"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已创建本地分支 feat/login"
+[win_conditions.check]
+type = "branch_exists"
+repo = "yours"
+branch = "feat/login"
+
+[[win_conditions]]
+label = "HEAD 当前位于 feat/login 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "feat/login"
+
+[[win_conditions]]
+label = "feat/login 线性派生自 main 且至少 2 条提交"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/login"
+min_commits = 2
+
+[[win_conditions]]
+label = "main 保持干净基线（严格 1 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 1
+max_commits = 1
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

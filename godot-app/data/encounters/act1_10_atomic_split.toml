@@ -1,0 +1,81 @@
+[meta]
+id = "act1_10_atomic_split"
+act = 1
+floor = 7
+kind = "normal"
+title = "原子拆分 · 双功能独立提交"
+enemy_name = "巨石提交魔偶"
+enemy_dialogue = "工作区里同时躺着 auth.ts 与 ui.ts 两个毫无关联的功能！别把它们揉成一坨巨石提交，分别暂存并拆成两条干净的原子提交。"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_patch",
+    "add_patch",
+    "commit",
+    "commit",
+    "restore_staged",
+    "add_all",
+]
+starting_relics = [
+    ".gitignore",
+    "diff_patience_lens",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write index.ts "export const ready = true;\n"
+git add .
+git commit -m "chore: init workspace"
+write auth.ts "export const auth = \"jwt\";\n"
+write ui.ts "export const theme = \"dark\";\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "耦合告警"
+intent_desc = "两项无关改动尚未拆分为独立提交，造成 8 点稳定度冲击"
+dialogue = "先用精准暂存提交 auth.ts，再单独提交 ui.ts，让 main 达到 3 条清晰提交！"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "评审阻塞"
+intent_desc = "提交粒度未达标，造成 10 点稳定度冲击"
+dialogue = "一次提交只做一件事，便于未来 cherry-pick 与 revert。"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "main 分支拆分为至少 3 条原子提交"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 3
+
+[[win_conditions]]
+label = "auth.ts 包含 jwt 认证实现"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "auth.ts"
+substring = "auth = \"jwt\""
+
+[[win_conditions]]
+label = "ui.ts 包含 dark 主题配置"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "ui.ts"
+substring = "theme = \"dark\""
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

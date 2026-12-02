@@ -1,0 +1,293 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/workbench/rebase_editor_modal.gd" id="1_rebase"]
+[ext_resource type="Script" path="res://scenes/workbench/rebase_topology_preview.gd" id="2_preview"]
+
+[node name="RebaseEditorModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_rebase")
+
+[node name="BackdropRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0196078, 0.0235294, 0.0313726, 0.72)
+
+[node name="CenterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 150
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 150
+theme_override_constants/margin_bottom = 32
+
+[node name="ModalFrame" type="PanelContainer" parent="CenterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="HeaderPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="ModalIndexLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "MODAL.03 // GIT_SEQUENCE_EDITOR (时空嫁接+)"
+
+[node name="TitleRow" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RebaseTitleLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "git rebase -i origin/main"
+
+[node name="BaseOidLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "BASE: e82f"
+
+[node name="CloseButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(74, 28)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ ESC ]"
+
+[node name="HeaderRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="ToolbarPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ToolbarHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LegendLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel/ToolbarHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 10
+text = "↑↓ 重排顺序 · 切换指令：[pick 保留] [squash 压缩] [reword 改写] [fixup 静默并入] [drop 丢弃]"
+clip_text = true
+
+[node name="OrderDirLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/ToolbarPanel/ToolbarHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "OLDEST → NEWEST"
+
+[node name="ToolbarRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="BodyMargin" type="MarginContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="BodyVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="BaseAnchorPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BaseAnchorHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/BaseAnchorPanel"]
+layout_mode = 2
+
+[node name="BaseAnchorLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/BaseAnchorPanel/BaseAnchorHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "ONTO BASE // origin/main"
+clip_text = true
+
+[node name="ImmutableLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/BaseAnchorPanel/BaseAnchorHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.435294, 0.478431, 0.541176, 1)
+theme_override_font_sizes/font_size = 10
+text = "IMMUTABLE"
+
+[node name="CommitScroll" type="ScrollContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CommitRowsVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/CommitScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="PreviewFramePanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 128)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PreviewVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="PreviewHeader" type="MarginContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel/PreviewVBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 4
+
+[node name="PreviewHeaderHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel/PreviewVBox/PreviewHeader"]
+layout_mode = 2
+
+[node name="PreviewHeaderTitle" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel/PreviewVBox/PreviewHeader/PreviewHeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.560784, 0.368627, 1)
+theme_override_font_sizes/font_size = 10
+text = "RESULTING TOPOLOGY PREVIEW // 执行后线性历史预览"
+
+[node name="PreviewCountLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel/PreviewVBox/PreviewHeader/PreviewHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "0 COMMITS → 0 ATOMIC COMMITS"
+
+[node name="PreviewRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel/PreviewVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="TopologyPreview" type="Control" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewFramePanel/PreviewVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 102)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_preview")
+
+[node name="TodoPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TodoVBox" type="VBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/TodoPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 3
+
+[node name="TodoHeaderLabel" type="Label" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/TodoPanel/TodoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 9
+text = "GENERATED .git/rebase-merge/git-rebase-todo (REAL IPC PAYLOAD)"
+
+[node name="TodoPreviewText" type="RichTextLabel" parent="CenterMargin/ModalFrame/RootVBox/BodyMargin/BodyVBox/TodoPanel/TodoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 11
+bbcode_enabled = true
+scroll_active = true
+
+[node name="FooterRule" type="ColorRect" parent="CenterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="FooterPanel" type="PanelContainer" parent="CenterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FooterHBox" type="HBoxContainer" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResetOrderButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 34)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "重置顺序"
+
+[node name="FooterSpacer" type="Control" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="ExecuteButton" type="Button" parent="CenterMargin/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 34)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "执行交互式变基 · -2 AP ▸"

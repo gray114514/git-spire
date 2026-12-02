@@ -15,6 +15,8 @@ signal card_hovered(card: CardView, hovered: bool)
 const CARD_WIDTH: float = 190.0
 const CARD_HEIGHT: float = 248.0
 const DRAG_THRESHOLD_PX: float = 8.0
+const SHEEN_SHADER: Shader = preload("res://shaders/card_hover_sheen.gdshader")
+const DISSOLVE_SHADER: Shader = preload("res://shaders/curse_dissolve.gdshader")
 
 const COL_BG_NORMAL := Color("12161c")
 const COL_BG_ELEVATED := Color("161a22")
@@ -49,6 +51,9 @@ var _purge_activity: bool = false
 var _purge_progress: float = 0.0
 var _hover_lift_y: float = 0.0
 var _visual_scale: float = 1.0
+var _sheen_material: ShaderMaterial = null
+var _dissolve_material: ShaderMaterial = null
+var _hover_sheen_amount: float = 0.0
 
 
 func _ready() -> void:
@@ -63,6 +68,10 @@ func _ready() -> void:
 	mouse_exited.connect(_on_mouse_exited)
 	focus_entered.connect(_on_focus_entered)
 	focus_exited.connect(_on_focus_exited)
+	_sheen_material = ShaderMaterial.new()
+	_sheen_material.shader = SHEEN_SHADER
+	_sheen_material.set_shader_parameter("hover_amount", 0.0)
+	material = _sheen_material
 
 
 func _exit_tree() -> void:
@@ -167,6 +176,15 @@ func play_purge_animation() -> void:
 	_kill_hover_tween()
 	_kill_purge_tween()
 
+	var am: Node = get_tree().root.get_node_or_null("AudioManager")
+	if am != null and am.has_method(&"play_curse_purge"):
+		am.call("play_curse_purge")
+
+	_dissolve_material = ShaderMaterial.new()
+	_dissolve_material.shader = DISSOLVE_SHADER
+	_dissolve_material.set_shader_parameter("amount", 0.0)
+	material = _dissolve_material
+
 	var guard: Node = _get_frame_rate_guard()
 	if guard != null:
 		guard.call("begin_activity", &"card_purge")
@@ -182,9 +200,10 @@ func play_purge_animation() -> void:
 
 func _set_purge_progress(p: float) -> void:
 	_purge_progress = clampf(p, 0.0, 1.0)
+	if _dissolve_material != null:
+		_dissolve_material.set_shader_parameter("amount", _purge_progress)
 	modulate.a = 1.0 - _purge_progress * 0.92
 	queue_redraw()
-
 
 func _on_purge_finished() -> void:
 	_purge_tween = null
@@ -214,10 +233,13 @@ func _on_mouse_entered() -> void:
 	mouse_default_cursor_shape = (
 		Control.CURSOR_FORBIDDEN if is_unplayable else Control.CURSOR_POINTING_HAND
 	)
+	if is_inside_tree():
+		var am: Node = get_tree().root.get_node_or_null("AudioManager")
+		if am != null and am.has_method(&"play_card_hover"):
+			am.call("play_card_hover")
 	_animate_hover(true)
 	card_hovered.emit(self, true)
 	queue_redraw()
-
 
 func _on_mouse_exited() -> void:
 	if is_dragging:
@@ -248,6 +270,7 @@ func _animate_hover(active: bool) -> void:
 	if not is_inside_tree():
 		_hover_lift_y = -24.0 if active else 0.0
 		_visual_scale = 1.06 if active else 1.0
+		_set_hover_sheen(1.0 if active else 0.0)
 		return
 	_kill_hover_tween()
 	var guard: Node = _get_frame_rate_guard()
@@ -257,6 +280,7 @@ func _animate_hover(active: bool) -> void:
 
 	var target_lift: float = -24.0 if active else 0.0
 	var target_scale: float = 1.06 if active else 1.0
+	var target_sheen: float = 1.0 if active else 0.0
 	var tw: Tween = create_tween().set_parallel(true)
 	_hover_tween = tw
 	tw.set_trans(Tween.TRANS_CUBIC)
@@ -264,9 +288,15 @@ func _animate_hover(active: bool) -> void:
 	tw.tween_property(self, "_hover_lift_y", target_lift, 0.2)
 	tw.tween_property(self, "_visual_scale", target_scale, 0.2)
 	tw.tween_property(self, "scale", Vector2(target_scale, target_scale), 0.2)
+	tw.tween_method(_set_hover_sheen, _hover_sheen_amount, target_sheen, 0.2)
 	tw.finished.connect(_on_hover_tween_finished)
 
 
+func _set_hover_sheen(val: float) -> void:
+	_hover_sheen_amount = clampf(val, 0.0, 1.0)
+	if _sheen_material != null and material == _sheen_material:
+		_sheen_material.set_shader_parameter("hover_amount", _hover_sheen_amount)
+		_sheen_material.set_shader_parameter("sheen_pos", lerpf(0.18, 0.72, _hover_sheen_amount))
 func _on_hover_tween_finished() -> void:
 	_hover_tween = null
 	if _hover_activity:

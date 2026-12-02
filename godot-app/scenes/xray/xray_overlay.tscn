@@ -1,0 +1,160 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/xray/xray_overlay.gd" id="1_xray"]
+[ext_resource type="Script" path="res://scenes/xray/xray_canvas.gd" id="2_canvas"]
+
+[node name="XRayOverlay" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_xray")
+
+[node name="BackdropRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0196078, 0.0235294, 0.0313726, 0.78)
+
+[node name="OuterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 36
+
+[node name="ModalFrame" type="PanelContainer" parent="OuterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="RootVBox" type="VBoxContainer" parent="OuterMargin/ModalFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="HeaderPanel" type="PanelContainer" parent="OuterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderHBox" type="HBoxContainer" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="HeaderIndexLabel" type="Label" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "X-RAY PLUMBING VIEW // .git/objects CONTENT-ADDRESSABLE GRAPH (COMMIT → TREE → BLOB)"
+
+[node name="SubRow" type="HBoxContainer" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox/SubRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Git 底层对象透视图（内容寻址与 Blob 去重）"
+
+[node name="StatsLabel" type="Label" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/TitleVBox/SubRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0 COMMITS · 0 TREES · 0 UNIQUE BLOBS"
+
+[node name="CloseButton" type="Button" parent="OuterMargin/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(84, 28)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ ESC ] 关闭"
+
+[node name="HeaderRule" type="ColorRect" parent="OuterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="XRayCanvas" type="Control" parent="OuterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_canvas")
+
+[node name="InspectorRule" type="ColorRect" parent="OuterMargin/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="InspectorPanel" type="PanelContainer" parent="OuterMargin/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InspectorHBox" type="HBoxContainer" parent="OuterMargin/ModalFrame/RootVBox/InspectorPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ObjKindBadge" type="Label" parent="OuterMargin/ModalFrame/RootVBox/InspectorPanel/InspectorHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "OBJECT"
+horizontal_alignment = 1
+
+[node name="InspectorInfoVBox" type="VBoxContainer" parent="OuterMargin/ModalFrame/RootVBox/InspectorPanel/InspectorHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="ObjShaLabel" type="Label" parent="OuterMargin/ModalFrame/RootVBox/InspectorPanel/InspectorHBox/InspectorInfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "SHA-1: 点击任意对象节点检视完整哈希"
+clip_text = true
+
+[node name="ObjDetailLabel" type="Label" parent="OuterMargin/ModalFrame/RootVBox/InspectorPanel/InspectorHBox/InspectorInfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "多个 Commit/Tree 共享相同文件内容时，指向同一 Blob OID（×N 去重引用）。"
+clip_text = true
+
+[node name="CatFileButton" type="Button" parent="OuterMargin/ModalFrame/RootVBox/InspectorPanel/InspectorHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 34)
+layout_mode = 2
+size_flags_vertical = 4
+disabled = true
+theme_override_font_sizes/font_size = 11
+text = "$ git cat-file -p <oid>"

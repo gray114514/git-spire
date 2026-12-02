@@ -1,0 +1,75 @@
+[meta]
+id = "act1_06_amend_typo"
+act = 1
+floor = 4
+kind = "normal"
+title = "原子修补 · 修订顶层提交"
+enemy_name = "洁癖评审官"
+enemy_dialogue = "刚才那条提交漏了 types.ts！严禁再多水一条 \"fix: forgot file\" 提交，用 git commit --amend 把它合进当前最新提交！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_all",
+    "commit_amend",
+    "commit_amend",
+    "add_patch",
+    "restore_staged",
+    "commit",
+]
+starting_relics = [
+    ".gitignore",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write README.md "# Parser\n"
+git add .
+git commit -m "chore: init parser repo"
+write parser.ts "export function parse(s: string) { return s.trim(); }\n"
+git add parser.ts
+git commit -m "feat: add core parser"
+write types.ts "export type Token = string;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "提交规范检查"
+intent_desc = "提醒保持 2 条精炼提交历史，若拖延造成 8 点稳定度冲击"
+dialogue = "先把 types.ts 暂存，再打出「修订顶层」（git commit --amend --no-edit）。"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "PR 打回警告"
+intent_desc = "历史记录仍未补全类型定义，造成 10 点稳定度冲击"
+dialogue = "注意：main 分支提交总数必须严格保持为 2 条！"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "main 分支提交数严格保持为 2 条（无冗余补丁提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+max_commits = 2
+
+[[win_conditions]]
+label = "types.ts 包含 Token 类型定义"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "types.ts"
+substring = "export type Token = string;"
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

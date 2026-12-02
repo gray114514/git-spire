@@ -1,0 +1,87 @@
+[meta]
+id = "act1_11_stash_pop_merge"
+act = 1
+floor = 8
+kind = "normal"
+title = "时空取物 · 弹出储物箱落盘"
+enemy_name = "遗忘栈守护者"
+enemy_dialogue = "你之前暂存在 Stash 栈里的 patch.ts 快被遗忘了！开辟 feat/patch 分支，弹出 Stash 并把它正式提交进历史。"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_create",
+    "stash_pop",
+    "add_all",
+    "commit",
+    "switch_branch",
+    "stash",
+]
+starting_relics = [
+    ".gitignore",
+    "default_branch_seal",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write engine.ts "export const engine = \"v1\";\n"
+git add .
+git commit -m "chore: init engine"
+write patch.ts "export const patched = true;\n"
+git stash -u -m "saved patch"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "暂存栈过期警告"
+intent_desc = "Stash 中的关键补丁尚未落盘到分支，造成 9 点稳定度冲击"
+dialogue = "依次打出「开辟支线」→「弹出储物箱」→「暂存变更」→「固化快照」即可一气呵成！"
+damage_if_unhandled = 9
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "上下文丢失风险"
+intent_desc = "补丁仍悬在 Stash 中未进入分支历史，造成 11 点稳定度冲击"
+dialogue = "别让 Stash 变成垃圾堆，及时 pop 并提交到 feat/patch！"
+damage_if_unhandled = 11
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "已创建分支 feat/patch"
+[win_conditions.check]
+type = "branch_exists"
+repo = "yours"
+branch = "feat/patch"
+
+[[win_conditions]]
+label = "HEAD 位于 feat/patch 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "feat/patch"
+
+[[win_conditions]]
+label = "feat/patch 固化弹出补丁（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/patch"
+min_commits = 2
+
+[[win_conditions]]
+label = "patch.ts 已恢复并包含 patched = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "patch.ts"
+substring = "patched = true"
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

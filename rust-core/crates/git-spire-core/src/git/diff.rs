@@ -1,13 +1,16 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::process::Command;
 
 use gix::bstr::ByteSlice;
 use gix::hash::ObjectId;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::git::sandbox::{SandboxError, SandboxManager};
 use crate::snapshot::FileStatusKind;
+use crate::terminal::pty::PtyExecOutput;
 
 #[derive(Debug, Error)]
 pub enum DiffError {
@@ -17,6 +20,12 @@ pub enum DiffError {
     UnsafePath(String),
     #[error("file not found: {0}")]
     NotFound(String),
+    #[error("no hunks selected or available for '{0}'")]
+    NoHunksSelected(String),
+    #[error("git apply --cached failed: {0}")]
+    ApplyFailed(String),
+    #[error("sandbox error: {0}")]
+    Sandbox(#[from] SandboxError),
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -275,6 +284,242 @@ pub fn apply_conflict_resolution(
     }
     fs::write(&abs_path, resolved_content)?;
     Ok(abs_path)
+}
+
+/// Stages ONLY the requested unified diff hunk indices (`0`-based) from Workdir into Git's real
+/// Index via a pure-Rust synthesized unified patch + `git apply --cached` strictly inside the
+/// isolated sandbox.
+///
+/// Unselected hunks remain untouched in the Working Tree while selected hunks become staged in
+/// `.git/index`, mirroring real `git add -p <rel_path>`.
+pub fn stage_selected_hunks(
+    sandbox: &SandboxManager,
+    sandbox_dir: &Path,
+    repo_dir: &Path,
+    rel_path: &str,
+    selected_hunk_indices: &[usize],
+) -> Result<PtyExecOutput, DiffError> {
+    let abs_path = resolve_repo_file_path(repo_dir, rel_path)?;
+    let canonical_sandbox = fs::canonicalize(sandbox_dir)?;
+    if !canonical_sandbox.starts_with(sandbox.root()) {
+        return Err(DiffError::Sandbox(SandboxError::PathEscape(
+            canonical_sandbox.display().to_string(),
+            sandbox.root().display().to_string(),
+        )));
+    }
+
+    let repo = gix::open(repo_dir)
+        .map_err(|e| DiffError::OpenRepo(repo_dir.display().to_string(), e.to_string()))?;
+
+    let head_blob = read_head_blob(&repo, rel_path);
+    let (index_blob, is_conflicted) = read_index_blob(&repo, rel_path);
+    if is_conflicted {
+        return Err(DiffError::ApplyFailed(format!(
+            "cannot stage hunks on conflicted file '{rel_path}'; resolve conflicts first"
+        )));
+    }
+    let wd_bytes = fs::read(&abs_path).ok();
+
+    let is_new_file = index_blob.is_none() && head_blob.is_none() && wd_bytes.is_some();
+    let is_deleted_file = (index_blob.is_some() || head_blob.is_some()) && wd_bytes.is_none();
+
+    // Always diff Index -> Workdir (matching `git add -p`), falling back to empty for untracked.
+    let old_text = bytes_to_string(index_blob.as_deref());
+    let new_text = bytes_to_string(wd_bytes.as_deref());
+    let hunks = compute_unified_hunks(&old_text, &new_text, 3);
+
+    if hunks.is_empty() {
+        return Err(DiffError::NoHunksSelected(rel_path.to_string()));
+    }
+
+    let selected_set: BTreeSet<usize> = selected_hunk_indices
+        .iter()
+        .copied()
+        .filter(|&idx| idx < hunks.len())
+        .collect();
+
+    if selected_set.is_empty() {
+        return Err(DiffError::NoHunksSelected(rel_path.to_string()));
+    }
+
+    let yn_seq = (0..hunks.len())
+        .map(|i| if selected_set.contains(&i) { "y" } else { "n" })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let cmd_echo = format!("git add -p {rel_path} ({yn_seq})");
+
+    let patch_text = synthesize_unified_patch(
+        rel_path,
+        &old_text,
+        &new_text,
+        &hunks,
+        &selected_set,
+        is_new_file,
+        is_deleted_file,
+    );
+
+    let patch_dir = canonical_sandbox.join("tmp");
+    fs::create_dir_all(&patch_dir)?;
+    let patch_path = patch_dir.join("stage_hunks.patch");
+    fs::write(&patch_path, &patch_text)?;
+
+    let patch_arg = patch_path.to_string_lossy().into_owned();
+
+    // Primary: `git apply --cached --unidiff-zero <patch>` inside isolated sandbox.
+    let primary = run_git_apply(&canonical_sandbox, repo_dir, &[
+        "apply",
+        "--cached",
+        "--unidiff-zero",
+        &patch_arg,
+    ])?;
+
+    let output = if primary.status.success() {
+        primary
+    } else {
+        // Fallback: standard `git apply --cached <patch>`.
+        let fallback =
+            run_git_apply(&canonical_sandbox, repo_dir, &["apply", "--cached", &patch_arg])?;
+        if !fallback.status.success() {
+            let stderr_primary = String::from_utf8_lossy(&primary.stderr);
+            let stderr_fallback = String::from_utf8_lossy(&fallback.stderr);
+            return Err(DiffError::ApplyFailed(format!(
+                "{}{}",
+                stderr_primary.trim(),
+                if stderr_fallback.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!(" | fallback: {}", stderr_fallback.trim())
+                }
+            )));
+        }
+        fallback
+    };
+
+    let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
+    if !output.stderr.is_empty() {
+        combined.push_str(&String::from_utf8_lossy(&output.stderr));
+    }
+    let screen_text = if combined.trim().is_empty() {
+        format!(
+            "$ {cmd_echo}\nStaged {}/{} hunks of {rel_path} into index.",
+            selected_set.len(),
+            hunks.len()
+        )
+    } else {
+        format!("$ {cmd_echo}\n{}", combined.trim_end())
+    };
+
+    Ok(PtyExecOutput {
+        command: cmd_echo,
+        exit_code: 0,
+        raw_ansi: screen_text.clone(),
+        screen_text,
+    })
+}
+
+fn run_git_apply(
+    canonical_sandbox: &Path,
+    repo_dir: &Path,
+    args: &[&str],
+) -> Result<std::process::Output, DiffError> {
+    Ok(Command::new("git")
+        .args(args)
+        .current_dir(repo_dir)
+        .env("HOME", canonical_sandbox.join("home"))
+        .env("GIT_CONFIG_GLOBAL", canonical_sandbox.join("gitconfig"))
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_PAGER", "cat")
+        .output()?)
+}
+
+/// Synthesizes a valid unified patch file containing ONLY the selected hunks, adjusting each
+/// hunk's `new_start` offset accurately when intermediate hunks are skipped.
+fn synthesize_unified_patch(
+    rel_path: &str,
+    old_text: &str,
+    new_text: &str,
+    hunks: &[DiffHunk],
+    selected: &BTreeSet<usize>,
+    is_new_file: bool,
+    is_deleted_file: bool,
+) -> String {
+    let normalized_path = rel_path.replace('\\', "/");
+    let mut out = String::new();
+    out.push_str(&format!("diff --git a/{normalized_path} b/{normalized_path}\n"));
+    if is_new_file {
+        out.push_str("new file mode 100644\n");
+        out.push_str("--- /dev/null\n");
+        out.push_str(&format!("+++ b/{normalized_path}\n"));
+    } else if is_deleted_file {
+        out.push_str("deleted file mode 100644\n");
+        out.push_str(&format!("--- a/{normalized_path}\n"));
+        out.push_str("+++ /dev/null\n");
+    } else {
+        out.push_str(&format!("--- a/{normalized_path}\n"));
+        out.push_str(&format!("+++ b/{normalized_path}\n"));
+    }
+
+    let old_line_total = old_text.lines().count();
+    let new_line_total = new_text.lines().count();
+    let old_missing_nl = !old_text.is_empty() && !old_text.ends_with('\n');
+    let new_missing_nl = !new_text.is_empty() && !new_text.ends_with('\n');
+
+    let mut cumulative_delta: isize = 0;
+    for &idx in selected {
+        let hunk = &hunks[idx];
+        let old_start = if hunk.old_lines == 0 {
+            hunk.old_start
+        } else {
+            hunk.old_start.max(1)
+        };
+        let new_start = if hunk.new_lines == 0 {
+            0
+        } else if hunk.old_lines == 0 {
+            ((hunk.old_start as isize) + cumulative_delta + 1).max(1) as usize
+        } else {
+            ((old_start as isize) + cumulative_delta).max(1) as usize
+        };
+
+        out.push_str(&format!(
+            "@@ -{},{} +{},{} @@\n",
+            old_start, hunk.old_lines, new_start, hunk.new_lines
+        ));
+
+        let mut cur_old = old_start;
+        let mut cur_new = hunk.new_start;
+        for line in &hunk.lines {
+            out.push_str(&line.kind);
+            out.push_str(&line.text);
+            out.push('\n');
+            match line.kind.as_str() {
+                " " => {
+                    if old_missing_nl && new_missing_nl && cur_old == old_line_total {
+                        out.push_str("\\ No newline at end of file\n");
+                    }
+                    cur_old += 1;
+                    cur_new += 1;
+                }
+                "-" => {
+                    if old_missing_nl && cur_old == old_line_total {
+                        out.push_str("\\ No newline at end of file\n");
+                    }
+                    cur_old += 1;
+                }
+                "+" => {
+                    if new_missing_nl && cur_new == new_line_total {
+                        out.push_str("\\ No newline at end of file\n");
+                    }
+                    cur_new += 1;
+                }
+                _ => {}
+            }
+        }
+
+        cumulative_delta += (hunk.new_lines as isize) - (hunk.old_lines as isize);
+    }
+
+    out
 }
 
 fn detect_rerere_cache(repo_path: &Path) -> bool {

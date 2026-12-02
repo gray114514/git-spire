@@ -1,0 +1,81 @@
+[meta]
+id = "act1_04_restore_corrupted"
+act = 1
+floor = 3
+kind = "normal"
+title = "工作区污染 · 精准回滚"
+enemy_name = "失控格式化脚本"
+enemy_dialogue = "坏脚本把 kernel.ts 改乱了！用 git restore 把 kernel.ts 还原到干净基线，同时提交合法的 metrics.ts。"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "restore_wd",
+    "restore_wd",
+    "add_patch",
+    "add_all",
+    "commit",
+    "restore_staged",
+]
+starting_relics = [
+    ".gitignore",
+]
+
+[repos.yours]
+init_script = '''
+write .gitignore "*.log\n"
+write kernel.ts "export const SAFE_KERNEL = true;\n"
+write metrics.ts "export const version = 1;\n"
+git add .
+git commit -m "chore: baseline kernel and metrics"
+write kernel.ts "export const SAFE_KERNEL = false; // CORRUPTED\n"
+write metrics.ts "export const version = 2;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "内核校验失败"
+intent_desc = "kernel.ts 仍处于损坏状态，造成 8 点稳定度冲击"
+dialogue = "用 restore 丢弃 kernel.ts 的坏改动，不要误伤 metrics.ts！"
+damage_if_unhandled = 8
+repo = "yours"
+script = ""
+
+[[enemy_turns]]
+turn = 2
+intent_title = "熔断预警"
+intent_desc = "核心文件持续异常，造成 10 点稳定度冲击"
+dialogue = "还原 kernel.ts 后，把 metrics.ts 暂存并提交即可过关。"
+damage_if_unhandled = 10
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "kernel.ts 已恢复 SAFE_KERNEL = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "kernel.ts"
+substring = "SAFE_KERNEL = true"
+
+[[win_conditions]]
+label = "metrics.ts 保留 version = 2"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "metrics.ts"
+substring = "version = 2"
+
+[[win_conditions]]
+label = "main 分支提交 metrics.ts（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区干净无残留"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

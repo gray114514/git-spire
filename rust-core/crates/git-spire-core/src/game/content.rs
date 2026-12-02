@@ -70,6 +70,46 @@ struct RelicsFile {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct EventOptionDef {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub hint: String,
+    #[serde(default)]
+    pub hp_delta: i32,
+    #[serde(default)]
+    pub token_delta: i32,
+    #[serde(default)]
+    pub add_card: String,
+    #[serde(default)]
+    pub add_relic: String,
+    #[serde(default)]
+    pub upgrade_random: u32,
+    #[serde(default)]
+    pub remove_card: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct EventDef {
+    pub id: String,
+    #[serde(default = "default_act_min")]
+    pub act_min: u32,
+    #[serde(default = "default_act_max")]
+    pub act_max: u32,
+    pub title: String,
+    #[serde(default)]
+    pub subtitle: String,
+    pub description: String,
+    #[serde(default)]
+    pub options: Vec<EventOptionDef>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct EventsFile {
+    event: Vec<EventDef>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct EncounterMeta {
     pub id: String,
     pub act: u32,
@@ -186,6 +226,56 @@ pub enum WinConditionCheck {
         path: String,
         substring: String,
     },
+    FileStaged {
+        #[serde(default = "default_yours")]
+        repo: String,
+        path: String,
+    },
+    FileClean {
+        #[serde(default = "default_yours")]
+        repo: String,
+        path: String,
+    },
+    StashCountAtLeast {
+        #[serde(default = "default_yours")]
+        repo: String,
+        min_count: usize,
+    },
+    CommitCountAtLeast {
+        #[serde(default = "default_yours")]
+        repo: String,
+        #[serde(default)]
+        branch: Option<String>,
+        min_commits: usize,
+    },
+    CommitMessageContains {
+        #[serde(default = "default_yours")]
+        repo: String,
+        #[serde(default)]
+        branch: Option<String>,
+        substring: String,
+    },
+    NoUntrackedFiles {
+        #[serde(default = "default_yours")]
+        repo: String,
+    },
+    BranchMergedInto {
+        #[serde(default = "default_yours")]
+        repo: String,
+        branch: String,
+        into: String,
+    },
+    HeadDetached {
+        #[serde(default = "default_yours")]
+        repo: String,
+        #[serde(default = "default_true")]
+        expected: bool,
+    },
+    FileNotInIndex {
+        #[serde(default = "default_yours")]
+        repo: String,
+        path: String,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -208,6 +298,7 @@ pub struct EncounterDef {
 pub struct ContentCatalog {
     pub cards: BTreeMap<String, CardDef>,
     pub relics: BTreeMap<String, RelicDef>,
+    pub events: Vec<EventDef>,
 }
 
 impl ContentCatalog {
@@ -224,6 +315,17 @@ impl ContentCatalog {
         let relics_file: RelicsFile = toml::from_str(&relics_raw)
             .map_err(|e| ContentError::Toml(relics_path.display().to_string(), e))?;
 
+        let events_path = data_dir.join("events.toml");
+        let events = if events_path.exists() {
+            let events_raw = fs::read_to_string(&events_path)
+                .map_err(|e| ContentError::Io(events_path.display().to_string(), e))?;
+            let events_file: EventsFile = toml::from_str(&events_raw)
+                .map_err(|e| ContentError::Toml(events_path.display().to_string(), e))?;
+            events_file.event
+        } else {
+            default_fallback_events()
+        };
+
         let cards = cards_file
             .card
             .into_iter()
@@ -235,7 +337,11 @@ impl ContentCatalog {
             .map(|r| (r.id.clone(), r))
             .collect();
 
-        Ok(Self { cards, relics })
+        Ok(Self {
+            cards,
+            relics,
+            events,
+        })
     }
 
     pub fn load_encounter(data_dir: &Path, encounter_id: &str) -> Result<EncounterDef, ContentError> {
@@ -249,6 +355,33 @@ impl ContentCatalog {
         Ok(def)
     }
 
+    /// Scans `data_dir/encounters/*.toml` in deterministic lexicographical order.
+    pub fn load_all_encounters(data_dir: &Path) -> Result<Vec<EncounterDef>, ContentError> {
+        let enc_dir = data_dir.join("encounters");
+        let mut paths = Vec::new();
+        if enc_dir.exists() {
+            let entries = fs::read_dir(&enc_dir)
+                .map_err(|e| ContentError::Io(enc_dir.display().to_string(), e))?;
+            for entry in entries {
+                let entry = entry.map_err(|e| ContentError::Io(enc_dir.display().to_string(), e))?;
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("toml") {
+                    paths.push(path);
+                }
+            }
+        }
+        paths.sort();
+        let mut out = Vec::with_capacity(paths.len());
+        for path in paths {
+            let raw = fs::read_to_string(&path)
+                .map_err(|e| ContentError::Io(path.display().to_string(), e))?;
+            let def: EncounterDef = toml::from_str(&raw)
+                .map_err(|e| ContentError::Toml(path.display().to_string(), e))?;
+            out.push(def);
+        }
+        Ok(out)
+    }
+
     pub fn card(&self, id: &str) -> Result<&CardDef, ContentError> {
         self.cards
             .get(id)
@@ -260,6 +393,79 @@ impl ContentCatalog {
             .get(id)
             .ok_or_else(|| ContentError::MissingRelic(id.to_string()))
     }
+
+    pub fn event(&self, id: &str) -> Option<&EventDef> {
+        self.events.iter().find(|e| e.id == id)
+    }
+}
+
+fn default_fallback_events() -> Vec<EventDef> {
+    vec![
+        EventDef {
+            id: "legacy_checkout_scroll".to_string(),
+            act_min: 1,
+            act_max: 3,
+            title: "遗留 checkout 卷轴".to_string(),
+            subtitle: "现代 Git 命令迁移抉择".to_string(),
+            description: "发现一份旧时代的 git checkout 笔记。重构为现代工作流可强化一张卡牌，或归档换取代币。".to_string(),
+            options: vec![
+                EventOptionDef {
+                    id: "modernize_upgrade".to_string(),
+                    label: "重构升级（随机升级 1 张卡牌）".to_string(),
+                    hint: "强化卡组中一张未升级卡牌".to_string(),
+                    hp_delta: 0,
+                    token_delta: 0,
+                    add_card: String::new(),
+                    add_relic: String::new(),
+                    upgrade_random: 1,
+                    remove_card: false,
+                },
+                EventOptionDef {
+                    id: "archive_sell".to_string(),
+                    label: "打包归档（+60 代币）".to_string(),
+                    hint: "扩充商店配置预算".to_string(),
+                    hp_delta: 0,
+                    token_delta: 60,
+                    add_card: String::new(),
+                    add_relic: String::new(),
+                    upgrade_random: 0,
+                    remove_card: false,
+                },
+            ],
+        },
+        EventDef {
+            id: "monorepo_gc_cleanup".to_string(),
+            act_min: 1,
+            act_max: 3,
+            title: "Monorepo 垃圾回收站".to_string(),
+            subtitle: "git gc --prune=now".to_string(),
+            description: "压缩对象库可精简卡组并恢复仓库稳定度。".to_string(),
+            options: vec![
+                EventOptionDef {
+                    id: "prune_and_heal".to_string(),
+                    label: "深度瘦身（移除 1 张牌，+12 稳定度）".to_string(),
+                    hint: "精简卡组循环".to_string(),
+                    hp_delta: 12,
+                    token_delta: 0,
+                    add_card: String::new(),
+                    add_relic: String::new(),
+                    upgrade_random: 0,
+                    remove_card: true,
+                },
+                EventOptionDef {
+                    id: "full_rest".to_string(),
+                    label: "静默维护（+20 稳定度）".to_string(),
+                    hint: "恢复仓库健康度".to_string(),
+                    hp_delta: 20,
+                    token_delta: 0,
+                    add_card: String::new(),
+                    add_relic: String::new(),
+                    upgrade_random: 0,
+                    remove_card: false,
+                },
+            ],
+        },
+    ]
 }
 
 fn default_rarity() -> String {
@@ -300,4 +506,12 @@ fn default_main_ref() -> String {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_act_min() -> u32 {
+    1
+}
+
+fn default_act_max() -> u32 {
+    3
 }
