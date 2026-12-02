@@ -1,0 +1,500 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="'SF Pro Display', 'Inter', -apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <linearGradient id="bg-matte" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0d10"/>
+      <stop offset="100%" stop-color="#07080a"/>
+    </linearGradient>
+
+    <pattern id="tech-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#ffffff" stroke-opacity="0.025" stroke-width="1"/>
+      <path d="M -3 0 L 3 0 M 0 -3 L 0 3" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+
+    <filter id="card-shadow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000000" flood-opacity="0.78"/>
+    </filter>
+  </defs>
+
+  <!-- ==================== 0. PRECISION MATTE CANVAS ==================== -->
+  <rect width="1600" height="900" fill="url(#bg-matte)"/>
+  <rect width="1600" height="900" fill="url(#tech-grid)"/>
+
+  <!-- Architectural Hairlines -->
+  <g stroke="#ffffff" stroke-opacity="0.12" stroke-width="1" fill="none">
+    <line x1="0" y1="48" x2="1600" y2="48"/>
+    <line x1="256" y1="48" x2="256" y2="900"/>
+    <line x1="1264" y1="48" x2="1264" y2="900"/>
+  </g>
+  <g stroke="#8c96a6" stroke-width="1">
+    <path d="M 251 48 L 261 48 M 256 43 L 256 53"/>
+    <path d="M 1259 48 L 1269 48 M 1264 43 L 1264 53"/>
+  </g>
+
+  <!-- ==================== 1. SHARED INSTRUMENT TOP HUD BAR (48px) ==================== -->
+  <rect x="0" y="0" width="1600" height="48" fill="#0d1014" fill-opacity="0.92"/>
+
+  <!-- Stability Gauge -->
+  <g transform="translate(20, 11)">
+    <text x="0" y="10" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.2" fill="#6f7a8a">STABILITY</text>
+    <text x="0" y="25" font-size="13" font-weight="700" fill="#eef2f6">仓库稳定度</text>
+    <g transform="translate(82, 13)">
+      <rect x="0"   y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="12"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="24"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="36"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="48"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="60"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="72"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="84"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="96"  y="0" width="9" height="12" fill="#ff5e1a"/>
+      <rect x="108" y="0" width="9" height="12" fill="#1d222b" stroke="#2d3542" stroke-width="1"/>
+    </g>
+    <text x="208" y="24" font-size="13.5" font-family="ui-monospace, monospace" font-weight="700" fill="#eef2f6">72<tspan fill="#5c6675">/80</tspan></text>
+  </g>
+
+  <line x1="276" y1="12" x2="276" y2="36" stroke="#252c36" stroke-width="1"/>
+
+  <g transform="translate(296, 11)">
+    <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#ff5e1a">CAMPAIGN ROUTE // ACT.02</text>
+    <text x="0" y="25" font-size="12.5" font-weight="700" fill="#eef2f6">分叉高塔 · 协作与历史重写</text>
+  </g>
+
+  <line x1="504" y1="12" x2="504" y2="36" stroke="#252c36" stroke-width="1"/>
+
+  <!-- Relic Rail -->
+  <g transform="translate(524, 10)">
+    <text x="0" y="18" font-size="10" font-family="ui-monospace, monospace" letter-spacing="1" fill="#6f7a8a">RELICS</text>
+    <g transform="translate(54, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#303845" stroke-width="1"/>
+      <circle cx="14" cy="14" r="7" fill="none" stroke="#cfd6e0" stroke-width="1.4"/>
+      <line x1="9" y1="19" x2="19" y2="9" stroke="#cfd6e0" stroke-width="1.4"/>
+    </g>
+    <g transform="translate(88, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#303845" stroke-width="1"/>
+      <path d="M 9 12 A 5.5 5.5 0 0 1 19 11 M 19 16 A 5.5 5.5 0 0 1 9 17" fill="none" stroke="#cfd6e0" stroke-width="1.4"/>
+      <polygon points="20,9 20,13 16.5,12" fill="#cfd6e0"/>
+    </g>
+    <g transform="translate(122, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#ff5e1a" stroke-width="1"/>
+      <circle cx="14" cy="15" r="6.5" fill="none" stroke="#eef2f6" stroke-width="1.4"/>
+      <line x1="14" y1="15" x2="14" y2="11" stroke="#ff5e1a" stroke-width="1.5"/>
+      <line x1="14" y1="15" x2="10.5" y2="16.5" stroke="#eef2f6" stroke-width="1.4"/>
+    </g>
+    <g transform="translate(156, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#303845" stroke-width="1"/>
+      <path d="M 14 7 L 20 9.5 L 19.5 16.5 C 19 19 16.5 21 14 22 C 11.5 21 9 19 8.5 16.5 L 8 9.5 Z" fill="none" stroke="#cfd6e0" stroke-width="1.4"/>
+    </g>
+  </g>
+
+  <!-- Right Run Telemetry: Credits / Seed / Deck / Return -->
+  <g transform="translate(1078, 10)" font-size="11.5" font-weight="600" text-anchor="middle">
+    <g transform="translate(0, 0)">
+      <rect width="112" height="28" fill="#11151b" stroke="#2d3542" stroke-width="1"/>
+      <text x="56" y="18" font-family="ui-monospace, monospace" fill="#36c2cf">◈ 145 TOKEN</text>
+    </g>
+    <g transform="translate(120, 0)">
+      <rect width="128" height="28" fill="#11151b" stroke="#252c36" stroke-width="1"/>
+      <text x="64" y="18" font-family="ui-monospace, monospace" font-size="10.5" fill="#737e8f">SEED: #7A4F2C</text>
+    </g>
+    <line x1="260" y1="4" x2="260" y2="24" stroke="#252c36" stroke-width="1"/>
+    <g transform="translate(272, 0)">
+      <rect width="84" height="28" fill="#11151b" stroke="#2d3542" stroke-width="1"/>
+      <text x="42" y="18" fill="#cfd6e0">牌组 <tspan font-family="ui-monospace, monospace" fill="#eef2f6">15</tspan></text>
+    </g>
+    <g transform="translate(364, 0)">
+      <rect width="92" height="28" fill="#1a1410" stroke="#ff5e1a" stroke-width="1"/>
+      <text x="46" y="18" fill="#ff8f5e">★ 3/3 CLI</text>
+    </g>
+    <g transform="translate(464, 0)">
+      <rect width="38" height="28" fill="none" stroke="#252c36" stroke-width="1"/>
+      <text x="19" y="19" fill="#8c96a6">≡</text>
+    </g>
+  </g>
+
+  <!-- ==================== 2. LEFT COLUMN: ACT PROGRESS & NODE LEGEND (x=0..256) ==================== -->
+  <g transform="translate(20, 72)">
+    <text x="0" y="11" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#5e6878">01 // CAMPAIGN SECTOR</text>
+    <text x="0" y="34" font-size="18" font-weight="800" fill="#eef2f6">分叉高塔</text>
+    <text x="0" y="54" font-size="11.5" font-family="ui-monospace, monospace" fill="#737e8f">ACT 02 OF 03 · 10 LAYERS</text>
+
+    <!-- Act Tabs -->
+    <g transform="translate(0, 72)" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700">
+      <rect x="0" y="0" width="216" height="28" fill="#0f1518" stroke="#252c36" stroke-width="1"/>
+      <text x="12" y="18" fill="#36c2cf">✓ ACT.01  单兵废墟</text>
+
+      <rect x="0" y="34" width="216" height="32" fill="#181310" stroke="#ff5e1a" stroke-width="1.2"/>
+      <rect x="0" y="34" width="3" height="32" fill="#ff5e1a"/>
+      <text x="12" y="54" fill="#eef2f6">● ACT.02  分叉高塔</text>
+
+      <rect x="0" y="72" width="216" height="28" fill="#0d1014" stroke="#1e242d" stroke-width="1"/>
+      <text x="12" y="90" fill="#4e5866">○ ACT.03  深渊内核</text>
+    </g>
+
+    <!-- Node Type Legend (Geometric Icons matching the Graph!) -->
+    <line x1="0" y1="196" x2="216" y2="196" stroke="#1e242d" stroke-width="1"/>
+    <text x="0" y="218" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#5e6878">NODE LEGEND // 节点图例</text>
+
+    <g transform="translate(0, 236)" font-size="12">
+      <!-- Normal Battle -->
+      <circle cx="11" cy="11" r="8" fill="#12161d" stroke="#cfd6e0" stroke-width="1.5"/>
+      <text x="30" y="15" fill="#cfd6e0">常规事故战</text>
+      <text x="216" y="15" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#5e6878">BATTLE</text>
+
+      <!-- Elite Firefight -->
+      <g transform="translate(0, 34)">
+        <polygon points="11,1 21,11 11,21 1,11" fill="#1c0d11" stroke="#ff3b4e" stroke-width="1.6"/>
+        <text x="30" y="15" fill="#fff0f2" font-weight="700">精英线上救火</text>
+        <text x="216" y="15" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#ff7381">ELITE</text>
+      </g>
+
+      <!-- Campfire / Upgrade -->
+      <g transform="translate(0, 68)">
+        <polygon points="11,2 20,18 2,18" fill="#19130e" stroke="#ff5e1a" stroke-width="1.5"/>
+        <text x="30" y="15" fill="#cfd6e0">篝火 · 卡牌升级+</text>
+        <text x="216" y="15" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#ff8f5e">FORGE</text>
+      </g>
+
+      <!-- Tech Event -->
+      <g transform="translate(0, 102)">
+        <rect x="3" y="3" width="16" height="16" fill="#10181f" stroke="#36c2cf" stroke-width="1.5"/>
+        <text x="11" y="15" font-size="11" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">?</text>
+        <text x="30" y="15" fill="#cfd6e0">技术抉择事件</text>
+        <text x="216" y="15" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#36c2cf">EVENT</text>
+      </g>
+
+      <!-- Relic Shop -->
+      <g transform="translate(0, 136)">
+        <polygon points="11,1 19,6 19,16 11,21 3,16 3,6" fill="#11161d" stroke="#8c96a6" stroke-width="1.5"/>
+        <text x="30" y="15" fill="#cfd6e0">遗物配置商店</text>
+        <text x="216" y="15" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#737e8f">SHOP</text>
+      </g>
+
+      <!-- Act Boss -->
+      <g transform="translate(0, 170)">
+        <polygon points="11,0 21,6 21,16 11,22 1,16 1,6" fill="#ff3b4e"/>
+        <text x="30" y="15" fill="#ff7381" font-weight="800">关底 Boss 事故</text>
+        <text x="216" y="15" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#ff3b4e">BOSS</text>
+      </g>
+    </g>
+
+    <!-- Current Build Archetype Telemetry -->
+    <line x1="0" y1="450" x2="216" y2="450" stroke="#1e242d" stroke-width="1"/>
+    <g transform="translate(0, 470)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#5e6878">BUILD ARCHETYPE // 当前构筑</text>
+      <rect x="0" y="24" width="216" height="122" fill="#10141a" stroke="#252c36" stroke-width="1"/>
+      <rect x="0" y="24" width="3" height="122" fill="#ff5e1a"/>
+      <text x="14" y="48" font-size="14" font-weight="800" fill="#eef2f6">线性变基流</text>
+      <text x="14" y="66" font-size="10.5" font-family="ui-monospace, monospace" fill="#ff8f5e">REBASE · AMEND · SQUASH</text>
+      <line x1="14" y1="78" x2="202" y2="78" stroke="#1e242d" stroke-width="1"/>
+      <text x="14" y="98" font-size="11" fill="#9aa5b4">牌组精简度：15 张 (3 升级+)</text>
+      <text x="14" y="118" font-size="11" fill="#9aa5b4">纯 CLI 连续通关：3 场</text>
+      <text x="14" y="136" font-size="10.5" font-family="ui-monospace, monospace" fill="#36c2cf">NEXT BONUS: +1 遗物选项</text>
+    </g>
+
+    <!-- Act Knowledge Coverage Progress -->
+    <g transform="translate(0, 642)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#5e6878">ACT.02 GIT MASTERY</text>
+      <text x="216" y="10" font-size="10.5" font-family="ui-monospace, monospace" text-anchor="end" fill="#36c2cf">62%</text>
+      <rect x="0" y="20" width="216" height="6" fill="#181e27"/>
+      <rect x="0" y="20" width="134" height="6" fill="#36c2cf"/>
+      <text x="0" y="44" font-size="10.5" font-family="ui-monospace, monospace" fill="#6f7a8a">✓ merge  ✓ fetch  ✓ reset</text>
+      <text x="0" y="62" font-size="10.5" font-family="ui-monospace, monospace" fill="#ff8f5e">▸ rebase  ▸ cherry-pick</text>
+      <text x="0" y="80" font-size="10.5" font-family="ui-monospace, monospace" fill="#465060">○ force-with-lease  ○ reflog</text>
+    </g>
+  </g>
+
+  <!-- ==================== 3. CENTER: BRANCHING GIT-DAG SPIRE ROUTE MAP (x=256..1264) ==================== -->
+  <!-- Design twist: The Spire Map IS a vertical branching commit graph (climbing bottom → top)! -->
+  <g transform="translate(284, 79)">
+    <text x="0" y="0" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.5" fill="#5e6878">02 // SPIRE BRANCHING ROUTE · SELECT NEXT COMMIT NODE</text>
+    <text x="952" y="0" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.2" text-anchor="end" fill="#465060">SCROLL ↑↓  ·  4 BRANCH LANES  ·  CLIMB TO BOSS</text>
+  </g>
+
+  <!-- Vertical Branch Lane Guides (4 subtle swimlanes mirroring Git branches!) -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#465060" text-anchor="middle">
+    <line x1="420" y1="108" x2="420" y2="856" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="420" y="878">lane/safe</text>
+
+    <line x1="640" y1="108" x2="640" y2="856" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+    <text x="640" y="878">lane/main</text>
+
+    <line x1="860" y1="108" x2="860" y2="856" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+    <text x="860" y="878">lane/hotfix</text>
+
+    <line x1="1080" y1="108" x2="1080" y2="856" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="1080" y="878">lane/risk</text>
+  </g>
+
+  <!-- Horizontal Layer Elevation Ruler on left edge of map (FL.03 -> BOSS) -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#465060">
+    <text x="284" y="168" fill="#ff3b4e" font-weight="700">FL.09 BOSS</text>
+    <line x1="354" y1="164" x2="1236" y2="164" stroke="#ff3b4e" stroke-opacity="0.16" stroke-dasharray="3 5"/>
+
+    <text x="284" y="274">FL.08</text>
+    <line x1="330" y1="270" x2="1236" y2="270" stroke="#ffffff" stroke-opacity="0.04"/>
+
+    <text x="284" y="384">FL.07</text>
+    <line x1="330" y1="380" x2="1236" y2="380" stroke="#ffffff" stroke-opacity="0.04"/>
+
+    <text x="284" y="494" fill="#ff5e1a" font-weight="700">FL.06 NEXT</text>
+    <line x1="354" y1="490" x2="1236" y2="490" stroke="#ff5e1a" stroke-opacity="0.22" stroke-dasharray="4 4"/>
+
+    <text x="284" y="604" fill="#eef2f6" font-weight="700">FL.05 HEAD</text>
+    <line x1="354" y1="600" x2="1236" y2="600" stroke="#ffffff" stroke-opacity="0.08"/>
+
+    <text x="284" y="714">FL.04</text>
+    <text x="284" y="814">FL.03</text>
+  </g>
+
+  <!-- ROUTE EDGES (45° Industrial Metro Routing!) -->
+  <!-- Dimmed / Future / Unchosen Paths -->
+  <g fill="none" stroke="#2c3543" stroke-width="2" stroke-linejoin="round">
+    <!-- FL.03 -> FL.04 unchosen -->
+    <polyline points="420,810 420,710"/>
+    <polyline points="1080,810 1080,710"/>
+    <polyline points="640,810 640,770 420,730 420,710"/>
+    <!-- FL.04 -> FL.05 unchosen -->
+    <polyline points="420,710 420,600"/>
+    <polyline points="1080,710 1080,600"/>
+    <!-- FL.05 -> FL.06 unchosen branches -->
+    <polyline points="420,600 420,490"/>
+    <polyline points="1080,600 1080,490"/>
+    <!-- FL.06 -> FL.07 -->
+    <polyline points="420,490 420,380"/>
+    <polyline points="420,490 420,450 640,410 640,380"/>
+    <polyline points="640,490 640,380"/>
+    <polyline points="860,490 860,380"/>
+    <polyline points="860,490 860,450 640,410 640,380"/>
+    <polyline points="860,490 860,450 1080,410 1080,380"/>
+    <polyline points="1080,490 1080,380"/>
+    <!-- FL.07 -> FL.08 -->
+    <polyline points="420,380 420,340 640,300 640,270"/>
+    <polyline points="640,380 640,270"/>
+    <polyline points="860,380 860,270"/>
+    <polyline points="1080,380 1080,340 860,300 860,270"/>
+    <!-- FL.08 -> BOSS (Merge into Act 2 Boss at x=750, y=164) -->
+    <polyline points="640,270 640,224 750,188 750,164" stroke="#52232c" stroke-width="2.2"/>
+    <polyline points="860,270 860,224 750,188 750,164" stroke="#52232c" stroke-width="2.2"/>
+  </g>
+
+  <!-- TRAVELED HISTORY PATH (Solid Crisp Cyan/White — Like Committed History!) -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="square">
+    <!-- FL.03 (640,810) -> FL.04 (860,710) -> FL.05 HEAD (640,600) -->
+    <polyline points="640,810 640,770 860,730 860,710" stroke="#36c2cf" stroke-width="3"/>
+    <polyline points="860,710 860,670 640,630 640,600" stroke="#36c2cf" stroke-width="3"/>
+  </g>
+
+  <!-- AVAILABLE NEXT MOVES FROM HEAD (640, 600): Dashed Signal Orange! -->
+  <g fill="none" stroke-linejoin="round">
+    <!-- Left option: FL.05(640) -> FL.06(640) Event -->
+    <line x1="640" y1="576" x2="640" y2="514" stroke="#6f7a8a" stroke-width="2.2" stroke-dasharray="5 4"/>
+    <!-- Selected right option: FL.05(640) -> FL.06(860) ELITE FIREFIGHT! -->
+    <polyline points="640,576 640,552 860,518 860,514" stroke="#ff5e1a" stroke-width="3" stroke-dasharray="7 4"/>
+  </g>
+
+  <!-- ==================== MAP NODES (LAYERS FL.03 → FL.09 BOSS) ==================== -->
+
+  <!-- FL.03 (Cleared / Past) -->
+  <g transform="translate(420, 810)" opacity="0.35">
+    <circle r="14" fill="#0d1014" stroke="#465060" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(640, 810)">
+    <circle r="16" fill="#0e1b20" stroke="#36c2cf" stroke-width="2"/>
+    <path d="M -5 0 L -1.5 3.5 L 5.5 -4" fill="none" stroke="#36c2cf" stroke-width="2"/>
+  </g>
+  <g transform="translate(1080, 810)" opacity="0.35">
+    <circle r="14" fill="#0d1014" stroke="#465060" stroke-width="1.5"/>
+  </g>
+
+  <!-- FL.04 (Cleared Event on 860) -->
+  <g transform="translate(420, 710)" opacity="0.35">
+    <rect x="-12" y="-12" width="24" height="24" fill="#0d1014" stroke="#465060" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(860, 710)">
+    <rect x="-14" y="-14" width="28" height="28" fill="#0e1b20" stroke="#36c2cf" stroke-width="2"/>
+    <path d="M -5 0 L -1.5 3.5 L 5.5 -4" fill="none" stroke="#36c2cf" stroke-width="2"/>
+  </g>
+  <g transform="translate(1080, 710)" opacity="0.35">
+    <polygon points="0,-15 15,0 0,15 -15,0" fill="#0d1014" stroke="#465060" stroke-width="1.5"/>
+  </g>
+
+  <!-- FL.05 (CURRENT PLAYER POSITION = HEAD at 640, 600!) -->
+  <g transform="translate(420, 600)" opacity="0.35">
+    <polygon points="0,-14 14,12 -14,12" fill="#0d1014" stroke="#465060" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(640, 600)">
+    <!-- Solid White HEAD Node matching Battle DAG Contract -->
+    <circle r="22" fill="#eef2f6" stroke="#ffffff" stroke-width="2"/>
+    <text y="4" font-size="10.5" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">HEAD</text>
+    <rect x="-86" y="-11" width="56" height="22" fill="#181e27" stroke="#eef2f6" stroke-width="1"/>
+    <text x="-58" y="4" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#eef2f6">FL.05</text>
+  </g>
+  <g transform="translate(1080, 600)" opacity="0.35">
+    <circle r="14" fill="#0d1014" stroke="#465060" stroke-width="1.5"/>
+  </g>
+
+  <!-- FL.06 (REACHABLE NEXT LAYER!) -->
+  <!-- Unreachable left lane -->
+  <g transform="translate(420, 490)" opacity="0.4">
+    <polygon points="0,-16 14,-8 14,8 0,16 -14,8 -14,-8" fill="#11151b" stroke="#5e6878" stroke-width="1.5"/>
+  </g>
+  <!-- Reachable Option A: Event at (640, 490) -->
+  <g transform="translate(640, 490)">
+    <rect x="-18" y="-18" width="36" height="36" fill="#10181f" stroke="#36c2cf" stroke-width="1.8"/>
+    <text y="6" font-size="16" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">?</text>
+    <text y="-28" font-size="10.5" font-weight="600" text-anchor="middle" fill="#9aa5b4">技术抉择</text>
+  </g>
+  <!-- Reachable Option B (HOVERED & SELECTED!): ELITE FIREFIGHT at (860, 490) -->
+  <g transform="translate(860, 490)">
+    <!-- Precision Orange Optical Lock Reticle -->
+    <g stroke="#ff5e1a" stroke-width="2" fill="none">
+      <path d="M -34 -20 L -34 -34 L -20 -34"/>
+      <path d="M 20 -34 L 34 -34 L 34 -20"/>
+      <path d="M -34 20 L -34 34 L -20 34"/>
+      <path d="M 20 34 L 34 34 L 34 20"/>
+    </g>
+    <!-- Crimson Elite Diamond -->
+    <polygon points="0,-24 24,0 0,24 -24,0" fill="#210d12" stroke="#ff3b4e" stroke-width="2.4"/>
+    <polygon points="0,-13 13,0 0,13 -13,0" fill="#ff3b4e"/>
+    <text y="4" font-size="11" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">!</text>
+    <!-- Active Callout Tag -->
+    <rect x="38" y="-13" width="136" height="26" fill="#ff5e1a"/>
+    <text x="106" y="4" font-size="11" font-weight="900" text-anchor="middle" fill="#0b0d10">精英 · 凌晨热修</text>
+  </g>
+  <!-- Unreachable right lane -->
+  <g transform="translate(1080, 490)" opacity="0.4">
+    <circle r="15" fill="#11151b" stroke="#5e6878" stroke-width="1.5"/>
+  </g>
+
+  <!-- FL.07 (Upcoming Layer) -->
+  <g transform="translate(420, 380)" opacity="0.55">
+    <circle r="15" fill="#11151b" stroke="#6f7a8a" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(640, 380)">
+    <!-- Relic Shop -->
+    <polygon points="0,-18 16,-9 16,9 0,18 -16,9 -16,-9" fill="#12161d" stroke="#8c96a6" stroke-width="1.6"/>
+    <text y="4" font-size="11" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#cfd6e0">◈</text>
+    <text x="-26" y="4" font-size="10.5" text-anchor="end" fill="#737e8f">遗物商店</text>
+  </g>
+  <g transform="translate(860, 380)">
+    <!-- Campfire Upgrade -->
+    <polygon points="0,-18 18,14 -18,14" fill="#1b130e" stroke="#ff5e1a" stroke-width="1.8"/>
+    <text y="9" font-size="11" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#ff8f5e">+</text>
+    <text x="26" y="4" font-size="10.5" fill="#ff8f5e">篝火升级+</text>
+  </g>
+  <g transform="translate(1080, 380)">
+    <rect x="-15" y="-15" width="30" height="30" fill="#10181f" stroke="#36c2cf" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text y="5" font-size="14" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#36c2cf">?</text>
+  </g>
+
+  <!-- FL.08 (Pre-Boss Layer) -->
+  <g transform="translate(640, 270)">
+    <polygon points="0,-17 17,13 -17,13" fill="#1b130e" stroke="#ff5e1a" stroke-opacity="0.8" stroke-width="1.6"/>
+    <text y="8" font-size="10.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#ff8f5e">+</text>
+    <text x="-26" y="4" font-size="10.5" text-anchor="end" fill="#737e8f">战前整备</text>
+  </g>
+  <g transform="translate(860, 270)">
+    <circle r="17" fill="#12161d" stroke="#cfd6e0" stroke-width="1.8"/>
+    <text y="4" font-size="10" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#cfd6e0">⚔</text>
+    <text x="26" y="4" font-size="10.5" fill="#9aa5b4">合流测试战</text>
+  </g>
+
+  <!-- FL.09: ACT 2 BOSS NODE (Centered Merge Target at x=750, y=164) -->
+  <g transform="translate(750, 164)">
+    <circle r="46" fill="none" stroke="#ff3b4e" stroke-opacity="0.25" stroke-width="1" stroke-dasharray="3 5"/>
+    <polygon points="0,-34 30,-17 30,17 0,34 -30,17 -30,-17" fill="#180b0f" stroke="#ff3b4e" stroke-width="2.4"/>
+    <!-- Fork Monolith Glyph -->
+    <g stroke="#eef2f6" stroke-width="2" fill="none" stroke-linecap="square">
+      <line x1="0" y1="15" x2="0" y2="1"/>
+      <polyline points="0,1 -11,-10 -11,-15"/>
+      <polyline points="0,1 11,-10 11,-15"/>
+    </g>
+    <circle cx="-11" cy="-15" r="3" fill="#ff3b4e"/>
+    <circle cx="11" cy="-15" r="3" fill="#ff5e1a"/>
+
+    <rect x="44" y="-20" width="212" height="40" fill="#160d10" stroke="#ff3b4e" stroke-width="1.2"/>
+    <rect x="44" y="-20" width="3" height="40" fill="#ff3b4e"/>
+    <text x="58" y="-2" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1" fill="#ff7381">ACT.02 BOSS // MERGE HEAD</text>
+    <text x="58" y="14" font-size="13" font-weight="800" fill="#eef2f6">凌晨三点分叉巨兽</text>
+  </g>
+
+  <!-- ==================== 4. RIGHT COLUMN: SELECTED NODE DOSSIER & DEPLOY (x=1264..1600) ==================== -->
+  <g transform="translate(1284, 72)">
+    <text x="0" y="11" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#ff5e1a">03 // ENCOUNTER BRIEFING</text>
+    <text x="0" y="36" font-size="17" font-weight="800" fill="#eef2f6">分叉巨兽 · 凌晨热修事故</text>
+    <text x="0" y="56" font-size="11.5" font-family="ui-monospace, monospace" fill="#ff7381">FL.06 ELITE // PAR: 4 TURNS</text>
+
+    <!-- Target Repo Mini Topology Preview -->
+    <g transform="translate(0, 76)">
+      <rect width="296" height="126" fill="#0d1116" stroke="#252c36" stroke-width="1"/>
+      <rect width="296" height="22" fill="#12161d"/>
+      <text x="12" y="15" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1" fill="#6f7a8a">INITIAL SANDBOX TOPOLOGY</text>
+
+      <!-- Tiny 45° DAG preview -->
+      <line x1="28" y1="68" x2="146" y2="68" stroke="#6f7a8a" stroke-width="2"/>
+      <polyline points="146,68 170,68 194,46 244,46" fill="none" stroke="#ff3b4e" stroke-width="2" stroke-dasharray="4 2"/>
+      <polyline points="86,68 110,68 134,98 244,98" fill="none" stroke="#eef2f6" stroke-width="2"/>
+
+      <circle cx="38" cy="68" r="6" fill="#12161d" stroke="#6f7a8a" stroke-width="1.5"/>
+      <circle cx="86" cy="68" r="6" fill="#12161d" stroke="#8c96a6" stroke-width="1.5"/>
+      <circle cx="146" cy="68" r="6" fill="#12161d" stroke="#cfd6e0" stroke-width="1.5"/>
+      <circle cx="244" cy="46" r="7" fill="#1c0d11" stroke="#ff3b4e" stroke-width="1.8"/>
+      <text x="244" y="34" font-size="9" font-family="ui-monospace, monospace" text-anchor="middle" fill="#ff7381">origin</text>
+      <circle cx="188" cy="98" r="6" fill="#12161d" stroke="#eef2f6" stroke-width="1.5"/>
+      <circle cx="244" cy="98" r="7" fill="#eef2f6"/>
+      <text x="244" y="118" font-size="9" font-family="ui-monospace, monospace" text-anchor="middle" fill="#cfd6e0">feat/auth</text>
+    </g>
+
+    <!-- Threat & Git Mechanics Section -->
+    <g transform="translate(0, 222)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#ff3b4e">THREAT INTEL // 事故情报</text>
+      <rect x="0" y="20" width="296" height="106" fill="#140d10" stroke="#4d1d26" stroke-width="1"/>
+      <rect x="0" y="20" width="3" height="106" fill="#ff3b4e"/>
+      <text x="14" y="42" font-size="12" font-weight="700" fill="#eef2f6">AI 队友 origin 持续抢推热修</text>
+      <text x="14" y="64" font-size="11.5" fill="#9aa5b4">• 回合 1：向 origin/main 注入紧急提交</text>
+      <text x="14" y="84" font-size="11.5" fill="#9aa5b4">• 触发 auth.ts 冲突并塞入冲突诅咒</text>
+      <text x="14" y="104" font-size="11.5" fill="#ff7381">• 禁止 --force 强推覆盖远端提交</text>
+    </g>
+
+    <!-- Recommended Git Skills -->
+    <g transform="translate(0, 350)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#6f7a8a">RELEVANT GIT COMMANDS</text>
+      <g transform="translate(0, 22)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">
+        <rect x="0"   y="0" width="90" height="24" fill="#11151b" stroke="#252c36" stroke-width="1"/><text x="45"  y="16" text-anchor="middle" fill="#cfd6e0">git fetch</text>
+        <rect x="98"  y="0" width="94" height="24" fill="#11151b" stroke="#252c36" stroke-width="1"/><text x="145" y="16" text-anchor="middle" fill="#ff8f5e">git rebase</text>
+        <rect x="200" y="0" width="96" height="24" fill="#11151b" stroke="#252c36" stroke-width="1"/><text x="248" y="16" text-anchor="middle" fill="#36c2cf">git add</text>
+      </g>
+    </g>
+
+    <!-- Expected Rewards -->
+    <g transform="translate(0, 422)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#36c2cf">CLEAR REWARDS // 战利品</text>
+      <rect x="0" y="22" width="296" height="128" fill="#0f1419" stroke="#252c36" stroke-width="1"/>
+      <rect x="0" y="22" width="3" height="128" fill="#36c2cf"/>
+      <text x="14" y="46" font-size="12" fill="#eef2f6">◆ 稀有 Git 卡牌三选一（含升级+ 概率）</text>
+      <text x="14" y="70" font-size="12" fill="#eef2f6">◆ 1 件工程遗物（精英保底掉落）</text>
+      <text x="14" y="94" font-size="12" fill="#36c2cf">◈ +65 配置代币</text>
+      <line x1="14" y1="108" x2="282" y2="108" stroke="#1e242d" stroke-width="1"/>
+      <text x="14" y="132" font-size="11.5" font-weight="700" fill="#ff8f5e">★ 纯 CLI 通关额外奖励：免费升级 1 张牌</text>
+    </g>
+
+    <!-- Mode Toggle before Entering Battle -->
+    <g transform="translate(0, 594)">
+      <rect width="296" height="58" fill="#12161d" stroke="#ff5e1a" stroke-opacity="0.65" stroke-width="1"/>
+      <rect x="14" y="20" width="18" height="18" fill="#ff5e1a"/>
+      <path d="M 18 29 L 21.5 32.5 L 28.5 25" fill="none" stroke="#0b0d10" stroke-width="2.2"/>
+      <text x="44" y="26" font-size="12.5" font-weight="700" fill="#eef2f6">以「纯 CLI 大师挑战」进入</text>
+      <text x="44" y="45" font-size="10.5" fill="#737e8f">默认展开真 PTY 终端 · 禁用撤销一步</text>
+    </g>
+
+    <!-- Primary Deploy Button -->
+    <g transform="translate(0, 672)">
+      <rect width="296" height="64" fill="#ff5e1a"/>
+      <text x="148" y="26" font-size="10" font-family="ui-monospace, monospace" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#0b0d10" fill-opacity="0.68">INITIALIZE SANDBOX REPO</text>
+      <text x="148" y="50" font-size="17" font-weight="900" text-anchor="middle" fill="#0b0d10">部署并进入战斗 [ ENTER ] ▸</text>
+    </g>
+
+    <!-- Secondary Route Tip -->
+    <text x="148" y="762" font-size="10.5" font-family="ui-monospace, monospace" text-anchor="middle" fill="#5e6878">按方向键切换分支节点 · 点击图例高亮路线</text>
+  </g>
+</svg>

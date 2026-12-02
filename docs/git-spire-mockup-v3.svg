@@ -1,0 +1,683 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="'SF Pro Display', 'Inter', -apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <!-- Ultra-restrained Carbon-Graphite Matte Surface -->
+    <linearGradient id="bg-matte" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0d10"/>
+      <stop offset="100%" stop-color="#07080a"/>
+    </linearGradient>
+
+    <!-- Hairline Calibration Grid -->
+    <pattern id="tech-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#ffffff" stroke-opacity="0.025" stroke-width="1"/>
+      <path d="M -3 0 L 3 0 M 0 -3 L 0 3" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+
+    <!-- Diagonal Hazard Micro-hatch (pure monochrome + crimson) -->
+    <pattern id="curse-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#ff3b4e" stroke-opacity="0.14" stroke-width="2"/>
+    </pattern>
+
+    <!-- Single crisp shadow (no neon blur!) -->
+    <filter id="card-shadow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="14" stdDeviation="10" flood-color="#000000" flood-opacity="0.72"/>
+    </filter>
+    <filter id="lift-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="22" stdDeviation="14" flood-color="#000000" flood-opacity="0.88"/>
+    </filter>
+
+    <!-- Crisp technical arrowhead -->
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#ff5e1a"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 1 L 7 4 L 0 7 z" fill="#4e5866"/>
+    </marker>
+  </defs>
+
+  <!-- ==================== 0. PRECISION MATTE CANVAS ==================== -->
+  <rect width="1600" height="900" fill="url(#bg-matte)"/>
+  <rect width="1600" height="900" fill="url(#tech-grid)"/>
+
+  <!-- Architectural Hairline Coordinate Framing (FUI Registration Marks) -->
+  <g stroke="#ffffff" stroke-opacity="0.12" stroke-width="1" fill="none">
+    <line x1="0" y1="48" x2="1600" y2="48"/>
+    <line x1="276" y1="48" x2="276" y2="532"/>
+    <line x1="1264" y1="48" x2="1264" y2="532"/>
+    <line x1="0" y1="532" x2="1600" y2="532" stroke-opacity="0.09"/>
+    <line x1="0" y1="852" x2="1600" y2="852" stroke-opacity="0.14"/>
+  </g>
+  <!-- Crisp intersection crosshairs -->
+  <g stroke="#8c96a6" stroke-width="1">
+    <path d="M 271 48 L 281 48 M 276 43 L 276 53"/>
+    <path d="M 1259 48 L 1269 48 M 1264 43 L 1264 53"/>
+    <path d="M 271 532 L 281 532 M 276 527 L 276 537"/>
+    <path d="M 1259 532 L 1269 532 M 1264 527 L 1264 537"/>
+  </g>
+
+  <!-- ==================== 1. INSTRUMENT TOP TELEMETRY BAR (48px) ==================== -->
+  <rect x="0" y="0" width="1600" height="48" fill="#0d1014" fill-opacity="0.92"/>
+
+  <!-- Left: Stability Segmented Precision Gauge -->
+  <g transform="translate(20, 11)">
+    <text x="0" y="10" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.2" fill="#6f7a8a">STABILITY</text>
+    <text x="0" y="25" font-size="13" font-weight="700" fill="#eef2f6">仓库稳定度</text>
+    <!-- 10 crisp micro-segments (9 lit, 1 empty -> 72/80) -->
+    <g transform="translate(82, 13)">
+      <rect x="0"   y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="12"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="24"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="36"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="48"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="60"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="72"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="84"  y="0" width="9" height="12" fill="#eef2f6"/>
+      <rect x="96"  y="0" width="9" height="12" fill="#ff5e1a"/>
+      <rect x="108" y="0" width="9" height="12" fill="#1d222b" stroke="#2d3542" stroke-width="1"/>
+    </g>
+    <text x="208" y="24" font-size="13.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#eef2f6">72<tspan fill="#5c6675">/80</tspan></text>
+  </g>
+
+  <line x1="276" y1="12" x2="276" y2="36" stroke="#252c36" stroke-width="1"/>
+
+  <!-- Sector / Turn Metadata -->
+  <g transform="translate(296, 11)">
+    <text x="0" y="10" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.2" fill="#6f7a8a">ACT.02 // FL.06 // TURN.03</text>
+    <text x="0" y="25" font-size="12.5" font-weight="600" fill="#cfd6e0">深夜发版塔 · 精英事故</text>
+  </g>
+
+  <line x1="484" y1="12" x2="484" y2="36" stroke="#252c36" stroke-width="1"/>
+
+  <!-- Minimalist Wireframe Relic Rail (Monochrome line glyphs, hover reveals .gitconfig) -->
+  <g transform="translate(504, 10)">
+    <text x="0" y="18" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1" fill="#6f7a8a">RELICS</text>
+    <!-- Relic 1: .gitignore -->
+    <g transform="translate(54, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#303845" stroke-width="1"/>
+      <circle cx="14" cy="14" r="7" fill="none" stroke="#cfd6e0" stroke-width="1.4"/>
+      <line x1="9" y1="19" x2="19" y2="9" stroke="#cfd6e0" stroke-width="1.4"/>
+    </g>
+    <!-- Relic 2: rerere -->
+    <g transform="translate(88, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#303845" stroke-width="1"/>
+      <path d="M 9 12 A 5.5 5.5 0 0 1 19 11 M 19 16 A 5.5 5.5 0 0 1 9 17" fill="none" stroke="#cfd6e0" stroke-width="1.4"/>
+      <polygon points="20,9 20,13 16.5,12" fill="#cfd6e0"/>
+    </g>
+    <!-- Relic 3: reflog (active/charged indicator dot in orange) -->
+    <g transform="translate(122, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#ff5e1a" stroke-width="1"/>
+      <circle cx="14" cy="15" r="6.5" fill="none" stroke="#eef2f6" stroke-width="1.4"/>
+      <line x1="14" y1="15" x2="14" y2="11" stroke="#ff5e1a" stroke-width="1.5"/>
+      <line x1="14" y1="15" x2="10.5" y2="16.5" stroke="#eef2f6" stroke-width="1.4"/>
+    </g>
+    <!-- Relic 4: pre-commit -->
+    <g transform="translate(156, 0)">
+      <rect width="28" height="28" fill="#13171d" stroke="#303845" stroke-width="1"/>
+      <path d="M 14 7 L 20 9.5 L 19.5 16.5 C 19 19 16.5 21 14 22 C 11.5 21 9 19 8.5 16.5 L 8 9.5 Z" fill="none" stroke="#cfd6e0" stroke-width="1.4"/>
+    </g>
+    <!-- Empty socket ticks -->
+    <rect x="190" y="0" width="28" height="28" fill="none" stroke="#222831" stroke-width="1" stroke-dasharray="2 2"/>
+    <rect x="224" y="0" width="28" height="28" fill="none" stroke="#222831" stroke-width="1" stroke-dasharray="2 2"/>
+  </g>
+
+  <!-- Right Controls: Crisp hairline switches, zero candy pills -->
+  <g transform="translate(1078, 10)" font-size="11.5" font-weight="600" text-anchor="middle">
+    <!-- X-Ray -->
+    <g transform="translate(0, 0)">
+      <rect width="94" height="28" fill="#11151b" stroke="#2d3542" stroke-width="1"/>
+      <rect x="6" y="10" width="8" height="8" fill="none" stroke="#36c2cf" stroke-width="1.3"/>
+      <text x="54" y="18" fill="#c7d0dc">X-RAY</text>
+    </g>
+    <!-- CLI Challenge -->
+    <g transform="translate(102, 0)">
+      <rect width="126" height="28" fill="#1a1410" stroke="#ff5e1a" stroke-width="1"/>
+      <rect x="0" y="0" width="3" height="28" fill="#ff5e1a"/>
+      <text x="65" y="18" fill="#ff8f5e">★ CLI 大师挑战</text>
+    </g>
+    <!-- Undo -->
+    <g transform="translate(236, 0)">
+      <rect width="64" height="28" fill="#11151b" stroke="#2d3542" stroke-width="1"/>
+      <text x="32" y="18" fill="#9aa5b4">↺ 撤销</text>
+    </g>
+    <line x1="312" y1="4" x2="312" y2="24" stroke="#252c36" stroke-width="1"/>
+    <!-- Map / Deck / Settings -->
+    <g transform="translate(324, 0)">
+      <rect width="54" height="28" fill="none" stroke="#252c36" stroke-width="1"/>
+      <text x="27" y="18" fill="#cfd6e0">地图</text>
+    </g>
+    <g transform="translate(384, 0)">
+      <rect width="74" height="28" fill="none" stroke="#252c36" stroke-width="1"/>
+      <text x="37" y="18" fill="#cfd6e0">牌组 <tspan font-family="ui-monospace, monospace" fill="#eef2f6">15</tspan></text>
+    </g>
+    <g transform="translate(464, 0)">
+      <rect width="38" height="28" fill="none" stroke="#252c36" stroke-width="1"/>
+      <text x="19" y="19" fill="#8c96a6">≡</text>
+    </g>
+  </g>
+
+  <!-- ==================== 2. LEFT COLUMN: MINIMALIST 3-ZONE FILE MATRIX ==================== -->
+  <!-- No floating box card! Integrated directly into the left hairline rail -->
+  <g transform="translate(20, 68)">
+    <!-- Section Index -->
+    <text x="0" y="11" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.4" fill="#5e6878">01 // WORKING TREE</text>
+    <text x="0" y="30" font-size="14.5" font-weight="700" fill="#eef2f6">三区文件矩阵</text>
+    <text x="236" y="28" font-size="11" font-family="ui-monospace, monospace" text-anchor="end" fill="#5e6878">[ « ]</text>
+
+    <!-- Active Branch Telemetry Line -->
+    <rect x="0" y="44" width="236" height="28" fill="#11151b" stroke="#242b35" stroke-width="1"/>
+    <rect x="0" y="44" width="3" height="28" fill="#ff3b4e"/>
+    <text x="12" y="62" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#eef2f6">feat/auth</text>
+    <text x="226" y="62" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="end" fill="#ff3b4e">CONFLICT ×3</text>
+
+    <!-- Matrix Column Headers -->
+    <g transform="translate(0, 94)" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="0.8" fill="#5e6878">
+      <text x="2" y="0">PATH</text>
+      <text x="150" y="0" text-anchor="middle">WD</text>
+      <text x="186" y="0" text-anchor="middle">IDX</text>
+      <text x="222" y="0" text-anchor="middle">HD</text>
+      <line x1="0" y1="8" x2="236" y2="8" stroke="#1e242d" stroke-width="1"/>
+    </g>
+
+    <!-- Row 1: auth.ts (Selected / Conflicted) -->
+    <g transform="translate(0, 110)">
+      <rect width="236" height="36" fill="#1b1114" stroke="#ff3b4e" stroke-opacity="0.7" stroke-width="1"/>
+      <text x="10" y="22" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#fff0f2">auth.ts</text>
+      <!-- WD: ! -->
+      <rect x="139" y="8" width="22" height="20" fill="#ff3b4e"/>
+      <text x="150" y="22" font-size="12" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">!</text>
+      <!-- IDX: + -->
+      <rect x="175" y="8" width="22" height="20" fill="none" stroke="#36c2cf" stroke-width="1.2"/>
+      <text x="186" y="22" font-size="12" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#36c2cf">+</text>
+      <!-- HD: solid square dot -->
+      <rect x="219" y="15" width="6" height="6" fill="#cfd6e0"/>
+    </g>
+
+    <!-- Row 2: ui.ts (Modified) -->
+    <g transform="translate(0, 152)">
+      <rect width="236" height="34" fill="#11151b" stroke="#222832" stroke-width="1"/>
+      <text x="10" y="21" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#d9e0ea">ui.ts</text>
+      <rect x="139" y="7" width="22" height="20" fill="none" stroke="#ff5e1a" stroke-width="1.2"/>
+      <text x="150" y="21" font-size="11" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff5e1a">M</text>
+      <text x="186" y="21" font-size="12" text-anchor="middle" fill="#363f4d">—</text>
+      <rect x="219" y="14" width="6" height="6" fill="#5e6878"/>
+    </g>
+
+    <!-- Row 3: router.ts -->
+    <g transform="translate(0, 192)">
+      <text x="10" y="20" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#737e8f">router.ts</text>
+      <text x="150" y="20" font-size="12" text-anchor="middle" fill="#2c3340">—</text>
+      <text x="186" y="20" font-size="12" text-anchor="middle" fill="#2c3340">—</text>
+      <rect x="219" y="13" width="5" height="5" fill="#465060"/>
+    </g>
+
+    <!-- Row 4: config.toml -->
+    <g transform="translate(0, 224)">
+      <text x="10" y="20" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#737e8f">config.toml</text>
+      <text x="150" y="20" font-size="12" text-anchor="middle" fill="#2c3340">—</text>
+      <text x="186" y="20" font-size="12" text-anchor="middle" fill="#2c3340">—</text>
+      <rect x="219" y="13" width="5" height="5" fill="#465060"/>
+    </g>
+
+    <!-- Row 5: debug.log (Ignored) -->
+    <g transform="translate(0, 258)">
+      <line x1="0" y1="0" x2="236" y2="0" stroke="#1c222b" stroke-width="1"/>
+      <text x="10" y="22" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#4e5866">debug.log</text>
+      <text x="228" y="22" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#5e6878">IGNORED · 遗物</text>
+    </g>
+
+    <!-- Selected File Context Action -->
+    <g transform="translate(0, 306)">
+      <rect width="236" height="88" fill="#111419" stroke="#2b3340" stroke-width="1"/>
+      <text x="12" y="22" font-size="11.5" font-family="ui-monospace, monospace" font-weight="700" fill="#eef2f6">auth.ts</text>
+      <text x="116" y="22" font-size="11" font-family="ui-monospace, monospace" fill="#36c2cf">+14</text>
+      <text x="148" y="22" font-size="11" font-family="ui-monospace, monospace" fill="#ff3b4e">-3</text>
+      <text x="224" y="22" font-size="10.5" text-anchor="end" fill="#ff3b4e">3 处冲突</text>
+
+      <!-- High-contrast precision CTA button (sharp chamfer/square) -->
+      <g transform="translate(12, 36)">
+        <rect width="212" height="38" fill="#ff3b4e"/>
+        <text x="106" y="24" font-size="12.5" font-weight="800" text-anchor="middle" fill="#0b0d10">解决冲突 // MERGE TOOL</text>
+      </g>
+    </g>
+
+    <!-- 0-AP Always-Available Read-only Commands -->
+    <g transform="translate(0, 412)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1" fill="#5e6878">INSPECT · 0 AP</text>
+      <g transform="translate(0, 18)" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600" text-anchor="middle">
+        <rect x="0" y="0" width="74" height="24" fill="#11151b" stroke="#252c36" stroke-width="1"/>
+        <text x="37" y="16" fill="#9aa5b4">diff</text>
+        <rect x="81" y="0" width="74" height="24" fill="#11151b" stroke="#252c36" stroke-width="1"/>
+        <text x="118" y="16" fill="#9aa5b4">log</text>
+        <rect x="162" y="0" width="74" height="24" fill="#11151b" stroke="#252c36" stroke-width="1"/>
+        <text x="199" y="16" fill="#9aa5b4">status</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== 3. CENTER: PRECISION ORBITAL GIT DAG ==================== -->
+  <!-- Top stage telemetry -->
+  <g transform="translate(302, 79)">
+    <text x="0" y="0" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.5" fill="#5e6878">02 // COMMIT TOPOLOGY · REAL GIT OBJECT GRAPH</text>
+    <text x="936" y="0" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.2" text-anchor="end" fill="#465060">REPO: ./SANDBOX/YOURS  ·  HEAD → FEAT/AUTH</text>
+  </g>
+
+  <!-- Subtle Horizontal Schematic Rails -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">
+    <!-- Lane 0: origin/main -->
+    <text x="302" y="182" fill="#ff3b4e">origin/main</text>
+    <line x1="398" y1="178" x2="1264" y2="178" stroke="#ff3b4e" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 4"/>
+    <!-- Lane 1: main -->
+    <text x="302" y="286" fill="#9aa5b4">main</text>
+    <line x1="398" y1="282" x2="1230" y2="282" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+    <!-- Lane 2: feat/auth -->
+    <text x="302" y="390" fill="#eef2f6">feat/auth</text>
+    <line x1="398" y1="386" x2="1230" y2="386" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/>
+    <!-- Lane 3: reflog -->
+    <text x="302" y="484" font-size="10" fill="#4e5866">reflog</text>
+    <line x1="398" y1="480" x2="960" y2="480" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1" stroke-dasharray="2 4"/>
+  </g>
+
+  <!-- Clean Precision Metro Edges (45° chamfered orthogonal routing = industrial tech aesthetic!) -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="square">
+    <!-- main: C0 -> C1 -> C2 -->
+    <line x1="464" y1="282" x2="564" y2="282" stroke="#4e5866" stroke-width="2.5"/>
+    <line x1="604" y1="282" x2="704" y2="282" stroke="#cfd6e0" stroke-width="2.5"/>
+    <!-- C2 -> R1 (origin/main enemy branch: crisp 45° metro diagonal) -->
+    <polyline points="746,282 778,282 818,178 844,178" stroke="#ff3b4e" stroke-width="2.5" stroke-dasharray="6 3"/>
+    <!-- C1 -> F1 -> F2 (feat/auth) -->
+    <polyline points="604,282 636,282 676,386 704,386" stroke="#eef2f6" stroke-width="2.5"/>
+    <line x1="744" y1="386" x2="844" y2="386" stroke="#eef2f6" stroke-width="2.5"/>
+    <!-- C1 -> Ghost Commit -->
+    <polyline points="596,302 636,480 684,480" stroke="#363f4d" stroke-width="1.5" stroke-dasharray="3 3"/>
+  </g>
+
+  <!-- REBASE PREVIEW PROJECTION (Surgical Signal Orange, Technical Callout) -->
+  <g>
+    <!-- Projection transfer line -->
+    <polyline points="894,386 942,386 984,198" fill="none" stroke="#ff5e1a" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <!-- Linear replayed rails -->
+    <line x1="900" y1="178" x2="978" y2="178" stroke="#ff5e1a" stroke-width="2" stroke-dasharray="5 3"/>
+    <line x1="1018" y1="178" x2="1102" y2="178" stroke="#ff5e1a" stroke-width="2" stroke-dasharray="5 3"/>
+
+    <!-- Ghost F1' -->
+    <g transform="translate(998, 178)">
+      <polygon points="0,-20 18,-10 18,10 0,20 -18,10 -18,-10" fill="#17110d" stroke="#ff5e1a" stroke-width="1.5" stroke-dasharray="4 2"/>
+      <text y="4" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" text-anchor="middle" fill="#ff9e73">b92a'</text>
+    </g>
+    <!-- Ghost F2' -->
+    <g transform="translate(1122, 178)">
+      <polygon points="0,-20 18,-10 18,10 0,20 -18,10 -18,-10" fill="#24150e" stroke="#ff5e1a" stroke-width="1.8" stroke-dasharray="4 2"/>
+      <text y="4" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" text-anchor="middle" fill="#ffb899">a3f2'</text>
+      <!-- Projected branch tag -->
+      <rect x="-42" y="-48" width="84" height="20" fill="#1c120d" stroke="#ff5e1a" stroke-width="1" stroke-dasharray="3 2"/>
+      <text y="-34" font-size="10" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff8f5e">feat/auth'</text>
+    </g>
+    <!-- Technical Preview Annotation -->
+    <text x="1060" y="218" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" fill="#ff8f5e">PREVIEW // REPLAY 2 COMMITS LINEAR</text>
+  </g>
+
+  <!-- COMMIT NODES (Clean Precision Circles + Technical Rings, Zero Neon Mush) -->
+  <!-- C0: 1a0b -->
+  <g transform="translate(444, 282)">
+    <circle r="19" fill="#0d1015" stroke="#4e5866" stroke-width="2"/>
+    <text y="4" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600" text-anchor="middle" fill="#8c96a6">1a0b</text>
+    <text y="36" font-size="11" text-anchor="middle" fill="#5e6878">init</text>
+  </g>
+
+  <!-- C1: 4c8e -->
+  <g transform="translate(584, 282)">
+    <circle r="19" fill="#0d1015" stroke="#6f7a8a" stroke-width="2"/>
+    <text y="4" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600" text-anchor="middle" fill="#cfd6e0">4c8e</text>
+    <text y="36" font-size="11" text-anchor="middle" fill="#737e8f">v1.0</text>
+  </g>
+
+  <!-- C2: 7d10 (main) -->
+  <g transform="translate(724, 282)">
+    <circle r="21" fill="#12161d" stroke="#cfd6e0" stroke-width="2.4"/>
+    <text y="4" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" text-anchor="middle" fill="#eef2f6">7d10</text>
+    <text y="38" font-size="11" text-anchor="middle" fill="#9aa5b4">router fix</text>
+    <!-- main tag: flat technical stencil -->
+    <rect x="-24" y="-50" width="48" height="20" fill="#181e27" stroke="#6f7a8a" stroke-width="1"/>
+    <text y="-36" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#eef2f6">main</text>
+  </g>
+
+  <!-- R1: e82f (origin/main - PRECISION TARGET LOCK RETICLE!) -->
+  <g transform="translate(866, 178)">
+    <!-- Industrial Optical Crosshair Brackets (no glowing fuzzy aura!) -->
+    <g stroke="#ff5e1a" stroke-width="1.8" fill="none">
+      <path d="M -32 -18 L -32 -32 L -18 -32"/>
+      <path d="M 18 -32 L 32 -32 L 32 -18"/>
+      <path d="M -32 18 L -32 32 L -18 32"/>
+      <path d="M 18 32 L 32 32 L 32 18"/>
+    </g>
+    <!-- Node Core -->
+    <circle r="21" fill="#1c0d11" stroke="#ff3b4e" stroke-width="2.5"/>
+    <text y="4" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" text-anchor="middle" fill="#fff0f2">e82f</text>
+    <!-- origin/main tag -->
+    <rect x="-46" y="-62" width="92" height="20" fill="#ff3b4e"/>
+    <text y="-48" font-size="10.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#0b0d10">origin/main</text>
+    <!-- Lock status label -->
+    <text y="50" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff5e1a">LOCKED // 松手变基</text>
+  </g>
+
+  <!-- F1: b92a -->
+  <g transform="translate(724, 386)">
+    <circle r="20" fill="#12161d" stroke="#eef2f6" stroke-width="2"/>
+    <text y="4" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" text-anchor="middle" fill="#eef2f6">b92a</text>
+    <text y="38" font-size="11" text-anchor="middle" fill="#9aa5b4">add oauth</text>
+  </g>
+
+  <!-- F2: a3f2 (HEAD + feat/auth) -->
+  <g transform="translate(866, 386)">
+    <circle r="23" fill="#eef2f6" stroke="#ffffff" stroke-width="2"/>
+    <text y="4" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">a3f2</text>
+    <text y="41" font-size="11.5" font-weight="600" text-anchor="middle" fill="#eef2f6">token guard</text>
+    <!-- feat/auth tag -->
+    <rect x="-40" y="-52" width="80" height="20" fill="#181e27" stroke="#eef2f6" stroke-width="1.2"/>
+    <text y="-38" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#eef2f6">feat/auth</text>
+    <!-- HEAD tag -->
+    <rect x="-26" y="-78" width="52" height="20" fill="#ff5e1a"/>
+    <text y="-64" font-size="10.5" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">HEAD</text>
+  </g>
+
+  <!-- Ghost Commit: 9c4e -->
+  <g transform="translate(702, 480)">
+    <circle r="17" fill="#0b0d10" stroke="#465060" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text y="4" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" fill="#5e6878">9c4e</text>
+    <text x="28" y="4" font-size="11" fill="#5e6878">幽灵提交 · reflog 可找回</text>
+  </g>
+
+  <!-- ==================== 4. RIGHT COLUMN: MINIMALIST BOSS ENTITY & BREAK LOCKS ==================== -->
+  <!-- Remote Rail Connector straight across the hairline into Boss -->
+  <polyline points="1264,178 1344,178 1384,218" fill="none" stroke="#ff3b4e" stroke-opacity="0.7" stroke-width="1.6" stroke-dasharray="4 3"/>
+  <rect x="1261" y="175" width="6" height="6" fill="#ff3b4e"/>
+  <g transform="translate(1284, 68)">
+    <!-- Section Index -->
+    <text x="0" y="11" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.4" fill="#ff3b4e">03 // REMOTE ADVERSARY</text>
+
+    <!-- Intent Telemetry Block (Ultra-clean typographic warning) -->
+    <g transform="translate(0, 22)">
+      <rect width="296" height="66" fill="#160d10" stroke="#ff3b4e" stroke-width="1.2"/>
+      <rect x="0" y="0" width="4" height="66" fill="#ff3b4e"/>
+      <text x="16" y="21" font-size="10" font-family="ui-monospace, monospace" letter-spacing="1" fill="#ff7381">NEXT INTENT // 强推袭击</text>
+      <!-- Huge readable damage figure -->
+      <text x="284" y="34" font-size="24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="900" text-anchor="end" fill="#ff3b4e">-15</text>
+      <text x="16" y="44" font-size="12.5" font-weight="600" fill="#eef2f6">推送 hotfix · 塞入 2 张冲突诅咒</text>
+      <text x="16" y="59" font-size="10" font-family="ui-monospace, monospace" fill="#7c8798">TARGET: origin/main → auth.ts</text>
+    </g>
+
+    <!-- Boss Abstract Precision Emblem (Architectural Wireframe Construct, NOT cartoon face!) -->
+    <g transform="translate(148, 178)">
+      <!-- Outer telemetry compass -->
+      <circle r="68" fill="none" stroke="#252c36" stroke-width="1"/>
+      <circle r="56" fill="none" stroke="#ff3b4e" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="2 6"/>
+      <path d="M -78 0 L -64 0 M 64 0 L 78 0 M 0 -78 L 0 -64 M 0 64 L 0 78" stroke="#3c4654" stroke-width="1"/>
+      <!-- Precision Git-Fork Monolith Core -->
+      <polygon points="0,-48 42,-24 42,24 0,48 -42,24 -42,-24" fill="#120c0f" stroke="#ff3b4e" stroke-width="1.8"/>
+      <polygon points="0,-34 30,-17 30,17 0,34 -30,17 -30,-17" fill="none" stroke="#ff3b4e" stroke-opacity="0.45" stroke-width="1"/>
+      <!-- Divergent Branch Vector Glyph Inside Core -->
+      <g stroke="#eef2f6" stroke-width="2.2" fill="none" stroke-linecap="square">
+        <line x1="0" y1="22" x2="0" y2="2"/>
+        <polyline points="0,2 -16,-14 -16,-22"/>
+        <polyline points="0,2 16,-14 16,-22"/>
+      </g>
+      <circle cx="0" cy="22" r="4" fill="#eef2f6"/>
+      <circle cx="-16" cy="-22" r="4" fill="#ff3b4e"/>
+      <circle cx="16" cy="-22" r="4" fill="#ff5e1a"/>
+    </g>
+
+    <!-- Boss Typography -->
+    <text x="148" y="274" font-size="16" font-weight="800" text-anchor="middle" fill="#eef2f6">分叉巨兽 · 凌晨热修事故</text>
+    <text x="148" y="294" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" fill="#737e8f">AI 队友 origin // 并发改动 auth.ts</text>
+
+    <!-- Minimalist Comms Line -->
+    <g transform="translate(0, 308)">
+      <line x1="0" y1="0" x2="296" y2="0" stroke="#222832" stroke-width="1"/>
+      <text x="0" y="20" font-size="11.5" fill="#9aa5b4">“刚往 main 推了紧急热修，别强推覆盖！”</text>
+      <line x1="0" y1="30" x2="296" y2="30" stroke="#222832" stroke-width="1"/>
+    </g>
+
+    <!-- Break Conditions (Checklist Telemetry) -->
+    <g transform="translate(0, 354)">
+      <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#6f7a8a">ASSERTIONS // 击破条件</text>
+      <text x="296" y="10" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="end" fill="#eef2f6">1 / 2</text>
+
+      <!-- Assertion 1: Passed -->
+      <g transform="translate(0, 22)">
+        <rect width="296" height="32" fill="#0f171a" stroke="#36c2cf" stroke-opacity="0.55" stroke-width="1"/>
+        <rect x="0" y="0" width="3" height="32" fill="#36c2cf"/>
+        <text x="14" y="20" font-size="12" font-family="ui-monospace, monospace" font-weight="800" fill="#36c2cf">✓</text>
+        <text x="32" y="20" font-size="12" fill="#b7d8dc">已拉取远端 origin/main 提交</text>
+      </g>
+
+      <!-- Assertion 2: Pending -->
+      <g transform="translate(0, 62)">
+        <rect width="296" height="44" fill="#11151b" stroke="#2d3542" stroke-width="1"/>
+        <rect x="0" y="0" width="3" height="44" fill="#ff5e1a"/>
+        <rect x="14" y="15" width="9" height="9" fill="none" stroke="#ff5e1a" stroke-width="1.5"/>
+        <text x="32" y="19" font-size="12" font-weight="600" fill="#eef2f6">feat/auth 线性变基至 origin/main</text>
+        <text x="32" y="36" font-size="10.5" fill="#737e8f">且工作区无残留合并冲突</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== 5. BOTTOM DECK: HARDWARE-GRADE CARDS + SYMMETRICAL CONTROLS ==================== -->
+
+  <!-- BOTTOM-LEFT: Precision Energy Counter & Draw Pile -->
+  <g transform="translate(20, 616)">
+    <!-- Architectural AP Module (clean numeric typography, zero candy orb) -->
+    <rect width="144" height="106" fill="#10141a" stroke="#2a323e" stroke-width="1.2"/>
+    <rect x="0" y="0" width="144" height="3" fill="#ff5e1a"/>
+    <text x="14" y="22" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#737e8f">ACTION PTS</text>
+    <text x="14" y="68" font-size="40" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" fill="#eef2f6">2<tspan font-size="22" fill="#5e6878">/3</tspan></text>
+    <!-- 3 crisp AP bars -->
+    <rect x="14" y="84" width="35" height="6" fill="#ff5e1a"/>
+    <rect x="54" y="84" width="35" height="6" fill="#ff5e1a"/>
+    <rect x="94" y="84" width="35" height="6" fill="#232a35"/>
+
+    <!-- Draw & Exhaust Counters -->
+    <g transform="translate(0, 120)">
+      <rect width="144" height="40" fill="#10141a" stroke="#252c36" stroke-width="1"/>
+      <text x="14" y="24" font-size="12" font-weight="600" fill="#9aa5b4">牌库</text>
+      <text x="130" y="25" font-size="16" font-family="ui-monospace, monospace" font-weight="800" text-anchor="end" fill="#eef2f6">11</text>
+    </g>
+    <g transform="translate(0, 168)">
+      <rect width="144" height="34" fill="#0d1015" stroke="#1e242d" stroke-width="1"/>
+      <text x="14" y="21" font-size="11" fill="#5e6878">已消耗</text>
+      <text x="130" y="21" font-size="13" font-family="ui-monospace, monospace" font-weight="700" text-anchor="end" fill="#6f7a8a">1</text>
+    </g>
+  </g>
+
+  <!-- BOTTOM-RIGHT: Symmetrical End Turn & Discard -->
+  <g transform="translate(1436, 616)">
+    <!-- Bold Swiss/Braun Orange Action Switch -->
+    <rect width="144" height="106" fill="#ff5e1a"/>
+    <text x="14" y="24" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" letter-spacing="1.2" fill="#0b0d10" fill-opacity="0.65">END PHASE</text>
+    <text x="14" y="64" font-size="20" font-weight="900" fill="#0b0d10">结束回合</text>
+    <text x="14" y="88" font-size="11" font-family="ui-monospace, monospace" font-weight="700" fill="#0b0d10" fill-opacity="0.72">[ SPACE ] ▸</text>
+
+    <!-- Discard Counter -->
+    <g transform="translate(0, 120)">
+      <rect width="144" height="40" fill="#10141a" stroke="#252c36" stroke-width="1"/>
+      <text x="14" y="24" font-size="12" font-weight="600" fill="#9aa5b4">弃牌</text>
+      <text x="130" y="25" font-size="16" font-family="ui-monospace, monospace" font-weight="800" text-anchor="end" fill="#eef2f6">4</text>
+    </g>
+  </g>
+
+  <!-- ==================== CENTERED HARDWARE-GRADE CARD DECK (5 CARDS) ==================== -->
+  <!-- Shared Design System: Matte Graphite #12161c + 1px Precision Hairline + 2px Semantic Top Bar + Geometric Vector Diagram -->
+
+  <!-- Card 1: git add -p (Skill - Precision Cyan) -->
+  <g transform="translate(242, 578) rotate(-3.5)" filter="url(#card-shadow)">
+    <rect width="190" height="248" fill="#12161c" stroke="#2a3340" stroke-width="1.2"/>
+    <rect x="0" y="0" width="190" height="3" fill="#36c2cf"/>
+    <!-- Header row: Cost index + Title -->
+    <rect x="14" y="14" width="26" height="26" fill="#18212b" stroke="#36c2cf" stroke-width="1.2"/>
+    <text x="27" y="32" font-size="14" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">1</text>
+    <text x="50" y="26" font-size="13.5" font-weight="700" fill="#eef2f6">精准手术刀</text>
+    <text x="50" y="40" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="0.8" fill="#5e6878">SKILL // HUNK STAGE</text>
+
+    <!-- Minimalist Schematic Illustration -->
+    <rect x="14" y="52" width="162" height="78" fill="#0b0e13" stroke="#1f2630" stroke-width="1"/>
+    <g stroke-width="1.4" fill="none">
+      <rect x="28" y="64" width="46" height="10" stroke="#36c2cf" fill="#36c2cf" fill-opacity="0.14"/>
+      <rect x="28" y="81" width="38" height="10" stroke="#3c4654"/>
+      <rect x="28" y="98" width="52" height="10" stroke="#36c2cf" fill="#36c2cf" fill-opacity="0.14"/>
+      <line x1="98" y1="58" x2="98" y2="124" stroke="#eef2f6" stroke-dasharray="3 3"/>
+      <rect x="116" y="70" width="44" height="12" stroke="#36c2cf"/>
+      <rect x="116" y="90" width="36" height="12" stroke="#36c2cf"/>
+    </g>
+
+    <!-- Command Line Strip -->
+    <rect x="14" y="140" width="162" height="26" fill="#0d1117" stroke="#222b36" stroke-width="1"/>
+    <text x="24" y="157" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#36c2cf">$ git add -p</text>
+
+    <!-- Concise Rules Text -->
+    <text x="16" y="190" font-size="12" fill="#cfd6e0">按代码块挑选暂存，</text>
+    <text x="16" y="210" font-size="12" fill="#8c96a6">剥离调试与临时改动。</text>
+    <!-- Footer Code -->
+    <text x="174" y="236" font-size="9" font-family="ui-monospace, monospace" text-anchor="end" fill="#465060">CMD.014</text>
+  </g>
+
+  <!-- Card 2: git stash -u (Skill - Retain) -->
+  <g transform="translate(444, 564) rotate(-1.5)" filter="url(#card-shadow)">
+    <rect width="190" height="248" fill="#12161c" stroke="#2a3340" stroke-width="1.2"/>
+    <rect x="0" y="0" width="190" height="3" fill="#36c2cf"/>
+    <rect x="14" y="14" width="26" height="26" fill="#18212b" stroke="#36c2cf" stroke-width="1.2"/>
+    <text x="27" y="32" font-size="14" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">1</text>
+    <text x="50" y="26" font-size="13.5" font-weight="700" fill="#eef2f6">时空储物箱</text>
+    <text x="50" y="40" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="0.8" fill="#5e6878">SKILL // RETAIN</text>
+
+    <!-- Schematic: Isometric Stack Buffer -->
+    <rect x="14" y="52" width="162" height="78" fill="#0b0e13" stroke="#1f2630" stroke-width="1"/>
+    <g transform="translate(95, 92)" fill="none" stroke-width="1.4">
+      <polygon points="0,-24 34,-10 0,4 -34,-10" stroke="#36c2cf" fill="#36c2cf" fill-opacity="0.1"/>
+      <polyline points="-34,2 0,16 34,2" stroke="#6f7a8a"/>
+      <polyline points="-34,12 0,26 34,12" stroke="#3c4654"/>
+      <line x1="0" y1="-34" x2="0" y2="-14" stroke="#eef2f6"/>
+    </g>
+
+    <rect x="14" y="140" width="162" height="26" fill="#0d1117" stroke="#222b36" stroke-width="1"/>
+    <text x="24" y="157" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#36c2cf">$ git stash -u</text>
+
+    <text x="16" y="190" font-size="12" fill="#cfd6e0">收纳修改与未追踪文件，</text>
+    <text x="16" y="210" font-size="12" fill="#8c96a6">立即恢复洁净工作区。</text>
+    <text x="174" y="236" font-size="9" font-family="ui-monospace, monospace" text-anchor="end" fill="#465060">CMD.027</text>
+  </g>
+
+  <!-- Card 3: git rebase [ref] (ACTIVE / ELEVATED / LOCKED - Pure Swiss High Contrast) -->
+  <g transform="translate(658, 502)" filter="url(#lift-shadow)">
+    <rect width="204" height="266" fill="#161a22" stroke="#ff5e1a" stroke-width="2"/>
+    <rect x="0" y="0" width="204" height="5" fill="#ff5e1a"/>
+    <!-- Header row -->
+    <rect x="14" y="16" width="28" height="28" fill="#ff5e1a"/>
+    <text x="28" y="36" font-size="16" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">2</text>
+    <text x="52" y="29" font-size="14.5" font-weight="800" fill="#ffffff">时空嫁接 · 变基</text>
+    <text x="52" y="43" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="0.8" fill="#ff8f5e">ATTACK // REWRITE</text>
+
+    <!-- Schematic: Linear Replay Diagram -->
+    <rect x="14" y="56" width="176" height="84" fill="#0b0d11" stroke="#2d3440" stroke-width="1"/>
+    <g fill="none" stroke-width="1.6">
+      <line x1="28" y1="80" x2="176" y2="80" stroke="#ff3b4e" stroke-dasharray="4 3"/>
+      <line x1="28" y1="118" x2="112" y2="118" stroke="#6f7a8a"/>
+      <polyline points="92,118 112,118 128,80" stroke="#ff5e1a" stroke-dasharray="3 2"/>
+      <circle cx="58" cy="118" r="5" fill="#12161c" stroke="#9aa5b4"/>
+      <circle cx="92" cy="118" r="5" fill="#12161c" stroke="#9aa5b4"/>
+      <circle cx="92" cy="80" r="6" fill="#1c0d11" stroke="#ff3b4e"/>
+      <polygon points="134,73 140,76.5 140,83.5 134,87 128,83.5 128,76.5" fill="#ff5e1a"/>
+      <polygon points="164,73 170,76.5 170,83.5 164,87 158,83.5 158,76.5" fill="#161a22" stroke="#ff5e1a"/>
+    </g>
+
+    <!-- Command Line Strip -->
+    <rect x="14" y="148" width="176" height="28" fill="#1c120d" stroke="#ff5e1a" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="24" y="166" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" fill="#ffb899">$ git rebase [ref]</text>
+
+    <!-- Rules Text -->
+    <text x="16" y="200" font-size="12.5" font-weight="600" fill="#eef2f6">拖至节点：将当前分支</text>
+    <text x="16" y="220" font-size="12.5" fill="#9aa5b4">线性重放到目标基底之后。</text>
+
+    <!-- Bottom Target Lock Status -->
+    <rect x="14" y="232" width="176" height="22" fill="#ff5e1a"/>
+    <text x="102" y="247" font-size="10.5" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">▲ TARGET: origin/main</text>
+  </g>
+
+  <!-- PRECISION AIMING VECTOR (Routes cleanly through open vertical gap without touching nodes!) -->
+  <polyline points="760,502 760,442 794,442 848,224" fill="none" stroke="#ff5e1a" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-orange)"/>
+  <circle cx="760" cy="502" r="4" fill="#ff5e1a"/>
+  <circle cx="794" cy="442" r="2.5" fill="#ff5e1a"/>
+
+  <!-- Card 4: git reflog (Power - Precision White/Silver) -->
+  <g transform="translate(886, 564) rotate(1.5)" filter="url(#card-shadow)">
+    <rect width="190" height="248" fill="#12161c" stroke="#2a3340" stroke-width="1.2"/>
+    <rect x="0" y="0" width="190" height="3" fill="#eef2f6"/>
+    <rect x="14" y="14" width="26" height="26" fill="#1c212b" stroke="#eef2f6" stroke-width="1.2"/>
+    <text x="27" y="32" font-size="14" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#eef2f6">0</text>
+    <text x="50" y="26" font-size="13.5" font-weight="700" fill="#eef2f6">时间回溯眼</text>
+    <text x="50" y="40" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="0.8" fill="#5e6878">POWER // EXHAUST</text>
+
+    <!-- Schematic: Radar / Time Aperture -->
+    <rect x="14" y="52" width="162" height="78" fill="#0b0e13" stroke="#1f2630" stroke-width="1"/>
+    <g transform="translate(95, 91)" fill="none" stroke-width="1.4">
+      <circle r="26" stroke="#3c4654" stroke-dasharray="3 3"/>
+      <circle r="15" stroke="#eef2f6"/>
+      <line x1="-34" y1="0" x2="34" y2="0" stroke="#2b3340"/>
+      <line x1="0" y1="-30" x2="0" y2="30" stroke="#2b3340"/>
+      <circle r="3.5" fill="#eef2f6"/>
+    </g>
+
+    <rect x="14" y="140" width="162" height="26" fill="#0d1117" stroke="#222b36" stroke-width="1"/>
+    <text x="24" y="157" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#eef2f6">$ git reflog</text>
+
+    <text x="16" y="190" font-size="12" fill="#cfd6e0">显影全部幽灵提交，</text>
+    <text x="16" y="210" font-size="12" fill="#8c96a6">可打捞被重置的历史。</text>
+    <text x="174" y="236" font-size="9" font-family="ui-monospace, monospace" text-anchor="end" fill="#465060">CMD.041</text>
+  </g>
+
+  <!-- Card 5: Conflict Curse (Hazard Tape + Fractured Line) -->
+  <g transform="translate(1090, 578) rotate(3.5)" filter="url(#card-shadow)">
+    <rect width="190" height="248" fill="#150d10" stroke="#ff3b4e" stroke-opacity="0.8" stroke-width="1.2"/>
+    <rect width="190" height="248" fill="url(#curse-hatch)"/>
+    <rect x="0" y="0" width="190" height="3" fill="#ff3b4e"/>
+    <rect x="14" y="14" width="26" height="26" fill="#ff3b4e"/>
+    <text x="27" y="32" font-size="14" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">✕</text>
+    <text x="50" y="26" font-size="13.5" font-weight="800" fill="#fff0f2">冲突诅咒</text>
+    <text x="50" y="40" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="0.8" fill="#ff7381">CURSE // UNPLAYABLE</text>
+
+    <!-- Schematic: Split Conflict Blocks -->
+    <rect x="14" y="52" width="162" height="78" fill="#0e080a" stroke="#4d1921" stroke-width="1"/>
+    <g fill="none" stroke-width="1.5">
+      <rect x="26" y="64" width="54" height="54" stroke="#5e6878"/>
+      <rect x="110" y="64" width="54" height="54" stroke="#ff3b4e"/>
+      <polyline points="96,56 88,82 102,94 90,126" stroke="#ff3b4e" stroke-width="2"/>
+    </g>
+
+    <rect x="14" y="140" width="162" height="26" fill="#1f0b10" stroke="#ff3b4e" stroke-opacity="0.5" stroke-width="1"/>
+    <text x="24" y="157" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#ff7381">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</text>
+
+    <text x="16" y="190" font-size="12" fill="#ffd6db">占用 1 手牌位，不可打出。</text>
+    <text x="16" y="210" font-size="12" fill="#c78791">解决 auth.ts 并 add 净化。</text>
+    <text x="174" y="236" font-size="9" font-family="ui-monospace, monospace" text-anchor="end" fill="#993440">ERR.CONFLICT</text>
+  </g>
+
+  <!-- ==================== 6. FULL-WIDTH PRECISION TERMINAL BAR (48px) ==================== -->
+  <rect x="0" y="852" width="1600" height="48" fill="#090b0e"/>
+
+  <g transform="translate(20, 852)">
+    <!-- Live Status Square -->
+    <rect x="0" y="19" width="8" height="8" fill="#36c2cf"/>
+    <text x="18" y="29" font-size="13.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" fill="#5e6878">yours:feat/auth $</text>
+    <!-- Live Echo Command -->
+    <text x="172" y="29" font-size="13.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#eef2f6">git rebase origin/main</text>
+    <rect x="356" y="15" width="8" height="17" fill="#ff5e1a"/>
+
+    <!-- AP Preview Tag -->
+    <rect x="386" y="12" width="136" height="24" fill="#1a1310" stroke="#ff5e1a" stroke-opacity="0.6" stroke-width="1"/>
+    <text x="454" y="28" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff8f5e">PREVIEW · -2 AP</text>
+
+    <!-- Right Shortcuts & Expand PTY Trigger -->
+    <text x="1376" y="28" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="end" fill="#5e6878">TAB 补全  ·  右键节点填 HASH</text>
+    <g transform="translate(1396, 10)">
+      <rect width="164" height="28" fill="#12161d" stroke="#36c2cf" stroke-width="1"/>
+      <text x="82" y="18" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" text-anchor="middle" fill="#eef2f6">[ ` ] 展开 PTY ▴</text>
+    </g>
+  </g>
+</svg>

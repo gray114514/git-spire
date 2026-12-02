@@ -1,0 +1,373 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="'SF Pro Display', 'Inter', -apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <linearGradient id="bg-matte" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0d10"/>
+      <stop offset="100%" stop-color="#07080a"/>
+    </linearGradient>
+
+    <pattern id="tech-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#ffffff" stroke-opacity="0.025" stroke-width="1"/>
+      <path d="M -3 0 L 3 0 M 0 -3 L 0 3" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+
+    <filter id="panel-shadow" x="-10%" y="-10%" width="120%" height="124%">
+      <feDropShadow dx="0" dy="20" stdDeviation="16" flood-color="#000000" flood-opacity="0.88"/>
+    </filter>
+    <filter id="drag-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity="0.85"/>
+    </filter>
+  </defs>
+
+  <!-- ==================== 0. PRECISION MATTE CANVAS ==================== -->
+  <rect width="1600" height="900" fill="url(#bg-matte)"/>
+  <rect width="1600" height="900" fill="url(#tech-grid)"/>
+
+  <!-- Top Sheet Index Bar (Explains Dual High-Frequency Interactive Panels) -->
+  <rect x="0" y="0" width="1600" height="48" fill="#0d1014"/>
+  <line x1="0" y1="48" x2="1600" y2="48" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+  <text x="24" y="29" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.4" fill="#eef2f6">INTERACTIVE MODALS // 高阶卡牌升级与 GIT_SEQUENCE_EDITOR 拦截器双视图</text>
+  <text x="1576" y="29" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="end" fill="#6f7a8a">SHARED V3 FUI SPEC · 1PX HAIRLINE · 0PX RADIUS</text>
+
+  <!-- Center Spec Divider Line + Registration Crosshairs -->
+  <line x1="800" y1="48" x2="800" y2="900" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="4 6"/>
+  <g stroke="#8c96a6" stroke-width="1">
+    <path d="M 795 48 L 805 48 M 800 43 L 800 53"/>
+    <path d="M 795 876 L 805 876 M 800 871 L 800 881"/>
+  </g>
+
+  <!-- ==================== LEFT MODAL: git add -p+ VISUAL HUNK STAGER ==================== -->
+  <g transform="translate(28, 74)" filter="url(#panel-shadow)">
+    <!-- Container (744 x 796) -->
+    <rect width="744" height="796" fill="#0d1014" stroke="#303845" stroke-width="1.2"/>
+    <rect width="744" height="3" fill="#36c2cf"/>
+
+    <!-- Corner registration marks -->
+    <g stroke="#36c2cf" stroke-width="1.2" fill="none">
+      <path d="M -6 0 L 0 0 L 0 -6"/>
+      <path d="M 744 -6 L 744 0 L 750 0"/>
+      <path d="M -6 796 L 0 796 L 0 802"/>
+      <path d="M 744 802 L 744 796 L 750 796"/>
+    </g>
+
+    <!-- Header (h=58) -->
+    <rect x="1" y="3" width="742" height="56" fill="#11151b"/>
+    <line x1="0" y1="59" x2="744" y2="59" stroke="#252c36" stroke-width="1"/>
+    <text x="18" y="23" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#36c2cf">MODAL.02 // HUNK STAGER (精准手术刀+)</text>
+    <text x="18" y="45" font-size="15.5" font-family="ui-monospace, monospace" font-weight="800" fill="#eef2f6">ui.ts</text>
+    <text x="82" y="45" font-size="11.5" font-family="ui-monospace, monospace" fill="#6f7a8a">3 HUNKS · <tspan fill="#36c2cf">2 SELECTED (+11 -2)</tspan></text>
+
+    <g transform="translate(656, 16)">
+      <rect width="70" height="28" fill="#151a22" stroke="#2d3542" stroke-width="1"/>
+      <text x="35" y="18" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#9aa5b4">[ ESC ]</text>
+    </g>
+
+    <!-- Sub-toolbar: Filter & Batch Select -->
+    <rect x="1" y="60" width="742" height="38" fill="#0f1319"/>
+    <line x1="0" y1="98" x2="744" y2="98" stroke="#1e242d" stroke-width="1"/>
+    <text x="18" y="83" font-size="10.5" font-family="ui-monospace, monospace" fill="#6f7a8a">勾选需暂存代码块 (或快捷键 Y / N / S 拆分):</text>
+    <g transform="translate(556, 67)" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle">
+      <rect x="0" y="0" width="80" height="24" fill="#121c22" stroke="#36c2cf" stroke-opacity="0.6" stroke-width="1"/>
+      <text x="40" y="16" fill="#36c2cf">全选 3 块</text>
+      <rect x="88" y="0" width="82" height="24" fill="#12161d" stroke="#2d3542" stroke-width="1"/>
+      <text x="129" y="16" fill="#9aa5b4">清空暂存</text>
+    </g>
+
+    <!-- HUNK #1: STAGED (Checked Cyan!) -->
+    <g transform="translate(18, 114)">
+      <rect width="708" height="176" fill="#0c1519" stroke="#36c2cf" stroke-width="1.2"/>
+      <!-- Hunk Header -->
+      <rect width="708" height="32" fill="#0f2027"/>
+      <line x1="0" y1="32" x2="708" y2="32" stroke="#1f3a44" stroke-width="1"/>
+      <!-- Checked Box -->
+      <rect x="12" y="7" width="18" height="18" fill="#36c2cf"/>
+      <path d="M 16 16 L 19.5 19.5 L 26.5 12" fill="none" stroke="#0b0d10" stroke-width="2.2" stroke-linecap="square"/>
+      <text x="40" y="20" font-size="11" font-family="ui-monospace, monospace" font-weight="700" fill="#36c2cf">@@ -12,5 +12,9 @@  HUNK #1 · 按钮防抖逻辑</text>
+      <rect x="614" y="6" width="82" height="20" fill="#132c33" stroke="#36c2cf" stroke-width="1"/>
+      <text x="655" y="19" font-size="9.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">STAGED ✓</text>
+
+      <!-- Diff lines -->
+      <g transform="translate(0, 36)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">
+        <text x="16" y="20" fill="#465060">12</text>
+        <text x="48" y="20" fill="#6f7a8a">  export function bindSubmit(btn: Button) {</text>
+
+        <rect x="1" y="28" width="706" height="24" fill="#0f252b"/>
+        <text x="16" y="44" fill="#36c2cf">13</text>
+        <text x="48" y="44" fill="#8ce8f0">+   const guard = createDebounce(180);</text>
+
+        <rect x="1" y="52" width="706" height="24" fill="#0f252b"/>
+        <text x="16" y="68" fill="#36c2cf">14</text>
+        <text x="48" y="68" fill="#8ce8f0">+   btn.onClick(() =&gt; guard.run(submitForm));</text>
+
+        <rect x="1" y="76" width="706" height="24" fill="#211014"/>
+        <text x="16" y="92" fill="#ff7381">15</text>
+        <text x="48" y="92" fill="#ff9ea8">-   btn.onClick(submitForm);</text>
+
+        <text x="16" y="118" fill="#465060">16</text>
+        <text x="48" y="118" fill="#6f7a8a">  }</text>
+      </g>
+    </g>
+
+    <!-- HUNK #2: SKIPPED DIRTY DEBUG CODE (Unchecked + Warning!) -->
+    <g transform="translate(18, 306)">
+      <rect width="708" height="176" fill="#101216" stroke="#2d3542" stroke-width="1"/>
+      <rect width="708" height="32" fill="#15181e"/>
+      <line x1="0" y1="32" x2="708" y2="32" stroke="#222832" stroke-width="1"/>
+      <!-- Unchecked Box -->
+      <rect x="12" y="7" width="18" height="18" fill="#0b0d10" stroke="#5e6878" stroke-width="1.2"/>
+      <text x="40" y="20" font-size="11" font-family="ui-monospace, monospace" font-weight="600" fill="#8c96a6">@@ -41,4 +45,8 @@  HUNK #2 · 临时调试日志</text>
+      <!-- Pre-commit / Dirty Warning Tag -->
+      <rect x="444" y="6" width="162" height="20" fill="#211014" stroke="#ff3b4e" stroke-opacity="0.7" stroke-width="1"/>
+      <text x="525" y="19" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff7381">! 含测试硬编码密钥</text>
+      <rect x="614" y="6" width="82" height="20" fill="#14181f" stroke="#363f4d" stroke-width="1"/>
+      <text x="655" y="19" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#6f7a8a">SKIPPED</text>
+
+      <!-- Diff lines (dimmed because excluded) -->
+      <g transform="translate(0, 36)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" opacity="0.65">
+        <text x="16" y="20" fill="#465060">45</text>
+        <text x="48" y="20" fill="#6f7a8a">  async function fetchProfile(id: string) {</text>
+
+        <rect x="1" y="28" width="706" height="24" fill="#1e1114"/>
+        <text x="16" y="44" fill="#ff7381">46</text>
+        <text x="48" y="44" fill="#ff9ea8">+   console.log("DEBUG token =", DEV_SECRET_KEY);</text>
+
+        <rect x="1" y="52" width="706" height="24" fill="#1a1614"/>
+        <text x="16" y="68" fill="#8c96a6">47</text>
+        <text x="48" y="68" fill="#9aa5b4">+   // TODO: remove before commit</text>
+
+        <text x="16" y="94" fill="#465060">48</text>
+        <text x="48" y="94" fill="#6f7a8a">    return api.get(`/users/${id}`);</text>
+
+        <text x="16" y="118" fill="#465060">49</text>
+        <text x="48" y="118" fill="#6f7a8a">  }</text>
+      </g>
+    </g>
+
+    <!-- HUNK #3: STAGED (Checked Cyan + Split Option) -->
+    <g transform="translate(18, 498)">
+      <rect width="708" height="162" fill="#0c1519" stroke="#36c2cf" stroke-width="1.2"/>
+      <rect width="708" height="32" fill="#0f2027"/>
+      <line x1="0" y1="32" x2="708" y2="32" stroke="#1f3a44" stroke-width="1"/>
+      <rect x="12" y="7" width="18" height="18" fill="#36c2cf"/>
+      <path d="M 16 16 L 19.5 19.5 L 26.5 12" fill="none" stroke="#0b0d10" stroke-width="2.2" stroke-linecap="square"/>
+      <text x="40" y="20" font-size="11" font-family="ui-monospace, monospace" font-weight="700" fill="#36c2cf">@@ -88,3 +96,6 @@  HUNK #3 · 空状态骨架屏</text>
+
+      <!-- Split Hunk button -->
+      <rect x="526" y="6" width="80" height="20" fill="#12161d" stroke="#2d3542" stroke-width="1"/>
+      <text x="566" y="19" font-size="9.5" font-family="ui-monospace, monospace" text-anchor="middle" fill="#9aa5b4">[S] 拆分</text>
+      <rect x="614" y="6" width="82" height="20" fill="#132c33" stroke="#36c2cf" stroke-width="1"/>
+      <text x="655" y="19" font-size="9.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">STAGED ✓</text>
+
+      <g transform="translate(0, 36)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">
+        <text x="16" y="20" fill="#465060">96</text>
+        <text x="48" y="20" fill="#6f7a8a">  if (!items.length) {</text>
+        <rect x="1" y="28" width="706" height="24" fill="#0f252b"/>
+        <text x="16" y="44" fill="#36c2cf">97</text>
+        <text x="48" y="44" fill="#8ce8f0">+   return renderSkeletonGrid(4);</text>
+        <rect x="1" y="52" width="706" height="24" fill="#0f252b"/>
+        <text x="16" y="68" fill="#36c2cf">98</text>
+        <text x="48" y="68" fill="#8ce8f0">+ }</text>
+        <text x="16" y="96" fill="#465060">99</text>
+        <text x="48" y="96" fill="#6f7a8a">  return renderRows(items);</text>
+      </g>
+    </g>
+
+    <!-- Bottom Index Preview Telemetry Strip (y=676..726) -->
+    <g transform="translate(18, 676)">
+      <rect width="708" height="44" fill="#11151b" stroke="#252c36" stroke-width="1"/>
+      <rect width="3" height="44" fill="#36c2cf"/>
+      <text x="14" y="18" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1" fill="#36c2cf">INDEX SNAPSHOT RESULT</text>
+      <text x="14" y="35" font-size="11.5" fill="#cfd6e0">将把 2 个干净代码块写入暂存区；调试密钥保留在工作区，不会进入下次提交。</text>
+    </g>
+
+    <!-- Footer Execution Bar (y=734..796) -->
+    <rect x="1" y="734" width="742" height="61" fill="#090b0e"/>
+    <line x1="0" y1="734" x2="744" y2="734" stroke="#252c36" stroke-width="1"/>
+
+    <rect x="18" y="761" width="7" height="7" fill="#36c2cf"/>
+    <text x="34" y="769" font-size="12" font-family="ui-monospace, monospace" font-weight="700" fill="#eef2f6">$ git add -p ui.ts  <tspan fill="#5e6878">(y, n, y)</tspan></text>
+
+    <g transform="translate(526, 746)">
+      <rect width="200" height="36" fill="#36c2cf"/>
+      <text x="100" y="23" font-size="12.5" font-weight="900" text-anchor="middle" fill="#0b0d10">暂存已选 2 块 · -1 AP ▸</text>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT MODAL: git rebase -i+ VISUAL SEQUENCE EDITOR ==================== -->
+  <g transform="translate(828, 74)" filter="url(#panel-shadow)">
+    <!-- Container (744 x 796) -->
+    <rect width="744" height="796" fill="#0d1014" stroke="#303845" stroke-width="1.2"/>
+    <rect width="744" height="3" fill="#ff5e1a"/>
+
+    <!-- Corner registration marks -->
+    <g stroke="#ff5e1a" stroke-width="1.2" fill="none">
+      <path d="M -6 0 L 0 0 L 0 -6"/>
+      <path d="M 744 -6 L 744 0 L 750 0"/>
+      <path d="M -6 796 L 0 796 L 0 802"/>
+      <path d="M 744 802 L 744 796 L 750 796"/>
+    </g>
+
+    <!-- Header (h=58) -->
+    <rect x="1" y="3" width="742" height="56" fill="#11151b"/>
+    <line x1="0" y1="59" x2="744" y2="59" stroke="#252c36" stroke-width="1"/>
+    <text x="18" y="23" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#ff5e1a">MODAL.03 // GIT_SEQUENCE_EDITOR (时空嫁接+)</text>
+    <text x="18" y="45" font-size="15.5" font-family="ui-monospace, monospace" font-weight="800" fill="#eef2f6">git rebase -i origin/main</text>
+    <text x="278" y="45" font-size="11" font-family="ui-monospace, monospace" fill="#6f7a8a">BASE: e82f</text>
+
+    <g transform="translate(656, 16)">
+      <rect width="70" height="28" fill="#151a22" stroke="#2d3542" stroke-width="1"/>
+      <text x="35" y="18" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#9aa5b4">[ ESC ]</text>
+    </g>
+
+    <!-- Action Legend Bar (y=60..98) -->
+    <rect x="1" y="60" width="742" height="38" fill="#0f1319"/>
+    <line x1="0" y1="98" x2="744" y2="98" stroke="#1e242d" stroke-width="1"/>
+    <text x="18" y="83" font-size="10.5" font-family="ui-monospace, monospace" fill="#6f7a8a">拖拽排序 · 切换指令：</text>
+    <g transform="translate(168, 69)" font-size="10" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle">
+      <rect x="0"   y="0" width="52" height="20" fill="#121c22" stroke="#36c2cf" stroke-width="1"/><text x="26"  y="14" fill="#36c2cf">pick</text>
+      <rect x="58"  y="0" width="64" height="20" fill="#21140e" stroke="#ff5e1a" stroke-width="1"/><text x="90"  y="14" fill="#ff8f5e">squash</text>
+      <rect x="128" y="0" width="64" height="20" fill="#181c24" stroke="#8c96a6" stroke-width="1"/><text x="160" y="14" fill="#eef2f6">reword</text>
+      <rect x="198" y="0" width="54" height="20" fill="#181c24" stroke="#5e6878" stroke-width="1"/><text x="225" y="14" fill="#9aa5b4">fixup</text>
+      <rect x="258" y="0" width="52" height="20" fill="#211014" stroke="#ff3b4e" stroke-width="1"/><text x="284" y="14" fill="#ff7381">drop</text>
+    </g>
+    <text x="726" y="83" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#5e6878">OLDEST → NEWEST</text>
+
+    <!-- COMMIT SEQUENCE LIST (y=114..496) -->
+    <!-- Base Anchor Row -->
+    <g transform="translate(18, 114)">
+      <rect width="708" height="32" fill="#140d10" stroke="#4d1d26" stroke-width="1" stroke-dasharray="4 3"/>
+      <text x="14" y="20" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" fill="#ff7381">ONTO BASE // e82f  origin/main  "urgent hotfix"</text>
+      <text x="694" y="20" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#6f7a8a">IMMUTABLE</text>
+    </g>
+
+    <!-- Row 1: PICK b92a -->
+    <g transform="translate(18, 158)">
+      <rect width="708" height="62" fill="#11161d" stroke="#2a3340" stroke-width="1.2"/>
+      <rect width="3" height="62" fill="#36c2cf"/>
+      <!-- Drag Grip -->
+      <text x="16" y="36" font-size="14" font-family="ui-monospace, monospace" fill="#465060">⋮⋮</text>
+      <!-- Op Dropdown -->
+      <rect x="38" y="16" width="84" height="30" fill="#102229" stroke="#36c2cf" stroke-width="1.2"/>
+      <text x="74" y="35" font-size="11.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">pick</text>
+      <text x="112" y="35" font-size="9" fill="#36c2cf">▾</text>
+      <!-- Hash + Message -->
+      <text x="138" y="29" font-size="12.5" font-family="ui-monospace, monospace" font-weight="800" fill="#eef2f6">b92a</text>
+      <text x="188" y="29" font-size="13" font-weight="700" fill="#eef2f6">feat(auth): add oauth2 pkce flow</text>
+      <text x="138" y="48" font-size="10.5" font-family="ui-monospace, monospace" fill="#5e6878">auth.ts (+24 -4)  ·  将吸收下方 squash 提交</text>
+      <text x="694" y="35" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#36c2cf">#1 KEEP</text>
+    </g>
+
+    <!-- Row 2: SQUASH a3f2 (BEING DRAGGED / ACTIVE ELEVATED!) -->
+    <g transform="translate(26, 232)" filter="url(#drag-shadow)">
+      <rect width="698" height="68" fill="#1a1412" stroke="#ff5e1a" stroke-width="2"/>
+      <rect width="4" height="68" fill="#ff5e1a"/>
+      <!-- Upward Merge Bracket linking to Row 1 -->
+      <path d="M -8 34 L -18 34 L -18 -36 L -8 -36" fill="none" stroke="#ff5e1a" stroke-width="1.8"/>
+      <polygon points="-8,-36 -14,-40 -14,-32" fill="#ff5e1a"/>
+
+      <text x="16" y="39" font-size="14" font-family="ui-monospace, monospace" fill="#ff5e1a">⋮⋮</text>
+      <rect x="38" y="19" width="84" height="30" fill="#ff5e1a"/>
+      <text x="74" y="38" font-size="11.5" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">squash</text>
+      <text x="112" y="38" font-size="9" fill="#0b0d10">▾</text>
+
+      <text x="138" y="31" font-size="12.5" font-family="ui-monospace, monospace" font-weight="800" fill="#ffb899">a3f2</text>
+      <text x="188" y="31" font-size="13" font-weight="700" fill="#ffffff">fix: token guard edge case</text>
+      <text x="138" y="51" font-size="10.5" font-family="ui-monospace, monospace" fill="#ff8f5e">↑ 压缩并入 b92a · 合并提交信息</text>
+      <rect x="608" y="23" width="76" height="22" fill="#2b170e" stroke="#ff5e1a" stroke-width="1"/>
+      <text x="646" y="38" font-size="9.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#ff8f5e">DRAGGING</text>
+    </g>
+
+    <!-- Row 3: DROP d019 (Accidentally committed debug/secret commit) -->
+    <g transform="translate(18, 314)">
+      <rect width="708" height="58" fill="#130d10" stroke="#522029" stroke-width="1" stroke-dasharray="4 2"/>
+      <rect width="3" height="58" fill="#ff3b4e"/>
+      <text x="16" y="34" font-size="14" font-family="ui-monospace, monospace" fill="#465060">⋮⋮</text>
+      <rect x="38" y="14" width="84" height="30" fill="#240e14" stroke="#ff3b4e" stroke-width="1.2"/>
+      <text x="74" y="33" font-size="11.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#ff7381">drop</text>
+      <text x="112" y="33" font-size="9" fill="#ff7381">▾</text>
+
+      <text x="138" y="27" font-size="12.5" font-family="ui-monospace, monospace" fill="#8c5860">d019</text>
+      <text x="188" y="27" font-size="13" text-decoration="line-through" fill="#8c5860">wip: temp print .env secret</text>
+      <text x="138" y="45" font-size="10.5" font-family="ui-monospace, monospace" fill="#ff7381">✕ 丢弃此污染提交（规避安全审计扣血）</text>
+      <text x="694" y="33" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#ff3b4e">DROPPED</text>
+    </g>
+
+    <!-- Row 4: REWORD c441 -->
+    <g transform="translate(18, 384)">
+      <rect width="708" height="62" fill="#11161d" stroke="#2a3340" stroke-width="1.2"/>
+      <rect width="3" height="62" fill="#eef2f6"/>
+      <text x="16" y="36" font-size="14" font-family="ui-monospace, monospace" fill="#465060">⋮⋮</text>
+      <rect x="38" y="16" width="84" height="30" fill="#1b2029" stroke="#eef2f6" stroke-width="1.2"/>
+      <text x="74" y="35" font-size="11.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#eef2f6">reword</text>
+      <text x="112" y="35" font-size="9" fill="#eef2f6">▾</text>
+
+      <text x="138" y="29" font-size="12.5" font-family="ui-monospace, monospace" font-weight="800" fill="#eef2f6">c441</text>
+      <text x="188" y="29" font-size="13" font-weight="700" fill="#eef2f6">docs: update oauth callback spec</text>
+      <text x="138" y="48" font-size="10.5" font-family="ui-monospace, monospace" fill="#737e8f">原信息 "fix typo" → 点击改写规范提交说明</text>
+      <text x="694" y="35" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#cfd6e0">#2 EDIT MSG</text>
+    </g>
+
+    <!-- LIVE TOPOLOGY RESULT PREVIEW BOX (y=466..610) -->
+    <g transform="translate(18, 466)">
+      <rect width="708" height="144" fill="#090c10" stroke="#252c36" stroke-width="1"/>
+      <rect width="708" height="24" fill="#11151b"/>
+      <line x1="0" y1="24" x2="708" y2="24" stroke="#1e242d" stroke-width="1"/>
+      <text x="14" y="16" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#ff8f5e">RESULTING TOPOLOGY PREVIEW // 执行后线性历史预览</text>
+      <text x="694" y="16" font-size="9.5" font-family="ui-monospace, monospace" text-anchor="end" fill="#36c2cf">4 COMMITS → 2 ATOMIC COMMITS</text>
+
+      <!-- Linear Mini DAG inside Preview -->
+      <line x1="56" y1="84" x2="646" y2="84" stroke="#252c36" stroke-width="2"/>
+      <line x1="126" y1="84" x2="348" y2="84" stroke="#ff5e1a" stroke-width="2.2" stroke-dasharray="5 3"/>
+      <line x1="388" y1="84" x2="556" y2="84" stroke="#ff5e1a" stroke-width="2.2" stroke-dasharray="5 3"/>
+
+      <!-- Base Node e82f -->
+      <g transform="translate(106, 84)">
+        <circle r="18" fill="#1c0d11" stroke="#ff3b4e" stroke-width="2"/>
+        <text y="4" font-size="10" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#fff0f2">e82f</text>
+        <text y="-26" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff7381">origin/main</text>
+      </g>
+
+      <!-- Squashed Node (b92a+a3f2)' -->
+      <g transform="translate(368, 84)">
+        <polygon points="0,-20 18,-10 18,10 0,20 -18,10 -18,-10" fill="#21140e" stroke="#ff5e1a" stroke-width="2"/>
+        <text y="4" font-size="9.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#ffb899">9f1e'</text>
+        <text y="-28" font-size="9.5" font-family="ui-monospace, monospace" text-anchor="middle" fill="#ff8f5e">b92a + a3f2 (squashed)</text>
+        <text y="38" font-size="10.5" text-anchor="middle" fill="#cfd6e0">feat(auth): oauth2 + guard</text>
+      </g>
+
+      <!-- Reworded Node c441' -->
+      <g transform="translate(576, 84)">
+        <polygon points="0,-20 18,-10 18,10 0,20 -18,10 -18,-10" fill="#151b22" stroke="#eef2f6" stroke-width="2"/>
+        <text y="4" font-size="9.5" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#eef2f6">c441'</text>
+        <rect x="-34" y="-44" width="68" height="16" fill="#ff5e1a"/>
+        <text y="-32" font-size="9" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">HEAD</text>
+        <text y="38" font-size="10.5" text-anchor="middle" fill="#cfd6e0">docs: oauth spec</text>
+      </g>
+    </g>
+
+    <!-- Generated Todo File Raw Sync Strip (y=624..720) -->
+    <g transform="translate(18, 624)">
+      <rect width="708" height="96" fill="#0b0e12" stroke="#1e242d" stroke-width="1"/>
+      <text x="14" y="18" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1" fill="#5e6878">GENERATED .git/rebase-merge/git-rebase-todo (REAL IPC PAYLOAD)</text>
+      <g transform="translate(14, 38)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">
+        <text y="0"><tspan fill="#36c2cf" font-weight="700">pick  </tspan><tspan fill="#cfd6e0"> b92a  feat(auth): add oauth2 pkce flow</tspan></text>
+        <text y="18"><tspan fill="#ff8f5e" font-weight="700">squash</tspan><tspan fill="#cfd6e0"> a3f2  fix: token guard edge case</tspan></text>
+        <text y="36"><tspan fill="#ff7381" font-weight="700">drop  </tspan><tspan fill="#6f7a8a"> d019  wip: temp print .env secret</tspan></text>
+        <text y="54"><tspan fill="#eef2f6" font-weight="700">reword</tspan><tspan fill="#cfd6e0"> c441  docs: update oauth callback spec</tspan></text>
+      </g>
+    </g>
+
+    <!-- Footer Execution Bar (y=734..796) -->
+    <rect x="1" y="734" width="742" height="61" fill="#090b0e"/>
+    <line x1="0" y1="734" x2="744" y2="734" stroke="#252c36" stroke-width="1"/>
+
+    <g transform="translate(18, 746)">
+      <rect width="128" height="36" fill="#12161d" stroke="#2d3542" stroke-width="1"/>
+      <text x="64" y="23" font-size="12" font-weight="600" text-anchor="middle" fill="#9aa5b4">重置顺序</text>
+    </g>
+
+    <g transform="translate(506, 746)">
+      <rect width="220" height="36" fill="#ff5e1a"/>
+      <text x="110" y="23" font-size="12.5" font-weight="900" text-anchor="middle" fill="#0b0d10">执行交互式变基 · -2 AP ▸</text>
+    </g>
+  </g>
+</svg>

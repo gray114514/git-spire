@@ -1,0 +1,31 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Rust / Cargo
+/rust-core/target/
+target/
+**/*.rs.bk
+
+# Godot 4
+.godot/
+export_presets.cfg
+*.translation
+*.import.tmp
+
+# Build / Export artifacts
+/dist/
+/build/
+*.dmg
+*.app/
+
+# Runtime sandboxes & logs
+sandboxes/
+*.log
+
+# Local agent / tool config
+.omp/

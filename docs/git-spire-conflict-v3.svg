@@ -1,0 +1,348 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="'SF Pro Display', 'Inter', -apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <linearGradient id="bg-matte" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0d10"/>
+      <stop offset="100%" stop-color="#07080a"/>
+    </linearGradient>
+
+    <pattern id="tech-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#ffffff" stroke-opacity="0.025" stroke-width="1"/>
+      <path d="M -3 0 L 3 0 M 0 -3 L 0 3" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+
+    <pattern id="curse-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#ff3b4e" stroke-opacity="0.16" stroke-width="2"/>
+    </pattern>
+
+    <filter id="modal-shadow" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="24" stdDeviation="20" flood-color="#000000" flood-opacity="0.9"/>
+    </filter>
+  </defs>
+
+  <!-- ==================== 0. DIMMED BATTLE CONTEXT BEHIND MODAL (FOCUS TRAP) ==================== -->
+  <rect width="1600" height="900" fill="url(#bg-matte)"/>
+  <rect width="1600" height="900" fill="url(#tech-grid)"/>
+
+  <!-- Ghosted Battle Geometry so player retains spatial orientation -->
+  <g opacity="0.22">
+    <rect x="0" y="0" width="1600" height="48" fill="#0d1014"/>
+    <line x1="0" y1="48" x2="1600" y2="48" stroke="#ffffff" stroke-opacity="0.4"/>
+    <line x1="276" y1="48" x2="276" y2="532" stroke="#ffffff" stroke-opacity="0.35"/>
+    <line x1="1264" y1="48" x2="1264" y2="532" stroke="#ffffff" stroke-opacity="0.35"/>
+    <line x1="0" y1="532" x2="1600" y2="532" stroke="#ffffff" stroke-opacity="0.3"/>
+    <!-- Faint DAG Rails -->
+    <line x1="360" y1="178" x2="1264" y2="178" stroke="#ff3b4e" stroke-dasharray="4 4"/>
+    <line x1="360" y1="282" x2="1220" y2="282" stroke="#8c96a6"/>
+    <line x1="360" y1="386" x2="1220" y2="386" stroke="#eef2f6"/>
+    <circle cx="724" cy="282" r="20" fill="#12161d" stroke="#cfd6e0" stroke-width="2"/>
+    <circle cx="866" cy="178" r="20" fill="#1c0d11" stroke="#ff3b4e" stroke-width="2"/>
+    <circle cx="866" cy="386" r="22" fill="#eef2f6"/>
+    <!-- Faint Top HUD Telemetry -->
+    <text x="20" y="30" font-size="13" font-weight="700" fill="#eef2f6">仓库稳定度 72/80</text>
+    <text x="296" y="30" font-size="12" fill="#cfd6e0">ACT.02 // FL.06 // 深夜发版塔</text>
+  </g>
+  <!-- Matte Scrim Overlay -->
+  <rect width="1600" height="900" fill="#050608" fill-opacity="0.72"/>
+
+  <!-- ==================== 1. PRECISION THREE-WAY CONFLICT RESOLVER MODAL ==================== -->
+  <g transform="translate(88, 66)" filter="url(#modal-shadow)">
+    <!-- Outer Precision Frame (1424 x 776) -->
+    <rect width="1424" height="776" fill="#0d1014" stroke="#303845" stroke-width="1.2"/>
+    <!-- Top Crimson Alert Bar -->
+    <rect x="0" y="0" width="1424" height="3" fill="#ff3b4e"/>
+
+    <!-- Registration corner ticks -->
+    <g stroke="#8c96a6" stroke-width="1.2" fill="none">
+      <path d="M -8 0 L 0 0 L 0 -8"/>
+      <path d="M 1424 -8 L 1424 0 L 1432 0"/>
+      <path d="M -8 776 L 0 776 L 0 784"/>
+      <path d="M 1424 784 L 1424 776 L 1432 776"/>
+    </g>
+
+    <!-- MODAL HEADER (h=58) -->
+    <rect x="1" y="3" width="1422" height="56" fill="#11151b"/>
+    <line x1="0" y1="59" x2="1424" y2="59" stroke="#252c36" stroke-width="1"/>
+
+    <!-- Header Left: Title + File + Progress -->
+    <text x="20" y="23" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="1.4" fill="#ff3b4e">MODAL.01 // THREE-WAY CONFLICT RESOLVER</text>
+    <text x="20" y="45" font-size="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="800" fill="#eef2f6">auth.ts</text>
+    <rect x="108" y="28" width="136" height="22" fill="#211015" stroke="#ff3b4e" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="176" y="43" font-size="11" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff7381">CONFLICT 2/3 · 剩余 1</text>
+
+    <!-- Header Center-Right: Conflict Navigator + 0 AP Badge -->
+    <g transform="translate(656, 16)" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" text-anchor="middle">
+      <rect x="0" y="0" width="84" height="28" fill="#151a22" stroke="#2d3542" stroke-width="1"/>
+      <text x="42" y="18" fill="#9aa5b4">◂ 上一处</text>
+
+      <rect x="90" y="0" width="96" height="28" fill="#0d1014" stroke="#252c36" stroke-width="1"/>
+      <text x="138" y="18" fill="#eef2f6">BLOCK 3 / 3</text>
+
+      <rect x="192" y="0" width="84" height="28" fill="#151a22" stroke="#2d3542" stroke-width="1"/>
+      <text x="234" y="18" fill="#9aa5b4">下一处 ▸</text>
+    </g>
+
+    <g transform="translate(966, 16)">
+      <rect width="126" height="28" fill="#0f1b20" stroke="#36c2cf" stroke-opacity="0.6" stroke-width="1"/>
+      <text x="63" y="18" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#36c2cf">0 AP · 免费工具</text>
+    </g>
+
+    <!-- Close Trigger -->
+    <g transform="translate(1324, 16)">
+      <rect width="82" height="28" fill="#151a22" stroke="#2d3542" stroke-width="1"/>
+      <text x="41" y="18" font-size="11" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#9aa5b4">[ ESC ]</text>
+    </g>
+
+    <!-- ==================== MAIN LEFT+CENTER CODE WORKSPACE (w=1100, y=59..712) ==================== -->
+    <!-- Vertical divider before Right Curse Sidebar -->
+    <line x1="1100" y1="59" x2="1100" y2="712" stroke="#252c36" stroke-width="1"/>
+
+    <!-- Quick Action Resolution Toolbar (y=59..103, h=44) -->
+    <rect x="1" y="60" width="1098" height="42" fill="#0f1319"/>
+    <line x1="0" y1="102" x2="1100" y2="102" stroke="#1e242d" stroke-width="1"/>
+
+    <text x="20" y="85" font-size="10.5" font-family="ui-monospace, monospace" letter-spacing="0.8" fill="#6f7a8a">RESOLVE BLOCK 3:</text>
+    <g transform="translate(154, 68)" font-size="11.5" font-weight="700" text-anchor="middle">
+      <!-- Option 1: Current -->
+      <rect x="0" y="0" width="136" height="26" fill="#121c22" stroke="#36c2cf" stroke-width="1"/>
+      <text x="68" y="17" fill="#36c2cf">[1] 保留当前 HEAD</text>
+
+      <!-- Option 2: Incoming -->
+      <rect x="146" y="0" width="144" height="26" fill="#1d1115" stroke="#ff3b4e" stroke-width="1"/>
+      <text x="218" y="17" fill="#ff7381">[2] 保留远端 origin</text>
+
+      <!-- Option 3: Both (ACTIVE SELECTED!) -->
+      <rect x="300" y="0" width="132" height="26" fill="#ff5e1a"/>
+      <text x="366" y="17" font-weight="800" fill="#0b0d10">[3] 保留双方 ✓</text>
+
+      <!-- Option 4: Rerere Relic -->
+      <rect x="442" y="0" width="152" height="26" fill="#131820" stroke="#303845" stroke-width="1"/>
+      <text x="518" y="17" fill="#cfd6e0">[R] 套用 rerere 记忆</text>
+    </g>
+
+    <!-- Block Completion Dots -->
+    <g transform="translate(888, 72)" font-family="ui-monospace, monospace" font-size="10" font-weight="700">
+      <rect x="0" y="0" width="60" height="20" fill="#0f1c20" stroke="#36c2cf" stroke-opacity="0.5" stroke-width="1"/>
+      <text x="30" y="14" text-anchor="middle" fill="#36c2cf">B1 ✓</text>
+      <rect x="66" y="0" width="60" height="20" fill="#0f1c20" stroke="#36c2cf" stroke-opacity="0.5" stroke-width="1"/>
+      <text x="96" y="14" text-anchor="middle" fill="#36c2cf">B2 ✓</text>
+      <rect x="132" y="0" width="60" height="20" fill="#23140e" stroke="#ff5e1a" stroke-width="1"/>
+      <text x="162" y="14" text-anchor="middle" fill="#ff8f5e">B3 ●</text>
+    </g>
+
+    <!-- TOP SPLIT DIFF: CURRENT (LEFT) vs INCOMING (RIGHT) (y=102..404, h=302) -->
+    <!-- Center vertical seam between Current & Incoming -->
+    <line x1="550" y1="102" x2="550" y2="404" stroke="#252c36" stroke-width="1"/>
+    <line x1="0" y1="404" x2="1100" y2="404" stroke="#252c36" stroke-width="1"/>
+
+    <!-- LEFT PANE: CURRENT (HEAD / feat/auth) -->
+    <g transform="translate(1, 103)">
+      <rect width="548" height="30" fill="#0e171d"/>
+      <rect width="548" height="2" fill="#36c2cf"/>
+      <text x="16" y="20" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#36c2cf">CURRENT // HEAD (feat/auth · a3f2)</text>
+      <text x="534" y="20" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#5e6878">YOUR BRANCH</text>
+
+      <!-- Code Lines -->
+      <g transform="translate(0, 32)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">
+        <!-- Line 18 (context) -->
+        <text x="20" y="22" fill="#465060">18</text>
+        <text x="52" y="22" fill="#6f7a8a">import { verifyJwt } from "./crypto";</text>
+
+        <!-- Line 19 (context) -->
+        <text x="20" y="46" fill="#465060">19</text>
+        <text x="52" y="46" fill="#6f7a8a">export function initAuth(cfg: Config) {</text>
+
+        <!-- Highlighted Current Conflict Block (Lines 20-23) -->
+        <rect x="0" y="56" width="548" height="104" fill="#0d1e24"/>
+        <rect x="0" y="56" width="3" height="104" fill="#36c2cf"/>
+
+        <text x="20" y="74" fill="#36c2cf">20</text>
+        <text x="52" y="74" fill="#36c2cf" opacity="0.75">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</text>
+
+        <text x="20" y="98" fill="#36c2cf">21</text>
+        <text x="52" y="98" fill="#eef2f6">  const mode = "oauth2-pkce";</text>
+
+        <text x="20" y="122" fill="#36c2cf">22</text>
+        <text x="52" y="122" fill="#eef2f6">  const guard = strictTokenGuard(cfg);</text>
+
+        <text x="20" y="146" fill="#36c2cf">23</text>
+        <text x="52" y="146" fill="#eef2f6">  return { mode, guard };</text>
+
+        <!-- Line 24 (context) -->
+        <text x="20" y="182" fill="#465060">24</text>
+        <text x="52" y="182" fill="#6f7a8a">}</text>
+
+        <!-- Line 25 (context) -->
+        <text x="20" y="206" fill="#465060">25</text>
+        <text x="52" y="206" fill="#5e6878">// token expiry enforced in middleware</text>
+      </g>
+    </g>
+
+    <!-- RIGHT PANE: INCOMING (origin/main · e82f) -->
+    <g transform="translate(551, 103)">
+      <rect width="548" height="30" fill="#1a0e12"/>
+      <rect width="548" height="2" fill="#ff3b4e"/>
+      <text x="16" y="20" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#ff7381">INCOMING // origin/main (e82f · urgent hotfix)</text>
+      <text x="534" y="20" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#7c565c">REMOTE TEAMMATE</text>
+
+      <!-- Code Lines -->
+      <g transform="translate(0, 32)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">
+        <text x="20" y="22" fill="#465060">18</text>
+        <text x="52" y="22" fill="#6f7a8a">import { verifyJwt } from "./crypto";</text>
+
+        <text x="20" y="46" fill="#465060">19</text>
+        <text x="52" y="46" fill="#6f7a8a">export function initAuth(cfg: Config) {</text>
+
+        <!-- Highlighted Incoming Conflict Block -->
+        <rect x="0" y="56" width="548" height="104" fill="#210e13"/>
+        <rect x="0" y="56" width="3" height="104" fill="#ff3b4e"/>
+
+        <text x="20" y="74" fill="#ff7381">20</text>
+        <text x="52" y="74" fill="#ff7381" opacity="0.75">=======</text>
+
+        <text x="20" y="98" fill="#ff7381">21</text>
+        <text x="52" y="98" fill="#fff0f2">  const rateLimit = 120; // hotfix #409</text>
+
+        <text x="20" y="122" fill="#ff7381">22</text>
+        <text x="52" y="122" fill="#fff0f2">  enforceHotfixHeader(cfg, rateLimit);</text>
+
+        <text x="20" y="146" fill="#ff7381">23</text>
+        <text x="52" y="146" fill="#ff7381" opacity="0.75">&gt;&gt;&gt;&gt;&gt;&gt;&gt; e82f (urgent hotfix)</text>
+
+        <text x="20" y="182" fill="#465060">24</text>
+        <text x="52" y="182" fill="#6f7a8a">}</text>
+
+        <text x="20" y="206" fill="#465060">25</text>
+        <text x="52" y="206" fill="#5e6878">// hotfix required before prod deploy</text>
+      </g>
+    </g>
+
+    <!-- BOTTOM PANE: LIVE EDITABLE MERGE RESULT (y=404..712, h=308) -->
+    <g transform="translate(1, 405)">
+      <rect width="1098" height="32" fill="#12161d"/>
+      <rect width="1098" height="2" fill="#ff5e1a"/>
+      <text x="16" y="21" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#eef2f6">MERGED RESULT // 实时输出 (可手动微调)</text>
+      <text x="1082" y="21" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="end" fill="#36c2cf">✓ 0 冲突标记残留 · 语法校验通过</text>
+      <line x1="0" y1="32" x2="1098" y2="32" stroke="#1e242d" stroke-width="1"/>
+
+      <!-- Merged Editable Code -->
+      <g transform="translate(0, 38)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+        <text x="22" y="22" fill="#465060">19</text>
+        <text x="56" y="22" fill="#737e8f">export function initAuth(cfg: Config) {</text>
+
+        <!-- Accepted Current lines (Cyan bar) -->
+        <rect x="0" y="34" width="1098" height="52" fill="#0d191e"/>
+        <rect x="0" y="34" width="3" height="52" fill="#36c2cf"/>
+        <text x="22" y="54" fill="#36c2cf">20</text>
+        <text x="56" y="54" fill="#eef2f6">  const mode = "oauth2-pkce";</text>
+        <text x="1080" y="54" font-size="10" text-anchor="end" fill="#36c2cf">FROM CURRENT</text>
+
+        <text x="22" y="78" fill="#36c2cf">21</text>
+        <text x="56" y="78" fill="#eef2f6">  const guard = strictTokenGuard(cfg);</text>
+
+        <!-- Accepted Incoming lines (Orange/merged bar) -->
+        <rect x="0" y="88" width="1098" height="54" fill="#1b130f"/>
+        <rect x="0" y="88" width="3" height="54" fill="#ff5e1a"/>
+        <text x="22" y="108" fill="#ff8f5e">22</text>
+        <text x="56" y="108" fill="#eef2f6">  const rateLimit = 120; // hotfix #409</text>
+        <text x="1080" y="108" font-size="10" text-anchor="end" fill="#ff8f5e">FROM INCOMING</text>
+
+        <text x="22" y="132" fill="#ff8f5e">23</text>
+        <text x="56" y="132" fill="#eef2f6">  enforceHotfixHeader(cfg, rateLimit);</text>
+
+        <!-- Clean synthesized return line with cursor -->
+        <rect x="0" y="144" width="1098" height="30" fill="#141923"/>
+        <rect x="0" y="144" width="3" height="30" fill="#eef2f6"/>
+        <text x="22" y="164" fill="#eef2f6">24</text>
+        <text x="56" y="164" fill="#ffffff" font-weight="600">  return { mode, guard, rateLimit };<tspan fill="#ff5e1a" font-weight="900">▏</tspan></text>
+        <text x="1080" y="164" font-size="10" text-anchor="end" fill="#9aa5b4">MANUAL EDIT</text>
+      </g>
+    </g>
+
+    <!-- ==================== RIGHT SIDEBAR: CURSE PURGE & RELIC LINK (x=1100..1424) ==================== -->
+    <rect x="1101" y="60" width="322" height="652" fill="#0f1318"/>
+
+    <!-- Section 1: Linked Curse Card Purification -->
+    <g transform="translate(1122, 80)">
+      <text x="0" y="11" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.4" fill="#ff3b4e">CURSE LINK // 诅咒净化联动</text>
+
+      <!-- Mini Curse Card Preview with Fracture Overlay -->
+      <g transform="translate(46, 28)">
+        <rect width="188" height="222" fill="#150d10" stroke="#ff3b4e" stroke-width="1.2"/>
+        <rect width="188" height="222" fill="url(#curse-hatch)"/>
+        <rect width="188" height="3" fill="#ff3b4e"/>
+
+        <rect x="12" y="14" width="24" height="24" fill="#ff3b4e"/>
+        <text x="24" y="30" font-size="13" font-family="ui-monospace, monospace" font-weight="900" text-anchor="middle" fill="#0b0d10">✕</text>
+        <text x="46" y="25" font-size="13" font-weight="800" fill="#fff0f2">冲突诅咒</text>
+        <text x="46" y="38" font-size="9" font-family="ui-monospace, monospace" fill="#ff7381">CURSE · auth.ts</text>
+
+        <!-- Fracture diagonal cut showing impending purge! -->
+        <polyline points="0,126 76,94 114,132 188,88" fill="none" stroke="#36c2cf" stroke-width="2" stroke-dasharray="5 3"/>
+
+        <rect x="12" y="52" width="164" height="68" fill="#0e080a" stroke="#4d1921" stroke-width="1"/>
+        <text x="94" y="90" font-size="11.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="middle" fill="#ff7381">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</text>
+
+        <!-- Ready to Purge Stamp -->
+        <rect x="18" y="138" width="152" height="28" fill="#0e2228" stroke="#36c2cf" stroke-width="1.2"/>
+        <text x="94" y="156" font-size="11" font-family="ui-monospace, monospace" font-weight="800" text-anchor="middle" fill="#36c2cf">READY TO PURGE</text>
+
+        <text x="94" y="192" font-size="11" text-anchor="middle" fill="#cfd6e0">保存并暂存后原地碎裂</text>
+        <text x="94" y="209" font-size="10.5" text-anchor="middle" fill="#36c2cf">释放 +1 手牌上限</text>
+      </g>
+
+      <!-- Divider -->
+      <line x1="0" y1="274" x2="280" y2="274" stroke="#1e242d" stroke-width="1"/>
+
+      <!-- Section 2: Relic Synergy (rerere) -->
+      <g transform="translate(0, 294)">
+        <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#36c2cf">RELIC SYNERGY // 遗物联动</text>
+        <rect x="0" y="22" width="280" height="84" fill="#11171d" stroke="#25303d" stroke-width="1"/>
+        <rect x="0" y="22" width="3" height="84" fill="#36c2cf"/>
+        <text x="14" y="42" font-size="12" font-weight="700" fill="#eef2f6">rerere 印 · 自动记忆冲突解法</text>
+        <text x="14" y="62" font-size="10.5" font-family="ui-monospace, monospace" fill="#36c2cf">git config rerere.enabled true</text>
+        <text x="14" y="82" font-size="11" fill="#8c96a6">本次解法写入 .git/rr-cache，复现免解。</text>
+      </g>
+
+      <!-- Divider -->
+      <line x1="0" y1="422" x2="280" y2="422" stroke="#1e242d" stroke-width="1"/>
+
+      <!-- Section 3: Conflict File Queue -->
+      <g transform="translate(0, 442)">
+        <text x="0" y="10" font-size="9.5" font-family="ui-monospace, monospace" letter-spacing="1.2" fill="#5e6878">FILE QUEUE // 冲突文件队列</text>
+
+        <g transform="translate(0, 24)">
+          <rect width="280" height="38" fill="#181216" stroke="#ff3b4e" stroke-opacity="0.7" stroke-width="1"/>
+          <rect width="3" height="38" fill="#ff3b4e"/>
+          <text x="14" y="23" font-size="12.5" font-family="ui-monospace, monospace" font-weight="700" fill="#eef2f6">auth.ts</text>
+          <text x="268" y="23" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" text-anchor="end" fill="#36c2cf">3/3 READY</text>
+        </g>
+
+        <g transform="translate(0, 70)">
+          <rect width="280" height="34" fill="#11151b" stroke="#222832" stroke-width="1"/>
+          <text x="14" y="21" font-size="12" font-family="ui-monospace, monospace" fill="#737e8f">ui.ts</text>
+          <text x="268" y="21" font-size="10" font-family="ui-monospace, monospace" text-anchor="end" fill="#5e6878">MODIFIED · 无冲突</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ==================== MODAL BOTTOM EXECUTION BAR (y=712..776, h=64) ==================== -->
+    <rect x="1" y="712" width="1422" height="63" fill="#090b0e"/>
+    <line x1="0" y1="712" x2="1424" y2="712" stroke="#252c36" stroke-width="1"/>
+
+    <!-- Real Git Command Preview -->
+    <rect x="20" y="739" width="8" height="8" fill="#36c2cf"/>
+    <text x="38" y="748" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#6f7a8a">EXEC $</text>
+    <text x="94" y="748" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="#eef2f6">git add auth.ts</text>
+    <text x="234" y="748" font-size="11.5" font-family="ui-monospace, monospace" fill="#5e6878"># 写入合并结果并标记已解决 · 净化 1 张冲突诅咒</text>
+
+    <!-- Bottom Action Buttons -->
+    <g transform="translate(970, 725)">
+      <rect width="148" height="38" fill="#12161d" stroke="#2d3542" stroke-width="1"/>
+      <text x="74" y="24" font-size="12.5" font-weight="600" text-anchor="middle" fill="#cfd6e0">仅保存工作区</text>
+    </g>
+    <g transform="translate(1132, 725)">
+      <rect width="272" height="38" fill="#ff5e1a"/>
+      <text x="136" y="24" font-size="13.5" font-weight="900" text-anchor="middle" fill="#0b0d10">保存并 git add 净化诅咒 ▸</text>
+    </g>
+  </g>
+</svg>
