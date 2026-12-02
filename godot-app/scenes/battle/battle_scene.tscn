@@ -1,8 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scenes/battle/battle_scene.gd" id="1_battle"]
 [ext_resource type="Script" path="res://scenes/battle/dag_canvas.gd" id="2_dag"]
 [ext_resource type="Script" path="res://scenes/battle/boss_emblem.gd" id="3_boss"]
+[ext_resource type="Script" path="res://scenes/cards/card_hand.gd" id="4_hand"]
+[ext_resource type="Script" path="res://scenes/cards/aiming_overlay.gd" id="5_aim"]
+[ext_resource type="Script" path="res://scenes/terminal/pty_drawer.gd" id="6_pty"]
 
 [node name="BattleScene" type="Control"]
 layout_mode = 3
@@ -72,7 +75,7 @@ theme_override_constants/separation = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "72/80"
+text = "80/80"
 
 [node name="TopSep1" type="ColorRect" parent="RootVBox/TopTelemetryBar/TopBarHBox"]
 custom_minimum_size = Vector2(1, 24)
@@ -90,13 +93,13 @@ alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "ACT.02 // FL.06 // TURN.03"
+text = "ACT.02 // FL.06 // TURN.01"
 
 [node name="RunMetaTitle" type="Label" parent="RootVBox/TopTelemetryBar/TopBarHBox/RunMetaBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "深夜发版塔 · 精英事故"
+text = "分叉巨兽 · 凌晨热修事故"
 
 [node name="TopSep2" type="ColorRect" parent="RootVBox/TopTelemetryBar/TopBarHBox"]
 custom_minimum_size = Vector2(1, 24)
@@ -139,7 +142,7 @@ text = "X-RAY"
 
 [node name="CliModeButton" type="Button" parent="RootVBox/TopTelemetryBar/TopBarHBox/TopControlsBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 28)
+custom_minimum_size = Vector2(90, 28)
 layout_mode = 2
 size_flags_vertical = 4
 toggle_mode = true
@@ -148,7 +151,7 @@ text = "★ CLI"
 
 [node name="UndoButton" type="Button" parent="RootVBox/TopTelemetryBar/TopBarHBox/TopControlsBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(62, 28)
+custom_minimum_size = Vector2(68, 28)
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_font_sizes/font_size = 11
@@ -164,11 +167,11 @@ text = "MAP"
 
 [node name="DeckButton" type="Button" parent="RootVBox/TopTelemetryBar/TopBarHBox/TopControlsBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(68, 28)
+custom_minimum_size = Vector2(72, 28)
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_font_sizes/font_size = 11
-text = "DECK 15"
+text = "DECK 10"
 
 [node name="TopHairline" type="ColorRect" parent="RootVBox"]
 custom_minimum_size = Vector2(0, 1)
@@ -187,15 +190,15 @@ custom_minimum_size = Vector2(276, 0)
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 8
 
 [node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/LeftFileColumn"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="LeftHeaderVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 layout_mode = 2
@@ -285,9 +288,27 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
+[node name="ConflictCtaButton" type="Button" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "! 解决冲突 // MERGE TOOL (0 AP)"
+
+[node name="RebaseContinueButton" type="Button" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "▶ git rebase --continue (0 AP)"
+
 [node name="InspectFooterVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 4
 
 [node name="InspectLabel" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/InspectFooterVBox"]
 layout_mode = 2
@@ -380,9 +401,9 @@ custom_minimum_size = Vector2(316, 0)
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 8
 
 [node name="RightScroll" type="ScrollContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn"]
 layout_mode = 2
@@ -393,7 +414,7 @@ horizontal_scroll_mode = 0
 [node name="RightVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 7
 
 [node name="AdversaryIndexLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
 unique_name_in_owner = true
@@ -428,10 +449,11 @@ text = "-15"
 horizontal_alignment = 2
 
 [node name="IntentBodyLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/IntentPanel/IntentVBox"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "推送 hotfix · 塞入 2 张冲突诅咒"
-clip_text = true
+theme_override_font_sizes/font_size = 11
+text = "推送 hotfix · 制造分叉与冲突"
+autowrap_mode = 3
 
 [node name="IntentTargetLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/IntentPanel/IntentVBox"]
 unique_name_in_owner = true
@@ -445,11 +467,12 @@ layout_mode = 2
 
 [node name="BossEmblem" type="Control" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/BossEmblemCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(132, 132)
+custom_minimum_size = Vector2(118, 118)
 layout_mode = 2
 script = ExtResource("3_boss")
 
 [node name="BossTitleLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "分叉巨兽 · 凌晨热修事故"
@@ -475,7 +498,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "“刚往 main 推了紧急热修，别强推覆盖！”"
-clip_text = true
+autowrap_mode = 3
 
 [node name="BossCommsRuleBottom" type="ColorRect" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
 custom_minimum_size = Vector2(0, 1)
@@ -497,7 +520,7 @@ text = "ASSERTIONS // 击破条件"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "1 / 2"
+text = "0 / 2"
 horizontal_alignment = 2
 
 [node name="AssertionListVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
@@ -513,24 +536,26 @@ color = Color(1, 1, 1, 0.1)
 
 [node name="BottomCockpitPanel" type="PanelContainer" parent="RootVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 146)
+custom_minimum_size = Vector2(0, 232)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="BottomCockpitHBox" type="HBoxContainer" parent="RootVBox/BottomCockpitPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 12
 
 [node name="ApModulePanel" type="PanelContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 126)
+custom_minimum_size = Vector2(142, 0)
 layout_mode = 2
-size_flags_vertical = 4
+size_flags_vertical = 3
 
 [node name="ApVBox" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel"]
 layout_mode = 2
-theme_override_constants/separation = 4
+size_flags_vertical = 3
+theme_override_constants/separation = 6
 
 [node name="ApHeaderLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
 unique_name_in_owner = true
@@ -542,88 +567,62 @@ text = "ACTION PTS"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
-text = "2/3"
+text = "3/3"
 
 [node name="ApBarsHBox" type="HBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
+[node name="ApSpacer" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="CliBadgeLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "★ PURE CLI INTACT"
+
 [node name="PileSummaryLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "牌库 11 · 弃牌 4"
+text = "牌库 5 · 弃牌 0"
 
-[node name="CenterDeckArea" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
+[node name="CenterDeckArea" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 6
 
-[node name="PtyDrawerPanel" type="PanelContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea"]
+[node name="CardHand" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_hand")
+
+[node name="PtyDrawer" type="PanelContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(0, 192)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="PtyDrawerVBox" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea/PtyDrawerPanel"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 4
-
-[node name="PtyHeaderHBox" type="HBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea/PtyDrawerPanel/PtyDrawerVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="PtyHeaderLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea/PtyDrawerPanel/PtyDrawerVBox/PtyHeaderHBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 10
-text = "04 // REAL PTY CONSOLE · PORTABLE-PTY + VT100 (SAFE SANDBOX)"
-clip_text = true
-
-[node name="PtyCloseButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea/PtyDrawerPanel/PtyDrawerVBox/PtyHeaderHBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(82, 22)
-layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "[ ` ] 收起 ▾"
-
-[node name="PtyOutputLog" type="RichTextLabel" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea/PtyDrawerPanel/PtyDrawerVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-focus_mode = 2
-theme_override_font_sizes/normal_font_size = 12
-bbcode_enabled = true
-scroll_following = true
-selection_enabled = true
-
-[node name="CardDockPanel" type="PanelContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="CardDockHBox" type="HBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/CenterDeckArea/CardDockPanel"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 8
-alignment = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_pty")
 
 [node name="EndTurnButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 126)
+custom_minimum_size = Vector2(142, 0)
 layout_mode = 2
-size_flags_vertical = 4
+size_flags_vertical = 3
 theme_override_font_sizes/font_size = 16
 text = "END PHASE
 结束回合
@@ -652,7 +651,7 @@ custom_minimum_size = Vector2(8, 8)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-color = Color(0.211765, 0.760784, 0.811765, 1)
+color = Color(1, 0.368627, 0.101961, 1)
 
 [node name="TerminalPromptLabel" type="Label" parent="RootVBox/TerminalInputBar/TerminalBarHBox"]
 unique_name_in_owner = true
@@ -666,7 +665,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_font_sizes/font_size = 13
-placeholder_text = "输入真实 git 命令 (如 git status -sb / git log --oneline)，右键节点注入 HASH"
+placeholder_text = "输入真实 git 命令 (TAB 补全 / ↑↓ 历史 / 右键节点填 HASH)"
 caret_blink = false
 
 [node name="TerminalRunButton" type="Button" parent="RootVBox/TerminalInputBar/TerminalBarHBox"]
@@ -684,3 +683,77 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_font_sizes/font_size = 11
 text = "[ ` ] 展开 PTY ▴"
+
+[node name="AimingOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_aim")
+
+[node name="OutcomeOverlay" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 60
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OutcomeCenter" type="CenterContainer" parent="OutcomeOverlay"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="OutcomeBannerPanel" type="PanelContainer" parent="OutcomeOverlay/OutcomeCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 236)
+layout_mode = 2
+
+[node name="OutcomeVBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="OutcomeIndexLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "ENCOUNTER COMPLETE"
+horizontal_alignment = 1
+
+[node name="OutcomeTitleLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "VICTORY // 事故已收口"
+horizontal_alignment = 1
+
+[node name="OutcomeStatsLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "回合数: 2  ·  剩余仓库稳定度: 80/80"
+horizontal_alignment = 1
+
+[node name="OutcomeCliBadge" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "★ PURE CLI MASTER"
+horizontal_alignment = 1
+
+[node name="RestartEncounterButton" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 13
+text = "重新挑战 ▸"

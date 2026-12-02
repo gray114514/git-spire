@@ -100,6 +100,9 @@ impl PtyRunner {
         cmd.env("GIT_CONFIG_GLOBAL", self.sandbox_dir.join("gitconfig"));
         cmd.env("GIT_CONFIG_NOSYSTEM", "1");
         cmd.env("GIT_TERMINAL_PROMPT", "0");
+        cmd.env("GIT_EDITOR", "true");
+        cmd.env("GIT_SEQUENCE_EDITOR", "true");
+        cmd.env("GIT_PAGER", "cat");
         cmd.env("TERM", "xterm-256color");
         cmd.env("CLICOLOR_FORCE", "1");
 

@@ -42,7 +42,7 @@ impl SandboxManager {
         fs::create_dir_all(dir.join("yours"))?;
         fs::write(
             dir.join("gitconfig"),
-            "[user]\n\tname = you\n\temail = you@git-spire.local\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n",
+            "[user]\n\tname = you\n\temail = you@git-spire.local\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n[rerere]\n\tenabled = true\n[merge]\n\tconflictStyle = diff3\n",
         )?;
         Ok(dir)
     }
@@ -70,6 +70,9 @@ impl SandboxManager {
             .env("GIT_CONFIG_GLOBAL", canonical_sandbox.join("gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_EDITOR", "true")
+            .env("GIT_SEQUENCE_EDITOR", "true")
+            .env("GIT_PAGER", "cat")
             .output()?;
 
         let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -98,4 +101,261 @@ impl SandboxManager {
         fs::remove_dir_all(canonical)?;
         Ok(())
     }
+
+    /// Ensures `path` resolves inside `base_dir` (which itself must be inside `self.root`).
+    pub fn resolve_safe_path(&self, base_dir: &Path, rel_path: &str) -> Result<PathBuf, SandboxError> {
+        let rel = Path::new(rel_path);
+        if rel.is_absolute()
+            || rel
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)))
+        {
+            return Err(SandboxError::PathEscape(
+                rel_path.to_string(),
+                base_dir.display().to_string(),
+            ));
+        }
+        let canonical_base = fs::canonicalize(base_dir)?;
+        if !canonical_base.starts_with(&self.root) {
+            return Err(SandboxError::PathEscape(
+                canonical_base.display().to_string(),
+                self.root.display().to_string(),
+            ));
+        }
+        Ok(canonical_base.join(rel))
+    }
+
+    /// Clones a local sibling repo inside the sandbox (`origin` -> `yours`).
+    pub fn clone_local_repo(
+        &self,
+        sandbox_dir: &Path,
+        from_subdir: &str,
+        to_subdir: &str,
+    ) -> Result<(), SandboxError> {
+        let canonical_sandbox = fs::canonicalize(sandbox_dir)?;
+        if !canonical_sandbox.starts_with(&self.root) {
+            return Err(SandboxError::PathEscape(
+                canonical_sandbox.display().to_string(),
+                self.root.display().to_string(),
+            ));
+        }
+        let from_dir = canonical_sandbox.join(from_subdir);
+        let to_dir = canonical_sandbox.join(to_subdir);
+        if to_dir.exists() {
+            self.safe_remove(&to_dir)?;
+        }
+        let output = Command::new("git")
+            .args([
+                "clone",
+                from_dir.to_string_lossy().as_ref(),
+                to_dir.to_string_lossy().as_ref(),
+            ])
+            .env("HOME", canonical_sandbox.join("home"))
+            .env("GIT_CONFIG_GLOBAL", canonical_sandbox.join("gitconfig"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()?;
+        if !output.status.success() {
+            return Err(SandboxError::GitInitFailed(
+                String::from_utf8_lossy(&output.stderr).into_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Recursively copies a directory tree inside the sandbox (used for undo snapshots).
+    pub fn copy_dir_within_sandbox(&self, src: &Path, dst: &Path) -> Result<(), SandboxError> {
+        let canonical_src = fs::canonicalize(src)?;
+        if !canonical_src.starts_with(&self.root) {
+            return Err(SandboxError::PathEscape(
+                canonical_src.display().to_string(),
+                self.root.display().to_string(),
+            ));
+        }
+        if dst.exists() {
+            self.safe_remove(dst)?;
+        }
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent)?;
+            let canonical_parent = fs::canonicalize(parent)?;
+            if !canonical_parent.starts_with(&self.root) {
+                return Err(SandboxError::PathEscape(
+                    canonical_parent.display().to_string(),
+                    self.root.display().to_string(),
+                ));
+            }
+        }
+        copy_dir_recursive(&canonical_src, dst)?;
+        Ok(())
+    }
+
+    /// Executes a declarative encounter script line-by-line without spawning a host shell.
+    /// Supports:
+    /// - `write <rel_path> "<content>"` (with `\n`, `\t`, `\"`, `\\` escapes)
+    /// - `append <rel_path> "<content>"`
+    /// - `rm <rel_path>`
+    /// - `mkdir <rel_path>`
+    /// - `git <args...>`
+    pub fn run_script(
+        &self,
+        sandbox_dir: &Path,
+        repo_subdir: &str,
+        script: &str,
+    ) -> Result<(), SandboxError> {
+        let repo_dir = sandbox_dir.join(repo_subdir);
+        for raw_line in script.lines() {
+            let line = raw_line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let tokens = tokenize_script_line(line)?;
+            if tokens.is_empty() {
+                continue;
+            }
+            match tokens[0].as_str() {
+                "write" | "append" => {
+                    if tokens.len() < 3 {
+                        return Err(SandboxError::GitInitFailed(format!(
+                            "invalid script line: {line}"
+                        )));
+                    }
+                    let target = self.resolve_safe_path(&repo_dir, &tokens[1])?;
+                    if let Some(parent) = target.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    let decoded = unescape_script_str(&tokens[2]);
+                    if tokens[0] == "append" && target.exists() {
+                        let mut existing = fs::read_to_string(&target)?;
+                        existing.push_str(&decoded);
+                        fs::write(&target, existing)?;
+                    } else {
+                        fs::write(&target, decoded)?;
+                    }
+                }
+                "rm" => {
+                    if tokens.len() < 2 {
+                        continue;
+                    }
+                    let target = self.resolve_safe_path(&repo_dir, &tokens[1])?;
+                    if target.is_dir() {
+                        fs::remove_dir_all(&target)?;
+                    } else if target.exists() {
+                        fs::remove_file(&target)?;
+                    }
+                }
+                "mkdir" => {
+                    if tokens.len() < 2 {
+                        continue;
+                    }
+                    let target = self.resolve_safe_path(&repo_dir, &tokens[1])?;
+                    fs::create_dir_all(&target)?;
+                }
+                "git" => {
+                    let arg_refs: Vec<&str> = tokens[1..].iter().map(String::as_str).collect();
+                    self.run_isolated_git(sandbox_dir, repo_subdir, &arg_refs)?;
+                }
+                other => {
+                    return Err(SandboxError::GitInitFailed(format!(
+                        "unsupported encounter script command '{other}' in line: {line}"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), SandboxError> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_dir_recursive(&src_path, &dst_path)?;
+        } else if file_type.is_file() {
+            fs::copy(&src_path, &dst_path)?;
+        } else if file_type.is_symlink() {
+            // Materialize symlink target content if regular file; skip dangling symlinks.
+            if let Ok(meta) = fs::metadata(&src_path)
+                && meta.is_file()
+            {
+                fs::copy(&src_path, &dst_path)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn tokenize_script_line(line: &str) -> Result<Vec<String>, SandboxError> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut chars = line.chars().peekable();
+    let mut had_token = false;
+
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' if !in_double => {
+                in_single = !in_single;
+                had_token = true;
+            }
+            '"' if !in_single => {
+                in_double = !in_double;
+                had_token = true;
+            }
+            '\\' if in_double => {
+                if let Some(next) = chars.next() {
+                    current.push('\\');
+                    current.push(next);
+                }
+            }
+            ch if ch.is_whitespace() && !in_single && !in_double => {
+                if had_token || !current.is_empty() {
+                    tokens.push(std::mem::take(&mut current));
+                    had_token = false;
+                }
+            }
+            ch => {
+                current.push(ch);
+                had_token = true;
+            }
+        }
+    }
+
+    if in_single || in_double {
+        return Err(SandboxError::GitInitFailed(format!(
+            "unterminated quote in script line: {line}"
+        )));
+    }
+    if had_token || !current.is_empty() {
+        tokens.push(current);
+    }
+    Ok(tokens)
+}
+
+fn unescape_script_str(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
+                Some('t') => out.push('\t'),
+                Some('"') => out.push('"'),
+                Some('\\') => out.push('\\'),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }

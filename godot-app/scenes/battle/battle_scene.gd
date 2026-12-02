@@ -1,66 +1,23 @@
 class_name BattleScene
 extends Control
 
-## Phase 0 Git Spire Tactical Battle Console matching docs/art-direction-brief.md
-## and docs/git-spire-mockup-v3.svg / docs/git-spire-pty-v3.svg.
-## Binds cleanly to Rust GDExtension `GitSpireBridge` when loaded, and falls back to an
-## accurate Act 2 demo snapshot dictionary otherwise. Zero OS.execute calls, zero idle _process.
+## Phase 1 Git Spire Tactical Battle Console matching docs/art-direction-brief.md,
+## docs/git-spire-mockup-v3.svg, docs/git-spire-pty-v3.svg, and docs/git-spire-conflict-v3.svg.
+## Binds to Rust GDExtension `GitSpireBridge` (Phase 1 BattleEngine + real PTY + gix snapshots)
+## with graceful fallback to Phase 0 / demo dictionaries when symbols are absent.
+## Zero OS.execute calls; zero idle _process() polling.
 
-const STABILITY_MAX: int = 80
-const STABILITY_CURRENT: int = 72
-const AP_MAX: int = 3
-const AP_CURRENT: int = 2
+const CONFLICT_MODAL_SCENE: PackedScene = preload("res://scenes/workbench/conflict_resolver_modal.tscn")
+const DEFAULT_ENCOUNTER_ID: String = "act2_hotfix_beast"
+const DEFAULT_SEED: int = 20261202
 
-const PLACEHOLDER_CARDS: Array[Dictionary] = [
-	{
-		"cost": "1",
-		"title": "精准手术刀",
-		"kind": "SKILL // HUNK",
-		"cmd": "$ git add -p",
-		"accent": Color("36c2cf"),
-		"preset_cmd": "git status -sb",
-	},
-	{
-		"cost": "1",
-		"title": "时空储物箱",
-		"kind": "SKILL // RETAIN",
-		"cmd": "$ git stash -u",
-		"accent": Color("36c2cf"),
-		"preset_cmd": "git stash list",
-	},
-	{
-		"cost": "2",
-		"title": "时空嫁接 · 变基",
-		"kind": "ATTACK // REWRITE",
-		"cmd": "$ git rebase [ref]",
-		"accent": Color("ff5e1a"),
-		"preset_cmd": "git rebase origin/main",
-		"preview_rebase": true,
-	},
-	{
-		"cost": "0",
-		"title": "时间回溯眼",
-		"kind": "POWER // EXHAUST",
-		"cmd": "$ git reflog",
-		"accent": Color("eef2f6"),
-		"preset_cmd": "git reflog -n 8",
-	},
-	{
-		"cost": "✕",
-		"title": "冲突诅咒",
-		"kind": "CURSE // LOCKED",
-		"cmd": "<<<<<<< HEAD",
-		"accent": Color("ff3b4e"),
-		"preset_cmd": "git diff",
-	},
-]
-
-const RELIC_SPECS: Array[Dictionary] = [
-	{"glyph": "⊘", "tip": ".gitignore 护符：自动免疫日志/构建产物垃圾状态牌", "charged": false},
-	{"glyph": "↻", "tip": "rerere 印记：同类冲突第二次出现时自动套用历史解法", "charged": false},
-	{"glyph": "◷", "tip": "reflog 怀表：免费显影并打捞被 reset --hard 抛弃的幽灵提交", "charged": true},
-	{"glyph": "⛨", "tip": "pre-commit 护盾：拦截含密钥或语法错误的提交", "charged": false},
-]
+const RELIC_GLYPHS: Dictionary[String, String] = {
+	".gitignore": "⊘",
+	"rerere": "↻",
+	"reflog_watch": "◷",
+	"pre_commit_shield": "⛨",
+	"alias_feather": "⚡",
+}
 
 @onready var top_telemetry_bar: PanelContainer = %TopTelemetryBar
 @onready var stability_segments: HBoxContainer = %StabilitySegments
@@ -78,6 +35,8 @@ const RELIC_SPECS: Array[Dictionary] = [
 @onready var active_branch_label: Label = %ActiveBranchLabel
 @onready var repo_state_badge: Label = %RepoStateBadge
 @onready var file_matrix_rows: VBoxContainer = %FileMatrixRows
+@onready var conflict_cta_button: Button = %ConflictCtaButton
+@onready var rebase_continue_button: Button = %RebaseContinueButton
 @onready var inspect_diff_button: Button = %InspectDiffButton
 @onready var inspect_log_button: Button = %InspectLogButton
 @onready var inspect_status_button: Button = %InspectStatusButton
@@ -90,8 +49,10 @@ const RELIC_SPECS: Array[Dictionary] = [
 @onready var intent_panel: PanelContainer = %IntentPanel
 @onready var intent_title_label: Label = %IntentTitleLabel
 @onready var intent_damage_label: Label = %IntentDamageLabel
+@onready var intent_body_label: Label = %IntentBodyLabel
 @onready var intent_target_label: Label = %IntentTargetLabel
 @onready var boss_emblem: BossEmblem = %BossEmblem
+@onready var boss_title_label: Label = %BossTitleLabel
 @onready var boss_sub_label: Label = %BossSubLabel
 @onready var boss_comms_label: Label = %BossCommsLabel
 @onready var assertions_title_label: Label = %AssertionsTitleLabel
@@ -103,14 +64,11 @@ const RELIC_SPECS: Array[Dictionary] = [
 @onready var ap_header_label: Label = %ApHeaderLabel
 @onready var ap_value_label: Label = %ApValueLabel
 @onready var ap_bars_hbox: HBoxContainer = %ApBarsHBox
+@onready var cli_badge_label: Label = %CliBadgeLabel
 @onready var pile_summary_label: Label = %PileSummaryLabel
-
-@onready var pty_drawer_panel: PanelContainer = %PtyDrawerPanel
-@onready var pty_header_label: Label = %PtyHeaderLabel
-@onready var pty_close_button: Button = %PtyCloseButton
-@onready var pty_output_log: RichTextLabel = %PtyOutputLog
-@onready var card_dock_panel: PanelContainer = %CardDockPanel
-@onready var card_dock_hbox: HBoxContainer = %CardDockHBox
+@onready var center_deck_area: Control = %CenterDeckArea
+@onready var card_hand: CardHand = %CardHand
+@onready var pty_drawer: PtyDrawer = %PtyDrawer
 @onready var end_turn_button: Button = %EndTurnButton
 
 @onready var terminal_input_bar: PanelContainer = %TerminalInputBar
@@ -120,13 +78,37 @@ const RELIC_SPECS: Array[Dictionary] = [
 @onready var terminal_run_button: Button = %TerminalRunButton
 @onready var toggle_pty_button: Button = %TogglePtyButton
 
+@onready var aiming_overlay: AimingOverlay = %AimingOverlay
+@onready var outcome_overlay: PanelContainer = %OutcomeOverlay
+@onready var outcome_banner_panel: PanelContainer = %OutcomeBannerPanel
+@onready var outcome_index_label: Label = %OutcomeIndexLabel
+@onready var outcome_title_label: Label = %OutcomeTitleLabel
+@onready var outcome_stats_label: Label = %OutcomeStatsLabel
+@onready var outcome_cli_badge: Label = %OutcomeCliBadge
+@onready var restart_encounter_button: Button = %RestartEncounterButton
+
 var _bridge: Node = null
 var _bridge_connected: bool = false
+var _phase1_bridge_active: bool = false
 var _last_snapshot: Dictionary = {}
+var _last_battle_state: Dictionary = {}
 var _command_history: Array[String] = []
 var _history_cursor: int = 0
 var _pty_expanded: bool = false
-var _preview_card_active: bool = false
+
+# Active card dragging / aiming state
+var _dragging_card: CardView = null
+var _locked_target_oid: String = ""
+var _locked_target_ref: String = ""
+var _last_preview_valid: bool = false
+var _pre_drag_terminal_text: String = ""
+var _suppress_cli_preview: bool = false
+
+# Conflict resolution modal tracking
+var _active_conflict_modal: ConflictResolverModal = null
+var _first_conflicted_path: String = ""
+var _had_conflicts_last_snapshot: bool = false
+var _current_seed: int = DEFAULT_SEED
 
 
 func _ready() -> void:
@@ -134,20 +116,15 @@ func _ready() -> void:
 	theme = FuiThemeBuilder.build_theme()
 
 	_apply_fui_styling()
-	_build_stability_gauge(STABILITY_CURRENT, STABILITY_MAX)
-	_build_relic_rail()
-	_build_ap_bars(AP_CURRENT, AP_MAX)
-	_build_placeholder_cards()
 	_connect_ui_signals()
 	_set_pty_expanded(false)
+	outcome_overlay.visible = false
 
-	# Initialize Rust GDExtension bridge if registered, otherwise load fallback Act 2 demo snapshot.
+	# Initialize Rust GDExtension bridge if registered, otherwise load rich fallback Phase 1 demo state.
 	if ClassDB.class_exists(&"GitSpireBridge"):
 		_init_rust_bridge()
 	else:
-		var fallback: Dictionary = _build_fallback_demo_snapshot()
-		_apply_snapshot_dict(fallback)
-		_append_pty_system("GitSpireBridge dylib not loaded — rendering fallback Act 2 demo snapshot.")
+		_load_fallback_demo_mode("GitSpireBridge dylib not loaded — rendering fallback Act 2 demo state.")
 
 	# Guarantee non-null initial focus for keyboard / gamepad navigation.
 	terminal_line_edit.grab_focus()
@@ -159,8 +136,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key_event: InputEventKey = event
 	if not key_event.pressed or key_event.echo:
 		return
+
+	# Do not steal shortcuts when a ScreenStack modal or outcome banner is active.
+	var stack: Node = _get_screen_stack()
+	if stack != null and bool(stack.call("is_modal_open")):
+		return
+	if outcome_overlay.visible:
+		return
+
 	if key_event.keycode == KEY_QUOTELEFT:
-		_set_pty_expanded(not _pty_expanded)
+		set_pty_expanded(not _pty_expanded)
 		get_viewport().set_input_as_handled()
 
 
@@ -172,241 +157,90 @@ func is_bridge_active() -> bool:
 	return _bridge_connected and _bridge != null
 
 
+func is_phase1_bridge_active() -> bool:
+	return _phase1_bridge_active and _bridge != null
+
+
 func get_dag_canvas() -> DagCanvas:
 	return dag_canvas
 
 
-func _apply_fui_styling() -> void:
-	# Bars & container frames (strict 0px corners)
-	top_telemetry_bar.add_theme_stylebox_override(
-		"panel",
-		FuiThemeBuilder.make_box(FuiThemeBuilder.BG_BAR, Color.TRANSPARENT, 0, 14, 6)
-	)
-	bottom_cockpit_panel.add_theme_stylebox_override(
-		"panel",
-		FuiThemeBuilder.make_box(FuiThemeBuilder.BG_TERMINAL, Color.TRANSPARENT, 0, 14, 10)
-	)
-	terminal_input_bar.add_theme_stylebox_override(
-		"panel",
-		FuiThemeBuilder.make_box(FuiThemeBuilder.BG_TERMINAL, Color.TRANSPARENT, 0, 14, 8)
-	)
-
-	# Muted telemetry labels
-	run_meta_code.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-	run_meta_title.add_theme_color_override("font_color", Color("cfd6e0"))
-	dag_header_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-	timing_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
-	adversary_index_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
-	boss_sub_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-	boss_comms_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
-	assertions_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-	ap_header_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-	pile_summary_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
-	pty_header_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
-	terminal_prompt_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
-
-	# Branch strip panel
-	var branch_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11151b"), Color("242b35"), 1, 10, 4)
-	branch_box.border_width_left = 3
-	branch_box.border_color = FuiThemeBuilder.ACCENT_SYSTEM
-	branch_strip_panel.add_theme_stylebox_override("panel", branch_box)
-
-	# Right adversary crimson intent box
-	var intent_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("160d10"), FuiThemeBuilder.ACCENT_DANGER, 1, 10, 7)
-	intent_box.border_width_left = 4
-	intent_panel.add_theme_stylebox_override("panel", intent_box)
-	intent_title_label.add_theme_color_override("font_color", Color("ff7381"))
-	intent_damage_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
-	intent_target_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-
-	# Left AP module with 3px Signal Orange top bar
-	var ap_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("10141a"), Color("2a323e"), 1, 12, 8)
-	ap_box.border_width_top = 3
-	ap_box.border_color = FuiThemeBuilder.ACCENT_ACTION
-	ap_module_panel.add_theme_stylebox_override("panel", ap_box)
-
-	# Card dock & PTY drawer frames
-	var dock_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0b0e13"), Color("1e242d"), 1, 8, 6)
-	card_dock_panel.add_theme_stylebox_override("panel", dock_box)
-	var pty_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0b0e12"), Color("2a3340"), 1, 10, 6)
-	pty_box.border_width_top = 2
-	pty_box.border_color = FuiThemeBuilder.ACCENT_SYSTEM
-	pty_drawer_panel.add_theme_stylebox_override("panel", pty_box)
-
-	# Signal Orange End Turn switch
-	end_turn_button.add_theme_stylebox_override(
-		"normal",
-		FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION)
-	)
-	end_turn_button.add_theme_stylebox_override(
-		"hover",
-		FuiThemeBuilder.make_accent_button_box(Color("ff7338"), Color.WHITE)
-	)
-	end_turn_button.add_theme_stylebox_override(
-		"pressed",
-		FuiThemeBuilder.make_accent_button_box(Color("d94a0f"), Color.WHITE)
-	)
-	end_turn_button.add_theme_stylebox_override(
-		"focus",
-		FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION, Color.WHITE)
-	)
-	end_turn_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
-	end_turn_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
-	end_turn_button.add_theme_color_override("font_pressed_color", FuiThemeBuilder.BG_CANVAS)
-	end_turn_button.add_theme_color_override("font_focus_color", FuiThemeBuilder.BG_CANVAS)
-
-	# CLI challenge button accent border
-	var cli_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("1a1410"), FuiThemeBuilder.ACCENT_ACTION, 1, 8, 4)
-	cli_box.border_width_left = 3
-	cli_mode_button.add_theme_stylebox_override("normal", cli_box)
-	cli_mode_button.add_theme_color_override("font_color", Color("ff8f5e"))
-
-	# Cyan terminal execute & PTY toggle buttons
-	terminal_run_button.add_theme_stylebox_override(
-		"normal",
-		FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_SYSTEM)
-	)
-	terminal_run_button.add_theme_stylebox_override(
-		"hover",
-		FuiThemeBuilder.make_accent_button_box(Color("52d4e0"), Color.WHITE)
-	)
-	terminal_run_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
-	terminal_run_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
-
-	toggle_pty_button.add_theme_stylebox_override(
-		"normal",
-		FuiThemeBuilder.make_box(FuiThemeBuilder.SURFACE_CARD, FuiThemeBuilder.ACCENT_SYSTEM, 1, 10, 4)
-	)
+func get_card_hand() -> CardHand:
+	return card_hand
 
 
-func _build_stability_gauge(current_hp: int, max_hp: int) -> void:
-	for child: Node in stability_segments.get_children():
-		child.queue_free()
-	var total_segments: int = 10
-	var filled: int = int(round(float(current_hp) / maxf(1.0, float(max_hp)) * float(total_segments)))
-	for i: int in range(total_segments):
-		var seg := ColorRect.new()
-		seg.custom_minimum_size = Vector2(8.0, 12.0)
-		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if i < filled - 1:
-			seg.color = FuiThemeBuilder.TEXT_PRIMARY
-		elif i == filled - 1:
-			seg.color = FuiThemeBuilder.ACCENT_ACTION
-		else:
-			seg.color = Color("1d222b")
-		stability_segments.add_child(seg)
-	stability_value_label.text = "%d/%d" % [current_hp, max_hp]
+func get_pty_drawer() -> PtyDrawer:
+	return pty_drawer
 
 
-func _build_relic_rail() -> void:
-	for child: Node in relic_slots.get_children():
-		child.queue_free()
-	for spec: Dictionary in RELIC_SPECS:
-		var slot := PanelContainer.new()
-		slot.custom_minimum_size = Vector2(26.0, 26.0)
-		slot.tooltip_text = str(spec.get("tip", ""))
-		var is_charged: bool = bool(spec.get("charged", false))
-		var border_col: Color = FuiThemeBuilder.ACCENT_ACTION if is_charged else FuiThemeBuilder.BORDER_FOCUS
-		slot.add_theme_stylebox_override("panel", FuiThemeBuilder.make_box(Color("13171d"), border_col, 1, 2, 1))
-		var lbl := Label.new()
-		lbl.text = str(spec.get("glyph", "□"))
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 12)
-		lbl.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION if is_charged else Color("cfd6e0"))
-		slot.add_child(lbl)
-		relic_slots.add_child(slot)
-
-	# 2 empty dashed-style placeholder sockets
-	for _i: int in range(2):
-		var empty_slot := PanelContainer.new()
-		empty_slot.custom_minimum_size = Vector2(26.0, 26.0)
-		empty_slot.add_theme_stylebox_override("panel", FuiThemeBuilder.make_box(Color.TRANSPARENT, Color("222831"), 1, 2, 1))
-		relic_slots.add_child(empty_slot)
+func is_pty_expanded() -> bool:
+	return _pty_expanded
 
 
-func _build_ap_bars(current_ap: int, max_ap: int) -> void:
-	for child: Node in ap_bars_hbox.get_children():
-		child.queue_free()
-	ap_value_label.text = "%d/%d" % [current_ap, max_ap]
-	for i: int in range(max_ap):
-		var bar := ColorRect.new()
-		bar.custom_minimum_size = Vector2(0.0, 6.0)
-		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.color = FuiThemeBuilder.ACCENT_ACTION if i < current_ap else Color("232a35")
-		ap_bars_hbox.add_child(bar)
+func set_pty_expanded(expanded: bool) -> void:
+	_set_pty_expanded(expanded)
 
 
-func _build_placeholder_cards() -> void:
-	for child: Node in card_dock_hbox.get_children():
-		child.queue_free()
+func get_last_battle_state() -> Dictionary:
+	return _last_battle_state
 
-	for spec: Dictionary in PLACEHOLDER_CARDS:
-		var accent: Color = spec.get("accent", FuiThemeBuilder.TEXT_PRIMARY)
-		var btn := Button.new()
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(118.0, 108.0)
-		btn.clip_text = true
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 11)
 
-		var card_bg: Color = Color("150d10") if accent == FuiThemeBuilder.ACCENT_DANGER else FuiThemeBuilder.SURFACE_CARD
-		var normal_sb: StyleBoxFlat = FuiThemeBuilder.make_box(card_bg, Color("2a3340"), 1, 8, 6)
-		normal_sb.border_width_top = 3
-		normal_sb.border_color = accent
-		var hover_sb: StyleBoxFlat = FuiThemeBuilder.make_box(FuiThemeBuilder.SURFACE_ELEVATED, accent, 1, 8, 6)
-		hover_sb.border_width_top = 4
-		hover_sb.border_color = accent
-		var focus_sb: StyleBoxFlat = FuiThemeBuilder.make_box(FuiThemeBuilder.SURFACE_ELEVATED, accent, 2, 8, 6)
-		focus_sb.border_width_top = 4
-		focus_sb.border_color = accent
+func get_last_snapshot() -> Dictionary:
+	return _last_snapshot
 
-		btn.add_theme_stylebox_override("normal", normal_sb)
-		btn.add_theme_stylebox_override("hover", hover_sb)
-		btn.add_theme_stylebox_override("focus", focus_sb)
 
-		var cost_str: String = str(spec.get("cost", "1"))
-		var title_str: String = str(spec.get("title", ""))
-		var kind_str: String = str(spec.get("kind", ""))
-		var cmd_str: String = str(spec.get("cmd", ""))
-		btn.text = "[%s] %s\n%s\n%s" % [cost_str, title_str, kind_str, cmd_str]
+func open_conflict_modal_for_path(rel_path: String) -> void:
+	var target_path: String = rel_path.strip_edges()
+	if target_path.is_empty():
+		target_path = _first_conflicted_path
+	if target_path.is_empty():
+		target_path = "auth.ts"
 
-		var preset_cmd: String = str(spec.get("preset_cmd", ""))
-		var is_rebase_preview: bool = bool(spec.get("preview_rebase", false))
-		btn.pressed.connect(_on_placeholder_card_pressed.bind(preset_cmd, is_rebase_preview))
-		card_dock_hbox.add_child(btn)
+	if is_phase1_bridge_active() and _bridge.has_method(&"request_conflict_file"):
+		_bridge.call("request_conflict_file", target_path)
+	else:
+		_show_conflict_modal(_build_fallback_conflict_data(target_path))
 
 
 func _connect_ui_signals() -> void:
 	inspect_diff_button.pressed.connect(_dispatch_git_command.bind("git diff --stat"))
 	inspect_log_button.pressed.connect(_dispatch_git_command.bind("git log --oneline --graph --all -n 10"))
 	inspect_status_button.pressed.connect(_dispatch_git_command.bind("git status -sb"))
+	conflict_cta_button.pressed.connect(func() -> void: open_conflict_modal_for_path(_first_conflicted_path))
+	rebase_continue_button.pressed.connect(_dispatch_git_command.bind("git rebase --continue"))
 
 	toggle_pty_button.pressed.connect(_on_toggle_pty_pressed)
-	pty_close_button.pressed.connect(_set_pty_expanded.bind(false))
+	pty_drawer.collapse_requested.connect(_set_pty_expanded.bind(false))
+	pty_drawer.macro_requested.connect(_on_pty_macro_requested)
+	pty_drawer.completion_accepted.connect(_on_pty_completion_accepted)
+
 	cli_mode_button.toggled.connect(_on_cli_mode_toggled)
 	x_ray_button.toggled.connect(_on_xray_toggled)
 	undo_button.pressed.connect(_on_undo_pressed)
 	map_button.pressed.connect(_on_map_pressed)
 	deck_button.pressed.connect(_on_deck_pressed)
 	end_turn_button.pressed.connect(_on_end_turn_pressed)
+	restart_encounter_button.pressed.connect(_on_restart_encounter_pressed)
 
 	terminal_line_edit.text_submitted.connect(_on_terminal_submitted)
+	terminal_line_edit.text_changed.connect(_on_terminal_text_changed)
 	terminal_line_edit.gui_input.connect(_on_terminal_line_gui_input)
 	terminal_run_button.pressed.connect(_on_terminal_run_button_pressed)
 
 	dag_canvas.commit_selected.connect(_on_commit_selected)
 	dag_canvas.commit_hash_requested.connect(_on_commit_hash_requested)
 
+	card_hand.card_drag_started.connect(_on_card_drag_started)
+	card_hand.card_drag_moved.connect(_on_card_drag_moved)
+	card_hand.card_drag_released.connect(_on_card_drag_released)
+	card_hand.card_clicked.connect(_on_card_clicked)
+	card_hand.card_hovered.connect(_on_card_hovered)
+
 
 func _init_rust_bridge() -> void:
 	var instance: Variant = ClassDB.instantiate(&"GitSpireBridge")
 	if not (instance is Node):
-		var fallback: Dictionary = _build_fallback_demo_snapshot()
-		_apply_snapshot_dict(fallback)
-		_append_pty_system("Failed to instantiate GitSpireBridge — using fallback demo snapshot.")
+		_load_fallback_demo_mode("Failed to instantiate GitSpireBridge — using fallback demo state.")
 		return
 
 	_bridge = instance as Node
@@ -418,8 +252,40 @@ func _init_rust_bridge() -> void:
 	_bridge_connected = true
 
 	var base_dir: String = OS.get_user_data_dir().path_join("sandboxes")
-	var repo_path: Variant = _bridge.call("init_demo_sandbox", base_dir)
-	_append_pty_system("Sandbox initialized: %s" % str(repo_path))
+	if _bridge.has_method(&"start_encounter"):
+		_phase1_bridge_active = true
+		if _bridge.has_signal(&"battle_state_changed"):
+			_bridge.connect("battle_state_changed", _on_bridge_battle_state_changed)
+		if _bridge.has_signal(&"conflict_data_ready"):
+			_bridge.connect("conflict_data_ready", _on_bridge_conflict_data_ready)
+		if _bridge.has_signal(&"diff_data_ready"):
+			_bridge.connect("diff_data_ready", _on_bridge_diff_data_ready)
+		if _bridge.has_signal(&"completions_ready"):
+			_bridge.connect("completions_ready", _on_bridge_completions_ready)
+
+		var data_dir: String = ProjectSettings.globalize_path("res://data")
+		var repo_path: Variant = _bridge.call(
+			"start_encounter",
+			base_dir,
+			data_dir,
+			DEFAULT_ENCOUNTER_ID,
+			_current_seed,
+			false
+		)
+		pty_drawer.append_system_line("Encounter '%s' initialized: %s" % [DEFAULT_ENCOUNTER_ID, str(repo_path)])
+	else:
+		# Graceful fallback when Phase 0 dylib is loaded without Phase 1 BattleEngine symbols.
+		var repo_path: Variant = _bridge.call("init_demo_sandbox", base_dir)
+		_apply_battle_state_dict(_build_fallback_battle_state())
+		pty_drawer.append_system_line("Phase 0 sandbox initialized (fallback deck active): %s" % str(repo_path))
+
+
+func _load_fallback_demo_mode(reason: String) -> void:
+	var fallback_snap: Dictionary = _build_fallback_demo_snapshot()
+	var fallback_state: Dictionary = _build_fallback_battle_state()
+	_apply_snapshot_dict(fallback_snap)
+	_apply_battle_state_dict(fallback_state)
+	pty_drawer.append_system_line(reason)
 
 
 func _on_bridge_snapshot_ready(snapshot_json: String) -> void:
@@ -427,8 +293,15 @@ func _on_bridge_snapshot_ready(snapshot_json: String) -> void:
 	if not (parsed is Dictionary):
 		_append_pty_error("Failed to parse snapshot_ready JSON payload.")
 		return
-	var snap: Dictionary = parsed
-	_apply_snapshot_dict(snap)
+	_apply_snapshot_dict(parsed as Dictionary)
+
+
+func _on_bridge_battle_state_changed(state_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(state_json)
+	if not (parsed is Dictionary):
+		_append_pty_error("Failed to parse battle_state_changed JSON payload.")
+		return
+	_apply_battle_state_dict(parsed as Dictionary)
 
 
 func _on_bridge_command_finished(output_json: String) -> void:
@@ -436,30 +309,139 @@ func _on_bridge_command_finished(output_json: String) -> void:
 	if not (parsed is Dictionary):
 		_append_pty_error("Failed to parse command_finished JSON payload.")
 		return
-	var out: Dictionary = parsed
-	var cmd: String = str(out.get("command", ""))
-	var exit_code: int = int(out.get("exit_code", -1))
-	var screen_text: String = str(out.get("screen_text", ""))
+	var out: Dictionary = parsed as Dictionary
+	pty_drawer.append_command_output(out)
 
-	var exit_col: String = "#36c2cf" if exit_code == 0 else "#ff3b4e"
-	var header: String = "[color=#36c2cf]$[/color] [b]%s[/b] [color=%s](exit %d)[/color]\n" % [
-		_escape_bbcode(cmd),
-		exit_col,
-		exit_code,
-	]
-	pty_output_log.append_text(header)
-	if not screen_text.strip_edges().is_empty():
-		pty_output_log.append_text("[color=#cfd6e0]%s[/color]\n" % _escape_bbcode(screen_text.strip_edges()))
-	else:
-		pty_output_log.append_text("[color=#5e6878](no output)[/color]\n")
-
-	# Refresh repository snapshot after every real command execution.
-	if is_bridge_active():
+	# In Phase 0 bridge mode (no BattleEngine), manually request snapshot after command.
+	if is_bridge_active() and not _phase1_bridge_active and _bridge.has_method(&"request_snapshot"):
 		_bridge.call("request_snapshot")
+
+
+func _on_bridge_conflict_data_ready(conflict_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(conflict_json)
+	if not (parsed is Dictionary):
+		_append_pty_error("Failed to parse conflict_data_ready JSON payload.")
+		return
+	_show_conflict_modal(parsed as Dictionary)
+
+
+func _on_bridge_diff_data_ready(diff_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(diff_json)
+	if not (parsed is Dictionary):
+		return
+	var diff_dict: Dictionary = parsed as Dictionary
+	var path: String = str(diff_dict.get("path", ""))
+	var hunks_val: Variant = diff_dict.get("hunks", [])
+	var hunks: Array = hunks_val if hunks_val is Array else []
+	_set_pty_expanded(true)
+	pty_drawer.append_system_line("DIFF %s (%d hunks)" % [path, hunks.size()])
+	for item: Variant in hunks:
+		if not (item is Dictionary):
+			continue
+		var h: Dictionary = item
+		pty_drawer.append_system_line(str(h.get("header", "")))
+		var lines_val: Variant = h.get("lines", [])
+		if lines_val is Array:
+			for ln_item: Variant in lines_val:
+				if ln_item is Dictionary:
+					var ldict: Dictionary = ln_item
+					pty_drawer.append_system_line("%s%s" % [str(ldict.get("kind", " ")), str(ldict.get("text", ""))])
+
+
+func _on_bridge_completions_ready(_completions_json: String) -> void:
+	# Synchronous return value of request_completions handles immediate Tab UX cleanly.
+	pass
 
 
 func _on_bridge_error(message: String) -> void:
 	_append_pty_error(message)
+
+
+func _apply_battle_state_dict(state: Dictionary) -> void:
+	_last_battle_state = state
+
+	var hp: int = int(state.get("hp", 80))
+	var max_hp: int = maxi(1, int(state.get("max_hp", 80)))
+	_build_stability_gauge(hp, max_hp)
+
+	var act_num: int = int(state.get("act", 2))
+	var floor_num: int = int(state.get("floor", 6))
+	var turn_num: int = int(state.get("turn", 1))
+	var par_turns: int = int(state.get("par_turns", 4))
+	run_meta_code.text = "ACT.%02d // FL.%02d // TURN.%02d/%02d" % [act_num, floor_num, turn_num, par_turns]
+	var enc_title: String = str(state.get("title", "分叉巨兽 · 凌晨热修事故"))
+	run_meta_title.text = enc_title
+	boss_title_label.text = enc_title
+
+	var enemy_name: String = str(state.get("enemy_name", "AI 队友 origin"))
+	var enemy_dialogue: String = str(state.get("enemy_dialogue", ""))
+	boss_sub_label.text = "%s // 并发修改远端分支" % enemy_name
+	if not enemy_dialogue.is_empty():
+		boss_comms_label.text = "“%s”" % enemy_dialogue
+
+	# Next adversary intent
+	var next_intent_val: Variant = state.get("next_intent", null)
+	if next_intent_val is Dictionary:
+		var intent: Dictionary = next_intent_val as Dictionary
+		var intent_title: String = str(intent.get("title", "待机"))
+		var intent_desc: String = str(intent.get("desc", ""))
+		var dmg: int = int(intent.get("damage", 0))
+		var intent_turn: int = int(intent.get("turn", turn_num))
+		intent_title_label.text = "NEXT INTENT (T%d) // %s" % [intent_turn, intent_title]
+		intent_damage_label.text = ("-%d" % dmg) if dmg > 0 else "0"
+		intent_body_label.text = intent_desc
+		intent_target_label.text = "TARGET: origin/main -> auth.ts"
+	else:
+		intent_title_label.text = "NEXT INTENT // 稳定监视"
+		intent_damage_label.text = "0"
+		intent_body_label.text = "远端本轮暂无新增强推，收口断言即可获胜。"
+		intent_target_label.text = "TARGET: ALL ASSERTIONS"
+
+	# Relics rail
+	var relics_val: Variant = state.get("relics", [])
+	if relics_val is Array:
+		_build_relic_rail_from_state(relics_val as Array)
+
+	# AP & Deck counters
+	var ap: int = int(state.get("ap", 3))
+	var max_ap: int = maxi(1, int(state.get("max_ap", 3)))
+	_build_ap_bars(ap, max_ap)
+
+	var draw_count: int = int(state.get("draw_pile_count", 0))
+	var discard_count: int = int(state.get("discard_pile_count", 0))
+	var exhaust_count: int = int(state.get("exhaust_pile_count", 0))
+	var hand_val: Variant = state.get("hand", [])
+	var hand_arr: Array = hand_val if hand_val is Array else []
+	pile_summary_label.text = "牌库 %d · 弃牌 %d · 消耗 %d" % [draw_count, discard_count, exhaust_count]
+	deck_button.text = "DECK %d" % (draw_count + discard_count + hand_arr.size())
+
+	# Sync CardHand stably by instance_id
+	card_hand.sync_hand(hand_arr, ap, true)
+
+	# Pure CLI badge & Undo availability
+	var pure_cli_intact: bool = bool(state.get("pure_cli_intact", true))
+	var pure_cli_mode: bool = bool(state.get("pure_cli_mode", false))
+	var can_undo: bool = bool(state.get("can_undo", false))
+	undo_button.disabled = not can_undo and _phase1_bridge_active
+	undo_button.text = "↺ 禁用" if pure_cli_mode else "↺ UNDO"
+
+	if pure_cli_intact:
+		cli_badge_label.text = "★ PURE CLI INTACT"
+		cli_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+		cli_mode_button.text = "★ CLI · 0牌"
+	else:
+		cli_badge_label.text = "HYBRID // 卡牌+CLI"
+		cli_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+		cli_mode_button.text = "CLI 模式"
+
+	# Assertions from BattleEngine (authoritative when present)
+	var assertions_val: Variant = state.get("assertions", [])
+	if assertions_val is Array and not (assertions_val as Array).is_empty():
+		_rebuild_assertions_from_list(assertions_val as Array)
+
+	# Outcome banner handling
+	var outcome: String = str(state.get("outcome", "ongoing")).to_lower()
+	_update_outcome_overlay(outcome, turn_num, hp, max_hp, pure_cli_intact)
 
 
 func _apply_snapshot_dict(snapshot: Dictionary) -> void:
@@ -468,13 +450,14 @@ func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 
 	var head_val: Variant = snapshot.get("head", {})
 	var branch_display: String = "DETACHED"
+	var head_oid: String = ""
 	if head_val is Dictionary:
 		var head_dict: Dictionary = head_val
 		var mode: String = str(head_dict.get("mode", ""))
 		var target: String = str(head_dict.get("target", ""))
-		var oid: String = str(head_dict.get("commit_oid", ""))
+		head_oid = str(head_dict.get("commit_oid", ""))
 		if mode == "detached":
-			branch_display = "DETACHED@%s" % oid.left(4)
+			branch_display = "DETACHED@%s" % head_oid.left(4)
 		elif target.begins_with("refs/heads/"):
 			branch_display = target.trim_prefix("refs/heads/")
 		elif not target.is_empty():
@@ -490,7 +473,17 @@ func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 	dag_header_label.text = "02 // COMMIT TOPOLOGY · REPO: ./%s · HEAD -> %s" % [repo_id.to_upper(), branch_display.to_upper()]
 
 	_rebuild_file_matrix(snapshot)
-	_rebuild_assertions(snapshot)
+
+	# Trigger 120ms conflict glitch jitter when new conflicts appear.
+	var has_conflicts_now: bool = not _first_conflicted_path.is_empty()
+	if has_conflicts_now and not _had_conflicts_last_snapshot:
+		dag_canvas.trigger_conflict_jitter(head_oid)
+	_had_conflicts_last_snapshot = has_conflicts_now
+
+	# Only synthesize fallback assertions when BattleEngine hasn't delivered authoritative ones.
+	var engine_assertions: Variant = _last_battle_state.get("assertions", [])
+	if not (engine_assertions is Array) or (engine_assertions as Array).is_empty():
+		_rebuild_assertions_from_snapshot(snapshot)
 
 
 func _rebuild_file_matrix(snapshot: Dictionary) -> void:
@@ -502,14 +495,18 @@ func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 
 	var conflict_count: int = 0
 	var dirty_count: int = 0
+	_first_conflicted_path = ""
 
 	for item: Variant in files_arr:
 		if not (item is Dictionary):
 			continue
 		var f: Dictionary = item
 		var status: String = str(f.get("status", "clean"))
+		var rel_path: String = str(f.get("path", ""))
 		if status == "conflicted":
 			conflict_count += 1
+			if _first_conflicted_path.is_empty():
+				_first_conflicted_path = rel_path
 		elif status != "clean" and status != "ignored":
 			dirty_count += 1
 		file_matrix_rows.add_child(_create_file_matrix_row(f))
@@ -521,13 +518,16 @@ func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 		empty_lbl.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
 		file_matrix_rows.add_child(empty_lbl)
 
-	var repo_state: String = str(snapshot.get("repo_state", "clean"))
+	var repo_state: String = str(snapshot.get("repo_state", "clean")).to_lower()
 	var strip_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11151b"), Color("242b35"), 1, 10, 4)
 	strip_box.border_width_left = 3
 	if conflict_count > 0 or repo_state != "clean":
-		strip_box.border_color = FuiThemeBuilder.ACCENT_DANGER
+		strip_box.border_color = FuiThemeBuilder.ACCENT_DANGER if conflict_count > 0 else FuiThemeBuilder.ACCENT_ACTION
 		repo_state_badge.text = ("CONFLICT x%d" % conflict_count) if conflict_count > 0 else repo_state.to_upper()
-		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+		repo_state_badge.add_theme_color_override(
+			"font_color",
+			FuiThemeBuilder.ACCENT_DANGER if conflict_count > 0 else FuiThemeBuilder.ACCENT_ACTION
+		)
 	elif dirty_count > 0:
 		strip_box.border_color = FuiThemeBuilder.ACCENT_ACTION
 		repo_state_badge.text = "DIRTY x%d" % dirty_count
@@ -537,6 +537,12 @@ func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 		repo_state_badge.text = "CLEAN TREE"
 		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 	branch_strip_panel.add_theme_stylebox_override("panel", strip_box)
+
+	# Conflict resolution CTA vs Rebase Continue quick-action button
+	conflict_cta_button.visible = (conflict_count > 0)
+	if conflict_count > 0:
+		conflict_cta_button.text = "! 解决冲突 // MERGE TOOL (%d)" % conflict_count
+	rebase_continue_button.visible = (repo_state == "rebasing" and conflict_count == 0)
 
 
 func _create_file_matrix_row(file_dict: Dictionary) -> Control:
@@ -554,7 +560,7 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 
 	if status == "conflicted":
 		row_bg = Color("1b1114")
-		row_border = Color(FuiThemeBuilder.ACCENT_DANGER, 0.75)
+		row_border = Color(FuiThemeBuilder.ACCENT_DANGER, 0.85)
 		path_col = Color("fff0f2")
 	elif status == "ignored":
 		row_bg = Color.TRANSPARENT
@@ -565,20 +571,43 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 		row_border = Color.TRANSPARENT
 		path_col = Color("737e8f")
 
-	panel.add_theme_stylebox_override("panel", FuiThemeBuilder.make_box(row_bg, row_border, 1, 6, 4))
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(row_bg, row_border, 1, 6, 4)
+	if status == "conflicted":
+		sb.border_width_left = 3
+		sb.border_color = FuiThemeBuilder.ACCENT_DANGER
+	panel.add_theme_stylebox_override("panel", sb)
 
 	var hbox := HBoxContainer.new()
 	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_theme_constant_override("separation", 4)
 	panel.add_child(hbox)
 
-	var path_lbl := Label.new()
-	path_lbl.text = path
-	path_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	path_lbl.clip_text = true
-	path_lbl.add_theme_font_size_override("font_size", 11)
-	path_lbl.add_theme_color_override("font_color", path_col)
-	hbox.add_child(path_lbl)
+	if status == "conflicted" or status == "modified" or status == "staged" or status == "staged_and_modified" or status == "untracked":
+		var path_btn := Button.new()
+		path_btn.text = path
+		path_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		path_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		path_btn.clip_text = true
+		path_btn.flat = true
+		path_btn.add_theme_font_size_override("font_size", 11)
+		path_btn.add_theme_color_override("font_color", path_col)
+		path_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		path_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		if status == "conflicted":
+			path_btn.tooltip_text = "点击打开三方冲突解决器 (0 AP)"
+			path_btn.pressed.connect(open_conflict_modal_for_path.bind(path))
+		else:
+			path_btn.tooltip_text = "点击查看 %s 的统一 Diff" % path
+			path_btn.pressed.connect(_on_file_row_diff_requested.bind(path))
+		hbox.add_child(path_btn)
+	else:
+		var path_lbl := Label.new()
+		path_lbl.text = path
+		path_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		path_lbl.clip_text = true
+		path_lbl.add_theme_font_size_override("font_size", 11)
+		path_lbl.add_theme_color_override("font_color", path_col)
+		hbox.add_child(path_lbl)
 
 	if status == "ignored":
 		var ign_lbl := Label.new()
@@ -600,10 +629,7 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 	elif status == "untracked":
 		wd_symbol = "?"
 		wd_col = FuiThemeBuilder.ACCENT_ACTION
-	elif status == "deleted":
-		wd_symbol = "D"
-		wd_col = FuiThemeBuilder.ACCENT_DANGER
-	elif not in_workdir and in_head:
+	elif status == "deleted" or (not in_workdir and in_head):
 		wd_symbol = "D"
 		wd_col = FuiThemeBuilder.ACCENT_DANGER
 	hbox.add_child(_make_zone_cell(wd_symbol, wd_col, 28.0))
@@ -637,10 +663,632 @@ func _make_zone_cell(symbol: String, color: Color, width: float) -> Label:
 	return lbl
 
 
-func _rebuild_assertions(snapshot: Dictionary) -> void:
+func _on_file_row_diff_requested(rel_path: String) -> void:
+	if is_phase1_bridge_active() and _bridge.has_method(&"request_file_diff"):
+		_bridge.call("request_file_diff", rel_path)
+	else:
+		_dispatch_git_command("git diff -- %s" % rel_path)
+
+
+# ==================== CARD DRAG / TARGETING / PLAY WORKFLOW ====================
+
+func _on_card_drag_started(card: CardView) -> void:
+	if card == null or card.is_unplayable:
+		return
+	_dragging_card = card
+	_locked_target_oid = ""
+	_locked_target_ref = ""
+	_last_preview_valid = false
+	_pre_drag_terminal_text = terminal_line_edit.text
+	pty_drawer.hide_completions()
+	dag_canvas.clear_preview()
+
+
+func _on_card_drag_moved(card: CardView, global_pos: Vector2) -> void:
+	if _dragging_card != card or card == null:
+		return
+
+	var origin_global: Vector2 = card.get_aim_origin_global()
+	var needs_commit: bool = card.requires_commit_target()
+	var needs_file: bool = _card_requires_file_target(card)
+
+	if needs_commit:
+		var hit: Dictionary = dag_canvas.find_commit_at_global_pos(global_pos, 48.0)
+		if not hit.is_empty():
+			var oid: String = str(hit.get("oid", ""))
+			var ref_name: String = str(hit.get("ref_name", hit.get("short_oid", "")))
+			var snap_pos: Vector2 = hit.get("global_pos", global_pos)
+			if oid != _locked_target_oid:
+				_locked_target_oid = oid
+				_locked_target_ref = ref_name
+				_update_card_target_preview(card, oid, ref_name)
+			var aim_col: Color = FuiThemeBuilder.ACCENT_ACTION if _last_preview_valid else FuiThemeBuilder.ACCENT_DANGER
+			card.set_locked_target(ref_name)
+			aiming_overlay.show_aim(origin_global, snap_pos, true, aim_col, ref_name)
+		else:
+			if not _locked_target_oid.is_empty():
+				_locked_target_oid = ""
+				_locked_target_ref = ""
+				_last_preview_valid = false
+				dag_canvas.clear_preview()
+				_set_terminal_preview_echo(_pre_drag_terminal_text)
+			card.set_locked_target("")
+			aiming_overlay.show_aim(origin_global, global_pos, false, card.get_semantic_accent(), "")
+	elif needs_file:
+		var target_file: String = _pick_default_dirty_file()
+		var above_hand: bool = _is_above_hand_zone(global_pos)
+		_locked_target_ref = target_file if above_hand else ""
+		_last_preview_valid = above_hand and not target_file.is_empty()
+		card.set_locked_target(target_file if _last_preview_valid else "")
+		aiming_overlay.show_aim(
+			origin_global,
+			global_pos,
+			_last_preview_valid,
+			FuiThemeBuilder.ACCENT_SYSTEM if _last_preview_valid else FuiThemeBuilder.ACCENT_DANGER,
+			target_file if _last_preview_valid else "无变更文件"
+		)
+		if _last_preview_valid:
+			_set_terminal_preview_echo(str(card.card_data.get("command_template", "git add {target}")).replace("{target}", target_file))
+		else:
+			_set_terminal_preview_echo(_pre_drag_terminal_text)
+	else:
+		# Non-targeted card: valid whenever dragged above the bottom card hand area.
+		var above_hand: bool = _is_above_hand_zone(global_pos)
+		_last_preview_valid = above_hand and card.is_affordable
+		card.set_locked_target("RELEASE TO EXEC" if _last_preview_valid else "")
+		aiming_overlay.show_aim(
+			origin_global,
+			global_pos,
+			_last_preview_valid,
+			card.get_semantic_accent(),
+			str(card.card_data.get("command_template", "")) if _last_preview_valid else ""
+		)
+		if _last_preview_valid:
+			_set_terminal_preview_echo(str(card.card_data.get("command_template", "")))
+		else:
+			_set_terminal_preview_echo(_pre_drag_terminal_text)
+
+
+func _on_card_drag_released(card: CardView, global_pos: Vector2) -> void:
+	if _dragging_card != card:
+		return
+
+	var cancelled: bool = (global_pos.x < -1000.0 or global_pos.y < -1000.0)
+	var needs_commit: bool = card.requires_commit_target()
+	var needs_file: bool = _card_requires_file_target(card)
+	var should_play: bool = false
+	var final_target: String = ""
+
+	if not cancelled and not card.is_unplayable:
+		if needs_commit:
+			if not _locked_target_ref.is_empty() and _last_preview_valid:
+				should_play = true
+				final_target = _locked_target_ref
+		elif needs_file:
+			if _is_above_hand_zone(global_pos) and not _locked_target_ref.is_empty():
+				should_play = true
+				final_target = _locked_target_ref
+		else:
+			if _is_above_hand_zone(global_pos):
+				should_play = true
+				final_target = ""
+
+	_dragging_card = null
+	_locked_target_oid = ""
+	_locked_target_ref = ""
+	_last_preview_valid = false
+	card.set_locked_target("")
+	aiming_overlay.clear_aim()
+	dag_canvas.clear_preview()
+	_set_terminal_preview_echo(_pre_drag_terminal_text)
+
+	if should_play:
+		_execute_play_card(card, final_target)
+
+
+func _on_card_clicked(card: CardView) -> void:
+	if card == null:
+		return
+	if card.card_kind == "curse":
+		var linked: String = str(card.card_data.get("linked_file", _first_conflicted_path))
+		open_conflict_modal_for_path(linked)
+		return
+	if not card.requires_commit_target() and not _card_requires_file_target(card) and card.is_affordable:
+		_execute_play_card(card, "")
+	else:
+		# For targeted cards, clicking echoes template to command bar for quick inspection/keyboard flow.
+		var tpl: String = str(card.card_data.get("command_template", "")).replace("{target}", _pick_default_target_hint(card))
+		if not tpl.is_empty():
+			terminal_line_edit.text = tpl
+			terminal_line_edit.caret_column = tpl.length()
+			terminal_line_edit.grab_focus()
+
+
+func _on_card_hovered(_card: CardView, _hovered: bool) -> void:
+	pass
+
+
+func _update_card_target_preview(card: CardView, target_oid: String, target_ref: String) -> void:
+	if is_phase1_bridge_active() and _bridge.has_method(&"preview_card_target"):
+		var raw_json: String = str(_bridge.call("preview_card_target", card.instance_id, target_oid))
+		var parsed: Variant = JSON.parse_string(raw_json)
+		if parsed is Dictionary:
+			var p: Dictionary = parsed as Dictionary
+			_last_preview_valid = bool(p.get("valid", false))
+			var cmd_preview: String = str(p.get("command_preview", ""))
+			var projected_val: Variant = p.get("projected_commits", [])
+			var projected: Array = projected_val if projected_val is Array else []
+			if _last_preview_valid:
+				dag_canvas.set_preview_from_dict(target_oid, projected, FuiThemeBuilder.ACCENT_ACTION)
+				_set_terminal_preview_echo(cmd_preview)
+			else:
+				dag_canvas.set_preview_from_dict(target_oid, [], FuiThemeBuilder.ACCENT_DANGER)
+				var reason: String = str(p.get("reason", "目标无效"))
+				_set_terminal_preview_echo("# %s" % reason)
+			return
+
+	# Fallback preview when Rust BattleEngine is unavailable
+	_last_preview_valid = card.is_affordable
+	var cmd_tpl: String = str(card.card_data.get("command_template", "git rebase {target}"))
+	_set_terminal_preview_echo(cmd_tpl.replace("{target}", target_ref))
+	var projected_fallback: Array = _compute_fallback_projected_commits()
+	dag_canvas.set_preview_from_dict(target_oid, projected_fallback, FuiThemeBuilder.ACCENT_ACTION)
+
+
+func _execute_play_card(card: CardView, target_ref: String) -> void:
+	if is_phase1_bridge_active() and _bridge.has_method(&"play_card"):
+		_bridge.call("play_card", card.instance_id, target_ref)
+	else:
+		var cmd: String = str(card.card_data.get("command_template", "")).replace("{target}", target_ref).strip_edges()
+		if not cmd.is_empty():
+			_dispatch_git_command(cmd)
+
+
+func _is_above_hand_zone(global_pos: Vector2) -> bool:
+	var cockpit_rect: Rect2 = bottom_cockpit_panel.get_global_rect()
+	return global_pos.y < (cockpit_rect.position.y + 8.0)
+
+
+func _card_requires_file_target(card: CardView) -> bool:
+	var targets_val: Variant = card.card_data.get("target_types", [])
+	if not (targets_val is Array):
+		return false
+	for item: Variant in targets_val:
+		if str(item).to_lower() == "file":
+			return true
+	return false
+
+
+func _pick_default_dirty_file() -> String:
+	var raw_files: Variant = _last_snapshot.get("files", [])
+	if raw_files is Array:
+		for item: Variant in raw_files:
+			if item is Dictionary:
+				var f: Dictionary = item
+				var st: String = str(f.get("status", "clean"))
+				if st == "modified" or st == "untracked" or st == "staged_and_modified" or st == "conflicted":
+					return str(f.get("path", ""))
+	return ""
+
+
+func _pick_default_target_hint(card: CardView) -> String:
+	if _card_requires_file_target(card):
+		var df: String = _pick_default_dirty_file()
+		return df if not df.is_empty() else "ui.ts"
+	var raw_refs: Variant = _last_snapshot.get("refs", [])
+	if raw_refs is Array:
+		for item: Variant in raw_refs:
+			if item is Dictionary and str((item as Dictionary).get("short_name", "")) == "origin/main":
+				return "origin/main"
+	return "main"
+
+
+func _set_terminal_preview_echo(text: String) -> void:
+	_suppress_cli_preview = true
+	terminal_line_edit.text = text
+	terminal_line_edit.caret_column = text.length()
+	_suppress_cli_preview = false
+
+
+# ==================== CONFLICT RESOLUTION MODAL FLOW ====================
+
+func _show_conflict_modal(conflict_data: Dictionary) -> void:
+	var modal: ConflictResolverModal = null
+	if _active_conflict_modal != null and is_instance_valid(_active_conflict_modal):
+		modal = _active_conflict_modal
+	else:
+		var inst: Node = CONFLICT_MODAL_SCENE.instantiate()
+		if not (inst is ConflictResolverModal):
+			_append_pty_error("Failed to instantiate ConflictResolverModal.")
+			return
+		modal = inst as ConflictResolverModal
+		_active_conflict_modal = modal
+		modal.resolution_submitted.connect(_on_conflict_resolution_submitted)
+		modal.file_selected.connect(_on_conflict_modal_file_selected)
+		modal.closed.connect(_on_conflict_modal_closed)
+
+		var stack: Node = _get_screen_stack()
+		if stack != null and stack.has_method(&"push_modal"):
+			stack.call("push_modal", modal, self)
+		else:
+			add_child(modal)
+
+	var files_val: Variant = _last_snapshot.get("files", [])
+	if files_val is Array:
+		modal.set_file_queue(files_val as Array)
+	modal.load_conflict_data(conflict_data)
+
+
+func _on_conflict_modal_file_selected(rel_path: String) -> void:
+	open_conflict_modal_for_path(rel_path)
+
+
+func _on_conflict_modal_closed() -> void:
+	_active_conflict_modal = null
+
+
+func _on_conflict_resolution_submitted(rel_path: String, resolved_content: String, stage_with_git_add: bool) -> void:
+	_active_conflict_modal = null
+	if stage_with_git_add:
+		# Trigger visual shatter animation on any linked conflict curse card in fallback mode
+		# (in live mode BattleEngine removes the curse and CardHand.sync_hand plays shatter automatically).
+		if not _phase1_bridge_active:
+			for c: CardView in card_hand.get_all_cards():
+				if c.card_kind == "curse":
+					var linked: String = str(c.card_data.get("linked_file", ""))
+					if linked.is_empty() or linked == rel_path:
+						c.play_purge_animation()
+						break
+
+	if is_phase1_bridge_active() and _bridge.has_method(&"resolve_conflict_file"):
+		_bridge.call("resolve_conflict_file", rel_path, resolved_content, stage_with_git_add)
+	else:
+		pty_drawer.append_system_line(
+			"Resolved %s (%s) — offline fallback preview."
+			% [rel_path, "saved + git add" if stage_with_git_add else "saved to workdir"]
+		)
+
+
+# ==================== TERMINAL / PTY / TAB COMPLETION ====================
+
+func _dispatch_git_command(cmd_line: String) -> void:
+	var trimmed: String = cmd_line.strip_edges()
+	if trimmed.is_empty():
+		return
+	if _command_history.is_empty() or _command_history[_command_history.size() - 1] != trimmed:
+		_command_history.append(trimmed)
+	_history_cursor = _command_history.size()
+
+	pty_drawer.hide_completions()
+	dag_canvas.clear_preview()
+	_set_pty_expanded(true)
+	if is_bridge_active():
+		_bridge.call("run_command_async", trimmed)
+	else:
+		pty_drawer.append_system_line("[offline preview] $ %s (GitSpireBridge dylib not loaded)" % trimmed)
+
+
+func _on_terminal_submitted(text: String) -> void:
+	if pty_drawer.is_completions_visible():
+		var accepted: String = pty_drawer.accept_selected()
+		if not accepted.is_empty():
+			terminal_line_edit.text = accepted
+			terminal_line_edit.caret_column = accepted.length()
+			return
+	var trimmed: String = text.strip_edges()
+	terminal_line_edit.clear()
+	if trimmed.is_empty():
+		return
+	_dispatch_git_command(trimmed)
+
+
+func _on_terminal_run_button_pressed() -> void:
+	_on_terminal_submitted(terminal_line_edit.text)
+	terminal_line_edit.grab_focus()
+
+
+func _on_terminal_text_changed(new_text: String) -> void:
+	if _suppress_cli_preview or _dragging_card != null:
+		return
+	_update_live_cli_dag_preview(new_text)
+
+
+func _update_live_cli_dag_preview(cmd_text: String) -> void:
+	var trimmed: String = cmd_text.strip_edges()
+	if not trimmed.begins_with("git rebase ") and not trimmed.begins_with("git cherry-pick "):
+		dag_canvas.clear_preview()
+		return
+	var parts: PackedStringArray = trimmed.split(" ", false)
+	if parts.size() < 3:
+		dag_canvas.clear_preview()
+		return
+	var ref_arg: String = parts[parts.size() - 1]
+	if ref_arg.begins_with("-"):
+		dag_canvas.clear_preview()
+		return
+	var target_oid: String = _resolve_ref_to_oid(ref_arg)
+	if target_oid.is_empty():
+		dag_canvas.clear_preview()
+		return
+	var projected: Array = _compute_fallback_projected_commits() if parts[1] == "rebase" else [target_oid]
+	dag_canvas.set_preview_from_dict(target_oid, projected, FuiThemeBuilder.ACCENT_SYSTEM)
+
+
+func _on_terminal_line_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key_ev: InputEventKey = event
+	if not key_ev.pressed:
+		return
+
+	if key_ev.keycode == KEY_TAB:
+		_handle_terminal_tab()
+		terminal_line_edit.accept_event()
+		return
+
+	if key_ev.keycode == KEY_ESCAPE and pty_drawer.is_completions_visible():
+		pty_drawer.hide_completions()
+		terminal_line_edit.accept_event()
+		return
+
+	if pty_drawer.is_completions_visible():
+		if key_ev.keycode == KEY_UP:
+			pty_drawer.move_selection(-1)
+			terminal_line_edit.accept_event()
+			return
+		elif key_ev.keycode == KEY_DOWN:
+			pty_drawer.move_selection(1)
+			terminal_line_edit.accept_event()
+			return
+
+	if key_ev.keycode == KEY_UP and not _command_history.is_empty():
+		_history_cursor = maxi(0, _history_cursor - 1)
+		terminal_line_edit.text = _command_history[_history_cursor]
+		terminal_line_edit.caret_column = terminal_line_edit.text.length()
+		terminal_line_edit.accept_event()
+	elif key_ev.keycode == KEY_DOWN and not _command_history.is_empty():
+		_history_cursor = mini(_command_history.size(), _history_cursor + 1)
+		if _history_cursor < _command_history.size():
+			terminal_line_edit.text = _command_history[_history_cursor]
+		else:
+			terminal_line_edit.clear()
+		terminal_line_edit.caret_column = terminal_line_edit.text.length()
+		terminal_line_edit.accept_event()
+
+
+func _handle_terminal_tab() -> void:
+	if pty_drawer.is_completions_visible():
+		var accepted: String = pty_drawer.accept_selected()
+		if not accepted.is_empty():
+			terminal_line_edit.text = accepted
+			terminal_line_edit.caret_column = accepted.length()
+			_update_live_cli_dag_preview(accepted)
+		return
+
+	var items: Array = _fetch_completions(terminal_line_edit.text)
+	if items.is_empty():
+		return
+	if items.size() == 1 and items[0] is Dictionary:
+		var single: Dictionary = items[0]
+		var ins: String = str(single.get("insert_text", single.get("label", "")))
+		if not ins.is_empty():
+			terminal_line_edit.text = ins
+			terminal_line_edit.caret_column = ins.length()
+			_update_live_cli_dag_preview(ins)
+		return
+	_set_pty_expanded(true)
+	pty_drawer.show_completions(items)
+
+
+func _fetch_completions(prefix: String) -> Array:
+	if is_phase1_bridge_active() and _bridge.has_method(&"request_completions"):
+		var raw_json: String = str(_bridge.call("request_completions", prefix))
+		var parsed: Variant = JSON.parse_string(raw_json)
+		if parsed is Array:
+			return parsed as Array
+
+	# Offline fallback completions from current snapshot
+	var fallback: Array = []
+	var refs_val: Variant = _last_snapshot.get("refs", [])
+	if refs_val is Array:
+		for item: Variant in refs_val:
+			if item is Dictionary:
+				var r: Dictionary = item
+				var sname: String = str(r.get("short_name", ""))
+				if not sname.is_empty():
+					fallback.append({
+						"insert_text": prefix + sname,
+						"label": sname,
+						"detail": str(r.get("target_oid", "")).left(4),
+						"kind": str(r.get("kind", "branch")),
+					})
+	return fallback
+
+
+func _on_pty_macro_requested(cmd: String) -> void:
+	terminal_line_edit.text = cmd
+	terminal_line_edit.caret_column = cmd.length()
+	terminal_line_edit.grab_focus()
+	_update_live_cli_dag_preview(cmd)
+
+
+func _on_pty_completion_accepted(insert_text: String) -> void:
+	if insert_text.is_empty():
+		return
+	terminal_line_edit.text = insert_text
+	terminal_line_edit.caret_column = insert_text.length()
+	terminal_line_edit.grab_focus()
+	_update_live_cli_dag_preview(insert_text)
+
+
+# ==================== TOP & COCKPIT CONTROLS ====================
+
+func _on_toggle_pty_pressed() -> void:
+	_set_pty_expanded(not _pty_expanded)
+
+
+func _set_pty_expanded(expanded: bool) -> void:
+	_pty_expanded = expanded
+	pty_drawer.visible = expanded
+	card_hand.visible = not expanded
+	if not expanded:
+		pty_drawer.hide_completions()
+	toggle_pty_button.text = "[ ` ] 收起 PTY ▾" if expanded else "[ ` ] 展开 PTY ▴"
+	terminal_status_dot.color = FuiThemeBuilder.ACCENT_SYSTEM if expanded else FuiThemeBuilder.ACCENT_ACTION
+
+
+func _on_cli_mode_toggled(toggled_on: bool) -> void:
+	_set_pty_expanded(toggled_on)
+
+
+func _on_xray_toggled(toggled_on: bool) -> void:
+	pty_drawer.append_system_line("X-RAY plumbing overlay: %s (Phase 3 target)" % ("ON" if toggled_on else "OFF"))
+
+
+func _on_undo_pressed() -> void:
+	if is_phase1_bridge_active() and _bridge.has_method(&"undo_step"):
+		_bridge.call("undo_step")
+	else:
+		_dispatch_git_command("git reflog -n 5")
+
+
+func _on_map_pressed() -> void:
+	pty_drawer.append_system_line("Spire Map screen queued for Phase 2.")
+
+
+func _on_deck_pressed() -> void:
+	var hand_cnt: int = card_hand.get_card_count()
+	var draw_cnt: int = int(_last_battle_state.get("draw_pile_count", 0))
+	var disc_cnt: int = int(_last_battle_state.get("discard_pile_count", 0))
+	pty_drawer.append_system_line("DECK STATUS: hand=%d, draw=%d, discard=%d" % [hand_cnt, draw_cnt, disc_cnt])
+
+
+func _on_end_turn_pressed() -> void:
+	dag_canvas.clear_preview()
+	aiming_overlay.clear_aim()
+	if is_phase1_bridge_active() and _bridge.has_method(&"end_turn"):
+		_bridge.call("end_turn")
+	else:
+		pty_drawer.append_system_line("END PHASE signaled (offline fallback mode).")
+
+
+func _on_restart_encounter_pressed() -> void:
+	outcome_overlay.visible = false
+	_current_seed += 1
+	if is_phase1_bridge_active() and _bridge.has_method(&"start_encounter"):
+		var base_dir: String = OS.get_user_data_dir().path_join("sandboxes")
+		var data_dir: String = ProjectSettings.globalize_path("res://data")
+		_bridge.call("start_encounter", base_dir, data_dir, DEFAULT_ENCOUNTER_ID, _current_seed, false)
+	else:
+		_load_fallback_demo_mode("Restarted fallback Act 2 demo encounter.")
+	terminal_line_edit.grab_focus()
+
+
+func _on_commit_selected(oid: String, short_oid: String) -> void:
+	pty_drawer.append_system_line("Selected commit %s (%s)" % [short_oid, oid.left(12)])
+
+
+func _on_commit_hash_requested(short_oid: String) -> void:
+	var cur: String = terminal_line_edit.text
+	var separator: String = "" if (cur.is_empty() or cur.ends_with(" ")) else " "
+	terminal_line_edit.text = cur + separator + short_oid
+	terminal_line_edit.caret_column = terminal_line_edit.text.length()
+	terminal_line_edit.grab_focus()
+
+
+func _append_pty_error(msg: String) -> void:
+	_set_pty_expanded(true)
+	pty_drawer.append_error_line(msg)
+
+
+# ==================== TELEMETRY WIDGET BUILDERS ====================
+
+func _build_stability_gauge(current_hp: int, max_hp: int) -> void:
+	for child: Node in stability_segments.get_children():
+		child.queue_free()
+	var total_segments: int = 10
+	var filled: int = int(round(float(current_hp) / maxf(1.0, float(max_hp)) * float(total_segments)))
+	for i: int in range(total_segments):
+		var seg := ColorRect.new()
+		seg.custom_minimum_size = Vector2(8.0, 12.0)
+		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if i < filled - 1:
+			seg.color = FuiThemeBuilder.TEXT_PRIMARY
+		elif i == filled - 1 and filled > 0:
+			seg.color = FuiThemeBuilder.ACCENT_ACTION
+		else:
+			seg.color = Color("1d222b")
+		stability_segments.add_child(seg)
+	stability_value_label.text = "%d/%d" % [current_hp, max_hp]
+
+
+func _build_relic_rail_from_state(relics: Array) -> void:
+	for child: Node in relic_slots.get_children():
+		child.queue_free()
+	var rendered: int = 0
+	for item: Variant in relics:
+		if not (item is Dictionary):
+			continue
+		var r: Dictionary = item
+		var rid: String = str(r.get("id", ""))
+		var rname: String = str(r.get("name", rid))
+		var rdesc: String = str(r.get("desc", ""))
+		var triggered: int = int(r.get("triggered_count", 0))
+		var is_charged: bool = triggered > 0 or rid == "reflog_watch"
+
+		var slot := PanelContainer.new()
+		slot.custom_minimum_size = Vector2(26.0, 26.0)
+		slot.tooltip_text = "%s\n%s" % [rname, rdesc]
+		var border_col: Color = FuiThemeBuilder.ACCENT_ACTION if is_charged else FuiThemeBuilder.BORDER_FOCUS
+		slot.add_theme_stylebox_override("panel", FuiThemeBuilder.make_box(Color("13171d"), border_col, 1, 2, 1))
+		var lbl := Label.new()
+		lbl.text = RELIC_GLYPHS.get(rid, "◇")
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION if is_charged else Color("cfd6e0"))
+		slot.add_child(lbl)
+		relic_slots.add_child(slot)
+		rendered += 1
+
+	var empty_sockets: int = maxi(0, 6 - rendered)
+	for _i: int in range(empty_sockets):
+		var empty_slot := PanelContainer.new()
+		empty_slot.custom_minimum_size = Vector2(26.0, 26.0)
+		empty_slot.add_theme_stylebox_override("panel", FuiThemeBuilder.make_box(Color.TRANSPARENT, Color("222831"), 1, 2, 1))
+		relic_slots.add_child(empty_slot)
+
+
+func _build_ap_bars(current_ap: int, max_ap: int) -> void:
+	for child: Node in ap_bars_hbox.get_children():
+		child.queue_free()
+	ap_value_label.text = "%d/%d" % [current_ap, max_ap]
+	for i: int in range(max_ap):
+		var bar := ColorRect.new()
+		bar.custom_minimum_size = Vector2(0.0, 6.0)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.color = FuiThemeBuilder.ACCENT_ACTION if i < current_ap else Color("232a35")
+		ap_bars_hbox.add_child(bar)
+
+
+func _rebuild_assertions_from_list(assertions: Array) -> void:
 	for child: Node in assertion_list_vbox.get_children():
 		child.queue_free()
+	var passed_count: int = 0
+	for item: Variant in assertions:
+		if not (item is Dictionary):
+			continue
+		var a: Dictionary = item
+		var passed: bool = bool(a.get("passed", false))
+		var label_txt: String = str(a.get("label", ""))
+		if passed:
+			passed_count += 1
+		assertion_list_vbox.add_child(_make_assertion_card(passed, label_txt))
+	assertions_count_label.text = "%d / %d" % [passed_count, assertions.size()]
 
+
+func _rebuild_assertions_from_snapshot(snapshot: Dictionary) -> void:
 	var has_origin_main: bool = false
 	var origin_oid: String = ""
 	var raw_refs: Variant = snapshot.get("refs", [])
@@ -657,27 +1305,108 @@ func _rebuild_assertions(snapshot: Dictionary) -> void:
 	if head_val is Dictionary:
 		head_oid = str(head_val.get("commit_oid", ""))
 
-	var has_conflict: bool = false
-	var raw_files: Variant = snapshot.get("files", [])
-	if raw_files is Array:
-		for item: Variant in raw_files:
-			if item is Dictionary and str(item.get("status", "")) == "conflicted":
-				has_conflict = true
-				break
-
+	var has_conflict: bool = not _first_conflicted_path.is_empty()
 	var is_rebased: bool = false
 	if has_origin_main and not head_oid.is_empty() and not has_conflict:
 		is_rebased = _is_ancestor_in_snapshot(snapshot, origin_oid, head_oid)
 
-	var passed_count: int = (1 if has_origin_main else 0) + (1 if is_rebased else 0)
-	assertions_count_label.text = "%d / 2" % passed_count
+	_rebuild_assertions_from_list([
+		{"label": "已拉取远端 origin/main 提交", "passed": has_origin_main},
+		{"label": "feat/auth 线性变基至 origin/main 且无冲突", "passed": is_rebased},
+	])
 
-	assertion_list_vbox.add_child(
-		_make_assertion_card(has_origin_main, "已拉取远端 origin/main 提交")
-	)
-	assertion_list_vbox.add_child(
-		_make_assertion_card(is_rebased, "feat/auth 线性变基至 origin/main 且无冲突")
-	)
+
+func _make_assertion_card(passed: bool, description: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bg: Color = Color("0f171a") if passed else Color("11151b")
+	var border: Color = Color(FuiThemeBuilder.ACCENT_SYSTEM, 0.55) if passed else Color("2d3542")
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(bg, border, 1, 8, 6)
+	sb.border_width_left = 3
+	sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM if passed else FuiThemeBuilder.ACCENT_ACTION
+	panel.add_theme_stylebox_override("panel", sb)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 8)
+	panel.add_child(hbox)
+
+	var mark := Label.new()
+	mark.text = "✓" if passed else "□"
+	mark.add_theme_font_size_override("font_size", 12)
+	mark.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM if passed else FuiThemeBuilder.ACCENT_ACTION)
+	hbox.add_child(mark)
+
+	var text_lbl := Label.new()
+	text_lbl.text = description
+	text_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_lbl.add_theme_font_size_override("font_size", 11)
+	text_lbl.add_theme_color_override("font_color", Color("b7d8dc") if passed else FuiThemeBuilder.TEXT_PRIMARY)
+	hbox.add_child(text_lbl)
+	return panel
+
+
+func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, pure_cli_intact: bool) -> void:
+	if outcome != "victory" and outcome != "defeat":
+		outcome_overlay.visible = false
+		return
+
+	var is_victory: bool = (outcome == "victory")
+	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM if is_victory else FuiThemeBuilder.ACCENT_DANGER
+	outcome_index_label.text = "ENCOUNTER RESOLVED // VICTORY" if is_victory else "ENCOUNTER FAILED // REPOSITORY COLLAPSED"
+	outcome_index_label.add_theme_color_override("font_color", accent)
+	outcome_title_label.text = "事故已收口 · 线性历史校验通过" if is_victory else "仓库稳定度归零 · 事故失控"
+	outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+	outcome_stats_label.text = "用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp]
+	outcome_cli_badge.visible = is_victory and pure_cli_intact
+
+	var banner_sb: StyleBoxFlat = FuiThemeBuilder.make_box(FuiThemeBuilder.BG_BAR, accent, 1, 24, 20)
+	banner_sb.border_width_top = 4
+	outcome_banner_panel.add_theme_stylebox_override("panel", banner_sb)
+
+	outcome_overlay.visible = true
+	restart_encounter_button.grab_focus()
+
+
+# ==================== HELPERS & STYLING ====================
+
+func _resolve_ref_to_oid(ref_arg: String) -> String:
+	var raw_refs: Variant = _last_snapshot.get("refs", [])
+	if raw_refs is Array:
+		for item: Variant in raw_refs:
+			if item is Dictionary:
+				var r: Dictionary = item
+				if str(r.get("short_name", "")) == ref_arg or str(r.get("full_name", "")) == ref_arg:
+					return str(r.get("target_oid", ""))
+	var raw_commits: Variant = _last_snapshot.get("commits", [])
+	if raw_commits is Array:
+		for item: Variant in raw_commits:
+			if item is Dictionary:
+				var c: Dictionary = item
+				var oid: String = str(c.get("oid", ""))
+				if oid == ref_arg or str(c.get("short_oid", "")) == ref_arg or oid.begins_with(ref_arg):
+					return oid
+	return ""
+
+
+func _compute_fallback_projected_commits() -> Array:
+	var replay: Array = []
+	var head_val: Variant = _last_snapshot.get("head", {})
+	var head_oid: String = str(head_val.get("commit_oid", "")) if head_val is Dictionary else ""
+	var raw_commits: Variant = _last_snapshot.get("commits", [])
+	if raw_commits is Array:
+		for item: Variant in raw_commits:
+			if item is Dictionary:
+				var c: Dictionary = item
+				if not bool(c.get("is_dangling", false)) and int(c.get("lane", 0)) == 2:
+					replay.append({
+						"oid": str(c.get("oid", "")),
+						"short_oid": str(c.get("short_oid", "")),
+						"summary": str(c.get("summary", "")),
+					})
+	if replay.is_empty() and not head_oid.is_empty():
+		replay.append({"oid": head_oid, "short_oid": head_oid.left(4), "summary": "HEAD"})
+	return replay
 
 
 func _is_ancestor_in_snapshot(snapshot: Dictionary, ancestor_oid: String, descendant_oid: String) -> bool:
@@ -710,190 +1439,262 @@ func _is_ancestor_in_snapshot(snapshot: Dictionary, ancestor_oid: String, descen
 	return false
 
 
-func _make_assertion_card(passed: bool, description: String) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var bg: Color = Color("0f171a") if passed else Color("11151b")
-	var border: Color = Color(FuiThemeBuilder.ACCENT_SYSTEM, 0.55) if passed else Color("2d3542")
-	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(bg, border, 1, 8, 6)
-	sb.border_width_left = 3
-	sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM if passed else FuiThemeBuilder.ACCENT_ACTION
-	panel.add_theme_stylebox_override("panel", sb)
+func _get_screen_stack() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null("ScreenStack")
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 8)
-	panel.add_child(hbox)
 
-	var mark := Label.new()
-	mark.text = "✓" if passed else "□"
-	mark.add_theme_font_size_override("font_size", 12)
-	mark.add_theme_color_override(
-		"font_color",
-		FuiThemeBuilder.ACCENT_SYSTEM if passed else FuiThemeBuilder.ACCENT_ACTION
+func _apply_fui_styling() -> void:
+	top_telemetry_bar.add_theme_stylebox_override(
+		"panel",
+		FuiThemeBuilder.make_box(FuiThemeBuilder.BG_BAR, Color.TRANSPARENT, 0, 14, 6)
 	)
-	hbox.add_child(mark)
+	bottom_cockpit_panel.add_theme_stylebox_override(
+		"panel",
+		FuiThemeBuilder.make_box(FuiThemeBuilder.BG_TERMINAL, Color.TRANSPARENT, 0, 14, 8)
+	)
+	terminal_input_bar.add_theme_stylebox_override(
+		"panel",
+		FuiThemeBuilder.make_box(FuiThemeBuilder.BG_TERMINAL, Color.TRANSPARENT, 0, 14, 8)
+	)
 
-	var text_lbl := Label.new()
-	text_lbl.text = description
-	text_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_lbl.add_theme_font_size_override("font_size", 11)
-	text_lbl.add_theme_color_override("font_color", Color("b7d8dc") if passed else FuiThemeBuilder.TEXT_PRIMARY)
-	hbox.add_child(text_lbl)
-	return panel
+	run_meta_code.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	run_meta_title.add_theme_color_override("font_color", Color("cfd6e0"))
+	dag_header_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	timing_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	adversary_index_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+	boss_sub_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	boss_comms_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
+	assertions_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	ap_header_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	pile_summary_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
+	terminal_prompt_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 
+	# Branch strip panel
+	var branch_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11151b"), Color("242b35"), 1, 10, 4)
+	branch_box.border_width_left = 3
+	branch_box.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+	branch_strip_panel.add_theme_stylebox_override("panel", branch_box)
 
-func _dispatch_git_command(cmd_line: String) -> void:
-	var trimmed: String = cmd_line.strip_edges()
-	if trimmed.is_empty():
-		return
-	if _command_history.is_empty() or _command_history[_command_history.size() - 1] != trimmed:
-		_command_history.append(trimmed)
-	_history_cursor = _command_history.size()
+	# Conflict CTA (Alert Crimson) & Rebase Continue (Instrument Cyan / Signal Orange)
+	var conflict_sb: StyleBoxFlat = FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_DANGER)
+	conflict_cta_button.add_theme_stylebox_override("normal", conflict_sb)
+	conflict_cta_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("ff5768"), Color.WHITE))
+	conflict_cta_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
+	conflict_cta_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
-	_set_pty_expanded(true)
-	if is_bridge_active():
-		_bridge.call("run_command_async", trimmed)
-	else:
-		_append_pty_system("[offline preview] $ %s (GitSpireBridge dylib not loaded)" % trimmed)
+	var rebase_cont_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0f1d22"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 10, 6)
+	rebase_cont_sb.border_width_left = 3
+	rebase_continue_button.add_theme_stylebox_override("normal", rebase_cont_sb)
+	rebase_continue_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_SYSTEM, Color.WHITE))
+	rebase_continue_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	rebase_continue_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
+	# Right adversary crimson intent box
+	var intent_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("160d10"), FuiThemeBuilder.ACCENT_DANGER, 1, 10, 7)
+	intent_box.border_width_left = 4
+	intent_panel.add_theme_stylebox_override("panel", intent_box)
+	intent_title_label.add_theme_color_override("font_color", Color("ff7381"))
+	intent_damage_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+	intent_target_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
 
-func _on_terminal_submitted(text: String) -> void:
-	var trimmed: String = text.strip_edges()
-	terminal_line_edit.clear()
-	if trimmed.is_empty():
-		return
-	_dispatch_git_command(trimmed)
+	# Left AP module with 3px Signal Orange top bar
+	var ap_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("10141a"), Color("2a323e"), 1, 12, 8)
+	ap_box.border_width_top = 3
+	ap_box.border_color = FuiThemeBuilder.ACCENT_ACTION
+	ap_module_panel.add_theme_stylebox_override("panel", ap_box)
 
+	# Signal Orange End Turn switch
+	end_turn_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION))
+	end_turn_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("ff7338"), Color.WHITE))
+	end_turn_button.add_theme_stylebox_override("pressed", FuiThemeBuilder.make_accent_button_box(Color("d94a0f"), Color.WHITE))
+	end_turn_button.add_theme_stylebox_override("focus", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION, Color.WHITE))
+	end_turn_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
+	end_turn_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
+	end_turn_button.add_theme_color_override("font_pressed_color", FuiThemeBuilder.BG_CANVAS)
+	end_turn_button.add_theme_color_override("font_focus_color", FuiThemeBuilder.BG_CANVAS)
 
-func _on_terminal_run_button_pressed() -> void:
-	_on_terminal_submitted(terminal_line_edit.text)
-	terminal_line_edit.grab_focus()
+	# CLI challenge button accent border
+	var cli_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("1a1410"), FuiThemeBuilder.ACCENT_ACTION, 1, 8, 4)
+	cli_box.border_width_left = 3
+	cli_mode_button.add_theme_stylebox_override("normal", cli_box)
+	cli_mode_button.add_theme_color_override("font_color", Color("ff8f5e"))
 
+	# Cyan terminal execute & PTY toggle buttons
+	terminal_run_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_SYSTEM))
+	terminal_run_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("52d4e0"), Color.WHITE))
+	terminal_run_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
+	terminal_run_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
-func _on_terminal_line_gui_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
-		return
-	var key_ev: InputEventKey = event
-	if not key_ev.pressed:
-		return
-	if key_ev.keycode == KEY_UP and not _command_history.is_empty():
-		_history_cursor = maxi(0, _history_cursor - 1)
-		terminal_line_edit.text = _command_history[_history_cursor]
-		terminal_line_edit.caret_column = terminal_line_edit.text.length()
-		terminal_line_edit.accept_event()
-	elif key_ev.keycode == KEY_DOWN and not _command_history.is_empty():
-		_history_cursor = mini(_command_history.size(), _history_cursor + 1)
-		if _history_cursor < _command_history.size():
-			terminal_line_edit.text = _command_history[_history_cursor]
-		else:
-			terminal_line_edit.clear()
-		terminal_line_edit.caret_column = terminal_line_edit.text.length()
-		terminal_line_edit.accept_event()
+	toggle_pty_button.add_theme_stylebox_override(
+		"normal",
+		FuiThemeBuilder.make_box(FuiThemeBuilder.SURFACE_CARD, FuiThemeBuilder.ACCENT_SYSTEM, 1, 10, 4)
+	)
 
-
-func _on_toggle_pty_pressed() -> void:
-	_set_pty_expanded(not _pty_expanded)
-
-
-func _set_pty_expanded(expanded: bool) -> void:
-	_pty_expanded = expanded
-	pty_drawer_panel.visible = expanded
-	card_dock_panel.visible = not expanded
-	toggle_pty_button.text = "[ ` ] 收起 PTY ▾" if expanded else "[ ` ] 展开 PTY ▴"
-	terminal_status_dot.color = FuiThemeBuilder.ACCENT_SYSTEM if expanded else FuiThemeBuilder.ACCENT_ACTION
-
-
-func _on_cli_mode_toggled(toggled_on: bool) -> void:
-	_set_pty_expanded(toggled_on)
-
-
-func _on_xray_toggled(toggled_on: bool) -> void:
-	_append_pty_system("X-RAY plumbing overlay: %s (Phase 3 target)" % ("ON" if toggled_on else "OFF"))
-
-
-func _on_undo_pressed() -> void:
-	_dispatch_git_command("git reflog -n 5")
-
-
-func _on_map_pressed() -> void:
-	_append_pty_system("Spire Map screen queued for Phase 2.")
-
-
-func _on_deck_pressed() -> void:
-	_append_pty_system("Deck viewer modal queued for Phase 1.")
-
-
-func _on_end_turn_pressed() -> void:
-	dag_canvas.clear_preview()
-	_preview_card_active = false
-	_append_pty_system("END PHASE signaled — turn loop activates in Phase 1.")
+	# Outcome scrim overlay & restart button
+	outcome_overlay.add_theme_stylebox_override(
+		"panel",
+		FuiThemeBuilder.make_box(Color(0.0196078, 0.0235294, 0.0313726, 0.78), Color.TRANSPARENT, 0, 0, 0)
+	)
+	outcome_cli_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	restart_encounter_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION))
+	restart_encounter_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("ff7338"), Color.WHITE))
+	restart_encounter_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
+	restart_encounter_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
 
-func _on_placeholder_card_pressed(preset_cmd: String, is_rebase_preview: bool) -> void:
-	if is_rebase_preview:
-		if _preview_card_active:
-			dag_canvas.clear_preview()
-			_preview_card_active = false
-		else:
-			_trigger_demo_rebase_preview()
-			_preview_card_active = true
-	if not preset_cmd.is_empty():
-		terminal_line_edit.text = preset_cmd
-		terminal_line_edit.caret_column = preset_cmd.length()
-		terminal_line_edit.grab_focus()
+# ==================== FALLBACK DEMO DATA ====================
+
+func _build_fallback_battle_state() -> Dictionary:
+	return {
+		"encounter_id": DEFAULT_ENCOUNTER_ID,
+		"title": "分叉巨兽 · 凌晨热修事故",
+		"act": 2,
+		"floor": 6,
+		"turn": 1,
+		"par_turns": 4,
+		"hp": 72,
+		"max_hp": 80,
+		"ap": 3,
+		"max_ap": 3,
+		"pure_cli_mode": false,
+		"pure_cli_intact": true,
+		"can_undo": false,
+		"outcome": "ongoing",
+		"enemy_name": "AI 队友 origin",
+		"enemy_dialogue": "刚往 main 推了紧急热修，别强推覆盖！",
+		"next_intent": {
+			"turn": 1,
+			"title": "强推袭击",
+			"desc": "推送 hotfix · 修改 auth.ts 制造分叉冲突",
+			"damage": 15,
+			"resolved": false,
+		},
+		"relics": [
+			{"id": ".gitignore", "name": ".gitignore 护符", "desc": "自动忽略日志与构建产物", "triggered_count": 0},
+			{"id": "rerere", "name": "rerere 印记", "desc": "自动记忆冲突解法", "triggered_count": 0},
+			{"id": "reflog_watch", "name": "reflog 怀表", "desc": "显影幽灵提交", "triggered_count": 1},
+			{"id": "pre_commit_shield", "name": "pre-commit 护盾", "desc": "拦截突发伤害", "triggered_count": 0},
+		],
+		"hand": [
+			{
+				"instance_id": 101,
+				"card_id": "fetch",
+				"name": "同步远端",
+				"kind": "skill",
+				"cost": 1,
+				"command_template": "git fetch origin",
+				"target_types": ["none"],
+				"preview_mode": "none",
+				"description": "拉取远端 origin 最新引用。",
+				"upgraded": false,
+				"retain": false,
+				"exhaust": false,
+				"unplayable": false,
+				"linked_file": "",
+			},
+			{
+				"instance_id": 102,
+				"card_id": "stash",
+				"name": "时空储物箱",
+				"kind": "skill",
+				"cost": 1,
+				"command_template": "git stash -u",
+				"target_types": ["none"],
+				"preview_mode": "none",
+				"description": "储藏工作区与未追踪修改。",
+				"upgraded": false,
+				"retain": true,
+				"exhaust": false,
+				"unplayable": false,
+				"linked_file": "",
+			},
+			{
+				"instance_id": 103,
+				"card_id": "rebase",
+				"name": "时空嫁接 · 变基",
+				"kind": "attack",
+				"cost": 2,
+				"command_template": "git rebase {target}",
+				"target_types": ["commit", "branch", "remote_branch"],
+				"preview_mode": "rebase_ghost",
+				"description": "将当前分支线性重放至目标节点。",
+				"upgraded": false,
+				"retain": false,
+				"exhaust": false,
+				"unplayable": false,
+				"linked_file": "",
+			},
+			{
+				"instance_id": 104,
+				"card_id": "reflog_eye",
+				"name": "时间回溯眼",
+				"kind": "power",
+				"cost": 0,
+				"command_template": "git reflog -n 8",
+				"target_types": ["none"],
+				"preview_mode": "none",
+				"description": "显影 HEAD 轨迹与幽灵提交。",
+				"upgraded": false,
+				"retain": false,
+				"exhaust": true,
+				"unplayable": false,
+				"linked_file": "",
+			},
+			{
+				"instance_id": 105,
+				"card_id": "conflict_curse",
+				"name": "冲突诅咒",
+				"kind": "curse",
+				"cost": 0,
+				"command_template": "<<<<<<< HEAD",
+				"target_types": ["none"],
+				"preview_mode": "none",
+				"description": "不可打出。解决 auth.ts 并 git add 净化。",
+				"upgraded": false,
+				"retain": true,
+				"exhaust": false,
+				"unplayable": true,
+				"linked_file": "auth.ts",
+			},
+		],
+		"draw_pile_count": 5,
+		"discard_pile_count": 0,
+		"exhaust_pile_count": 0,
+		"assertions": [
+			{"label": "已拉取远端 origin/main 提交", "passed": true},
+			{"label": "feat/auth 线性变基至 origin/main 且无冲突", "passed": false},
+		],
+	}
 
 
-func _trigger_demo_rebase_preview() -> void:
-	var target_oid: String = ""
-	var raw_refs: Variant = _last_snapshot.get("refs", [])
-	if raw_refs is Array:
-		for item: Variant in raw_refs:
-			if item is Dictionary and str(item.get("short_name", "")) == "origin/main":
-				target_oid = str(item.get("target_oid", ""))
-				break
-	if target_oid.is_empty():
-		return
-
-	var replay_oids: Array[String] = []
-	var head_val: Variant = _last_snapshot.get("head", {})
-	var head_oid: String = str(head_val.get("commit_oid", "")) if head_val is Dictionary else ""
-	var raw_commits: Variant = _last_snapshot.get("commits", [])
-	if raw_commits is Array:
-		for item: Variant in raw_commits:
-			if item is Dictionary:
-				var c: Dictionary = item
-				var oid: String = str(c.get("oid", ""))
-				if not bool(c.get("is_dangling", false)) and int(c.get("lane", 0)) == 2:
-					replay_oids.append(oid)
-	if replay_oids.is_empty() and not head_oid.is_empty():
-		replay_oids.append(head_oid)
-	dag_canvas.set_rebase_preview(target_oid, replay_oids)
-
-
-func _on_commit_selected(oid: String, short_oid: String) -> void:
-	_append_pty_system("Selected commit %s (%s)" % [short_oid, oid.left(12)])
-
-
-func _on_commit_hash_requested(short_oid: String) -> void:
-	var cur: String = terminal_line_edit.text
-	var separator: String = "" if (cur.is_empty() or cur.ends_with(" ")) else " "
-	terminal_line_edit.text = cur + separator + short_oid
-	terminal_line_edit.caret_column = terminal_line_edit.text.length()
-	terminal_line_edit.grab_focus()
-
-
-func _append_pty_system(msg: String) -> void:
-	pty_output_log.append_text("[color=#5e6878]// %s[/color]\n" % _escape_bbcode(msg))
-
-
-func _append_pty_error(msg: String) -> void:
-	_set_pty_expanded(true)
-	pty_output_log.append_text("[color=#ff3b4e][ERROR] %s[/color]\n" % _escape_bbcode(msg))
-
-
-func _escape_bbcode(text: String) -> String:
-	return text.replace("[", "[lb]")
+func _build_fallback_conflict_data(rel_path: String) -> Dictionary:
+	return {
+		"path": rel_path,
+		"rerere_cached": false,
+		"context_before": ["export function initAuth() {"],
+		"context_after": ["}"],
+		"blocks": [
+			{
+				"index": 0,
+				"current_label": "HEAD (feat/auth)",
+				"incoming_label": "origin/main (urgent hotfix)",
+				"current_lines": [
+					"  const mode = \"oauth2\";",
+					"  const guard = true;",
+				],
+				"incoming_lines": [
+					"  const mode = \"hotfix-patch\";",
+					"  const rateLimit = 120;",
+				],
+				"base_lines": [],
+				"start_line": 2,
+				"end_line": 8,
+			}
+		],
+		"full_content": "export function initAuth() {\n<<<<<<< HEAD (feat/auth)\n  const mode = \"oauth2\";\n  const guard = true;\n=======\n  const mode = \"hotfix-patch\";\n  const rateLimit = 120;\n>>>>>>> origin/main (urgent hotfix)\n}\n",
+	}
 
 
 func _build_fallback_demo_snapshot() -> Dictionary:

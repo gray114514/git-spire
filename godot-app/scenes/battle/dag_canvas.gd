@@ -63,10 +63,17 @@ var _tween_activity_active: bool = false
 var _hovered_oid: String = ""
 var _selected_oid: String = ""
 
-# Phase 1 card-aiming preview state
+# Phase 1 card-aiming & CLI preview state
 var _preview_target_oid: String = ""
 var _preview_commit_oids: Array[String] = []
+var _preview_commit_labels: Array[String] = []
+var _preview_accent: Color = Color("ff5e1a")
 
+# Conflict jitter transient state (120ms horizontal shake bracketed by FrameRateGuard)
+var _jitter_oid: String = ""
+var _jitter_offset_x: float = 0.0
+var _jitter_tween: Tween = null
+var _jitter_activity_active: bool = false
 # Cached viewport fit transform (logical coordinates -> local canvas space)
 var _content_scale: float = 1.0
 var _content_offset: Vector2 = Vector2.ZERO
@@ -83,7 +90,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_stop_active_tween()
-
+	_stop_jitter_tween()
 
 ## Applies a RepoSnapshot dictionary (parsed from Rust GDExtension JSON or fallback data).
 ## Smoothly tweens node positions over 250ms while disabling low_processor_mode only for the burst.
@@ -213,8 +220,43 @@ func apply_snapshot(snapshot: Dictionary) -> void:
 func set_rebase_preview(target_oid: String, commit_oids: Array[String]) -> void:
 	_preview_target_oid = target_oid
 	_preview_commit_oids.clear()
+	_preview_commit_labels.clear()
+	_preview_accent = FuiThemeBuilder.ACCENT_ACTION
 	for oid: String in commit_oids:
 		_preview_commit_oids.append(oid)
+		var short_lbl: String = oid.left(4)
+		if _commits_by_oid.has(oid):
+			short_lbl = str(_commits_by_oid[oid].get("short_oid", short_lbl))
+		_preview_commit_labels.append(short_lbl.left(4) + "'")
+	_recompute_viewport_fit()
+	queue_redraw()
+
+
+## Unified Phase 1 preview API for both Card aiming (Signal Orange) and CLI preview (Instrument Cyan).
+## `projected_commits` accepts either Strings (oids) or Dictionaries (`{ oid, short_oid, summary }`).
+func set_preview_from_dict(
+	target_oid: String,
+	projected_commits: Array,
+	accent_color: Color = Color("ff5e1a")
+) -> void:
+	_preview_target_oid = target_oid
+	_preview_commit_oids.clear()
+	_preview_commit_labels.clear()
+	_preview_accent = accent_color
+	for item: Variant in projected_commits:
+		if item is Dictionary:
+			var d: Dictionary = item
+			var oid: String = str(d.get("oid", ""))
+			var short_oid: String = str(d.get("short_oid", oid.left(4))).left(4)
+			_preview_commit_oids.append(oid)
+			_preview_commit_labels.append(short_oid + "'")
+		else:
+			var oid_str: String = str(item)
+			var short_lbl: String = oid_str.left(4)
+			if _commits_by_oid.has(oid_str):
+				short_lbl = str(_commits_by_oid[oid_str].get("short_oid", short_lbl))
+			_preview_commit_oids.append(oid_str)
+			_preview_commit_labels.append(short_lbl.left(4) + "'")
 	_recompute_viewport_fit()
 	queue_redraw()
 
@@ -225,8 +267,127 @@ func clear_preview() -> void:
 		return
 	_preview_target_oid = ""
 	_preview_commit_oids.clear()
+	_preview_commit_labels.clear()
+	_preview_accent = FuiThemeBuilder.ACCENT_ACTION
 	_recompute_viewport_fit()
 	queue_redraw()
+
+
+## Finds the nearest commit node within `radius` pixels of `global_pos`.
+## Returns `{ oid, short_oid, ref_name, global_pos }` or `{}` if none hit.
+func find_commit_at_global_pos(global_pos: Vector2, radius: float = 44.0) -> Dictionary:
+	var canvas_rect: Rect2 = get_global_rect()
+	if not canvas_rect.grow(radius).has_point(global_pos):
+		return {}
+	var local_pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * global_pos
+	var best_oid: String = ""
+	var best_dist_sq: float = radius * radius
+	for c: Dictionary in _commits:
+		var oid: String = str(c.get("oid", ""))
+		if oid.is_empty():
+			continue
+		var logical_pos: Vector2 = _node_positions.get(oid, Vector2(float(c.get("x", 0.0)), float(c.get("y", 0.0))))
+		var p: Vector2 = _to_canvas(logical_pos)
+		var d2: float = local_pos.distance_squared_to(p)
+		if d2 <= best_dist_sq:
+			best_dist_sq = d2
+			best_oid = oid
+	if best_oid.is_empty():
+		return {}
+	var commit_dict: Dictionary = _commits_by_oid.get(best_oid, {})
+	var short_oid: String = str(commit_dict.get("short_oid", best_oid.left(4))).left(7)
+	var ref_name: String = _pick_primary_ref_for_oid(best_oid, short_oid)
+	return {
+		"oid": best_oid,
+		"short_oid": short_oid,
+		"ref_name": ref_name,
+		"global_pos": get_commit_global_pos(best_oid),
+	}
+
+
+## Returns the global canvas position of commit `oid`, or Vector2.ZERO if unknown.
+func get_commit_global_pos(oid: String) -> Vector2:
+	if not _commits_by_oid.has(oid):
+		return Vector2.ZERO
+	var c: Dictionary = _commits_by_oid[oid]
+	var logical_pos: Vector2 = _node_positions.get(oid, Vector2(float(c.get("x", 0.0)), float(c.get("y", 0.0))))
+	var local_pos: Vector2 = _to_canvas(logical_pos)
+	return get_global_transform_with_canvas() * local_pos
+
+
+## Triggers a crisp 120ms horizontal glitch jitter on a commit node (e.g. merge conflict burst).
+## Strictly Tween-driven and bracketed by FrameRateGuard; zero idle _process().
+func trigger_conflict_jitter(oid: String) -> void:
+	var target_oid: String = oid
+	if target_oid.is_empty():
+		target_oid = _head_commit_oid
+	if target_oid.is_empty() or not _commits_by_oid.has(target_oid):
+		return
+	if not is_inside_tree():
+		return
+	_stop_jitter_tween()
+	_jitter_oid = target_oid
+	var guard: Node = _get_frame_rate_guard()
+	if guard != null:
+		guard.call("begin_activity", &"dag_conflict_jitter")
+		_jitter_activity_active = true
+	var tw: Tween = create_tween()
+	_jitter_tween = tw
+	tw.tween_method(_set_jitter_offset_x, 0.0, 6.0, 0.03)
+	tw.tween_method(_set_jitter_offset_x, 6.0, -5.0, 0.03)
+	tw.tween_method(_set_jitter_offset_x, -5.0, 3.0, 0.03)
+	tw.tween_method(_set_jitter_offset_x, 3.0, 0.0, 0.03)
+	tw.finished.connect(_on_jitter_finished)
+
+
+func _set_jitter_offset_x(val: float) -> void:
+	_jitter_offset_x = val
+	queue_redraw()
+
+
+func _on_jitter_finished() -> void:
+	_jitter_tween = null
+	_jitter_oid = ""
+	_jitter_offset_x = 0.0
+	if _jitter_activity_active:
+		_jitter_activity_active = false
+		var guard: Node = _get_frame_rate_guard()
+		if guard != null:
+			guard.call("end_activity", &"dag_conflict_jitter")
+	queue_redraw()
+
+
+func _stop_jitter_tween() -> void:
+	if _jitter_tween != null and is_instance_valid(_jitter_tween):
+		_jitter_tween.kill()
+	_jitter_tween = null
+	_jitter_oid = ""
+	_jitter_offset_x = 0.0
+	if _jitter_activity_active:
+		_jitter_activity_active = false
+		var guard: Node = _get_frame_rate_guard()
+		if guard != null:
+			guard.call("end_activity", &"dag_conflict_jitter")
+
+
+func _pick_primary_ref_for_oid(oid: String, fallback_short_oid: String) -> String:
+	var refs_for_commit: Array = _refs_by_oid.get(oid, [])
+	var local_candidate: String = ""
+	for item: Variant in refs_for_commit:
+		if not (item is Dictionary):
+			continue
+		var ref_dict: Dictionary = item
+		var short_name: String = str(ref_dict.get("short_name", ""))
+		var kind: String = str(ref_dict.get("kind", ""))
+		if short_name.is_empty():
+			continue
+		if kind == "remote_branch":
+			return short_name
+		if local_candidate.is_empty():
+			local_candidate = short_name
+	if not local_candidate.is_empty():
+		return local_candidate
+	return fallback_short_oid
 
 
 func get_commit_count() -> int:
@@ -239,7 +400,6 @@ func get_selected_oid() -> String:
 
 func has_active_preview() -> bool:
 	return not _preview_target_oid.is_empty()
-
 
 func _start_position_tween(
 	start_positions: Dictionary[String, Vector2],
@@ -635,18 +795,26 @@ func _draw_rebase_preview(font: Font, font_size: int) -> void:
 		Vector2(float(target_dict.get("x", 0.0)), float(target_dict.get("y", 0.0)))
 	)
 	var target_pos: Vector2 = _to_canvas(target_logical)
+	var accent: Color = _preview_accent
+	var is_cli_cyan: bool = (accent.b > accent.r)
+	var fill_base: Color = Color("0d171c") if is_cli_cyan else COL_PREVIEW_FILL
+	var fill_head: Color = Color("0f2026") if is_cli_cyan else COL_PREVIEW_HEAD_FILL
+	var text_col: Color = Color("b8f4fa") if is_cli_cyan else COL_PREVIEW_TEXT
+	var tag_bg: Color = Color("0d1b20") if is_cli_cyan else Color("1c120d")
+	var sub_col: Color = accent if is_cli_cyan else Color("ff8f5e")
 
 	# 4-corner optical reticle brackets around target commit
-	_draw_reticle_brackets(target_pos, 31.0 * _content_scale, 13.0 * _content_scale, FuiThemeBuilder.ACCENT_ACTION, 2.0)
+	_draw_reticle_brackets(target_pos, 31.0 * _content_scale, 13.0 * _content_scale, accent, 2.0)
 
 	# Lock status text below target
 	if font != null:
+		var lock_caption: String = "CLI TARGET" if is_cli_cyan else "LOCKED // 松手执行"
 		_draw_centered_string(
 			font,
 			target_pos + Vector2(0.0, 48.0 * _content_scale),
-			"LOCKED // 松手变基",
+			lock_caption,
 			maxi(9, font_size - 1),
-			FuiThemeBuilder.ACCENT_ACTION
+			accent
 		)
 
 	# Draw hexagonal projected ghost nodes replayed after target commit
@@ -666,38 +834,34 @@ func _draw_rebase_preview(font: Font, font_size: int) -> void:
 			Vector2(head_pos.x + 48.0 * _content_scale, head_pos.y),
 			first_ghost + Vector2(0.0, hex_r),
 		])
-		_draw_dashed_polyline(transfer_pts, Color(FuiThemeBuilder.ACCENT_ACTION, 0.55), 1.5, 4.0, 3.0)
+		_draw_dashed_polyline(transfer_pts, Color(accent, 0.55), 1.5, 4.0, 3.0)
 
 	for idx: int in range(_preview_commit_oids.size()):
-		var oid: String = _preview_commit_oids[idx]
 		var ghost_center: Vector2 = target_pos + Vector2(step_x * float(idx + 1), 0.0)
 
-		# Dashed Signal Orange replay rail
+		# Dashed replay rail
 		var line_start: Vector2 = prev_center + Vector2((24.0 if idx == 0 else hex_r) * _content_scale, 0.0)
 		var line_end: Vector2 = ghost_center - Vector2(hex_r, 0.0)
-		_draw_dashed_line(line_start, line_end, FuiThemeBuilder.ACCENT_ACTION, 2.0, 5.0, 3.0)
+		_draw_dashed_line(line_start, line_end, accent, 2.0, 5.0, 3.0)
 
 		# Hexagon body
 		var is_last: bool = (idx == _preview_commit_oids.size() - 1)
-		var fill_col: Color = COL_PREVIEW_HEAD_FILL if is_last else COL_PREVIEW_FILL
+		var fill_col: Color = fill_head if is_last else fill_base
 		var hex_pts: PackedVector2Array = _make_hexagon(ghost_center, hex_r)
 		draw_colored_polygon(hex_pts, fill_col)
 		var closed_hex: PackedVector2Array = hex_pts.duplicate()
 		closed_hex.append(hex_pts[0])
-		_draw_dashed_polyline(closed_hex, FuiThemeBuilder.ACCENT_ACTION, 1.8 if is_last else 1.5, 4.0, 2.0)
+		_draw_dashed_polyline(closed_hex, accent, 1.8 if is_last else 1.5, 4.0, 2.0)
 
 		# Projected short OID with prime tick
-		var short_label: String = oid.left(4)
-		if _commits_by_oid.has(oid):
-			short_label = str(_commits_by_oid[oid].get("short_oid", short_label))
-		short_label = short_label.left(4) + "'"
+		var short_label: String = _preview_commit_labels[idx] if idx < _preview_commit_labels.size() else (_preview_commit_oids[idx].left(4) + "'")
 		if font != null:
 			_draw_centered_string(
 				font,
 				ghost_center + Vector2(0.0, float(font_size) * 0.35),
 				short_label,
 				font_size,
-				COL_PREVIEW_TEXT
+				text_col
 			)
 			if is_last and not _head_branch_name.is_empty():
 				var tag_text: String = _head_branch_name + "'"
@@ -705,9 +869,9 @@ func _draw_rebase_preview(font: Font, font_size: int) -> void:
 					font,
 					ghost_center + Vector2(0.0, -36.0 * _content_scale),
 					tag_text,
-					Color("1c120d"),
-					FuiThemeBuilder.ACCENT_ACTION,
-					Color("ff8f5e"),
+					tag_bg,
+					accent,
+					sub_col,
 					maxi(9, font_size - 1),
 					true
 				)
@@ -715,15 +879,15 @@ func _draw_rebase_preview(font: Font, font_size: int) -> void:
 
 	if font != null:
 		var mid_x: float = target_pos.x + step_x * (float(_preview_commit_oids.size()) * 0.5 + 0.5)
-		var summary_txt: String = "PREVIEW // REPLAY %d COMMITS LINEAR" % _preview_commit_oids.size()
+		var prefix_txt: String = "CLI PREVIEW" if is_cli_cyan else "PREVIEW"
+		var summary_txt: String = "%s // REPLAY %d COMMITS" % [prefix_txt, _preview_commit_oids.size()]
 		_draw_centered_string(
 			font,
 			Vector2(mid_x, target_pos.y + 40.0 * _content_scale),
 			summary_txt,
 			maxi(9, font_size - 1),
-			Color("ff8f5e")
+			sub_col
 		)
-
 
 func _draw_commit_nodes(font: Font, font_size: int) -> void:
 	for c: Dictionary in _commits:
@@ -738,7 +902,8 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 
 		var logical_pos: Vector2 = _node_positions.get(oid, Vector2(float(c.get("x", 0.0)), float(c.get("y", 0.0))))
 		var center: Vector2 = _to_canvas(logical_pos)
-
+		if not _jitter_oid.is_empty() and oid == _jitter_oid:
+			center.x += _jitter_offset_x
 		var radius: float = NODE_RADIUS * _content_scale
 		var fill_col: Color = COL_NODE_FILL
 		var stroke_col: Color = Color("6f7a8a")

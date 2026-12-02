@@ -1,0 +1,109 @@
+[meta]
+id = "act2_hotfix_beast"
+act = 2
+floor = 6
+kind = "elite"
+title = "分叉巨兽 · 凌晨热修事故"
+enemy_name = "AI 队友 origin"
+enemy_dialogue = "凌晨三点线上崩了，我刚把热修直推到 origin/main，快把你的 feat/auth 整理干净！"
+par_turns = 4
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "fetch",
+    "add_all",
+    "add_patch",
+    "stash",
+    "rebase",
+    "rebase",
+    "cherry_pick",
+    "reflog_eye",
+    "commit",
+    "switch_branch",
+]
+starting_relics = [
+    ".gitignore",
+    "rerere",
+    "reflog_watch",
+    "pre_commit_shield",
+]
+
+[repos.origin]
+init_script = '''
+write .gitignore "*.log\n"
+write auth.ts "export const auth = \"v1\";\n"
+git add .
+git commit -m "init"
+write router.ts "export const router = \"v1\";\n"
+write config.toml "env = \"prod\"\n"
+git add .
+git commit -m "v1.0"
+write router.ts "export const router = \"v1.1\";\n"
+git add .
+git commit -m "router fix"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch -c feat/auth
+write scratch.ts "export const abandoned = true;\n"
+git add .
+git commit -m "abandoned attempt"
+git reset --hard HEAD~1
+write auth.ts "export const auth = \"oauth2\";\n"
+git add .
+git commit -m "add oauth"
+write auth.ts "export const auth = \"oauth2\";\nexport const guard = true;\n"
+git add .
+git commit -m "token guard"
+write debug.log "debug trace\n"
+write ui.ts "export const ui = true;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "强推袭击"
+intent_desc = "向 origin/main 推送紧急热修（修改 auth.ts），制造分叉与冲突"
+dialogue = "刚合进一条紧急 hotfix 到 origin/main，你的 auth.ts 已经过期了！"
+damage_if_unhandled = 15
+repo = "origin"
+script = '''
+write auth.ts "export const auth = \"hotfix-patch\";\n"
+git add auth.ts
+git commit -m "urgent hotfix"
+'''
+
+[[enemy_turns]]
+turn = 2
+intent_title = "主干压力测试"
+intent_desc = "向 origin/main 追加监控配置检查，若未完成同步与线性变基将冲击稳定度"
+dialogue = "CI 正在跑凌晨回归测试，分叉不收口就要触发告警了！"
+damage_if_unhandled = 10
+repo = "origin"
+script = '''
+write config.toml "env = \"prod\"\nhotfix_verified = true\n"
+git add config.toml
+git commit -m "hotfix check"
+'''
+
+[[win_conditions]]
+label = "已拉取远端 origin/main 提交"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/remotes/origin/main"
+remote_repo = "origin"
+remote_ref = "refs/heads/main"
+require_ahead_of = "refs/heads/main"
+
+[[win_conditions]]
+label = "feat/auth 线性变基至 origin/main 且无冲突"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/auth"
+ancestor = "refs/remotes/origin/main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true

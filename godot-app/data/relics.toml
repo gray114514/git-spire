@@ -1,0 +1,29 @@
+[[relic]]
+id = ".gitignore"
+name = ".gitignore 护符"
+config_hint = ".gitignore: *.log / dist/ / .env"
+desc = "自动忽略日志与构建产物，防止垃圾文件变成负面状态牌污染手牌。"
+
+[[relic]]
+id = "rerere"
+name = "rerere 印记"
+config_hint = "git config --global rerere.enabled true"
+desc = "记录已解决的三方冲突指纹（.git/rr-cache），同类冲突再次出现时自动识别缓存。"
+
+[[relic]]
+id = "reflog_watch"
+name = "reflog 怀表"
+config_hint = "git reflog --all --date=relative"
+desc = "永久在底部幽灵轨显影被 reset/rebase 抛弃的游离提交，避免误删丢失。"
+
+[[relic]]
+id = "pre_commit_shield"
+name = "pre-commit 护盾"
+config_hint = ".git/hooks/pre-commit (lint + secret-scan)"
+desc = "每场遭遇战吸收一次来自远端袭击的 5 点仓库稳定度伤害，拦截突发崩溃。"
+
+[[relic]]
+id = "alias_feather"
+name = "alias 羽毛"
+config_hint = "git config --global alias.rb 'rebase --autostash'"
+desc = "常用复合 Git 别名提速，使首张高费变基/合并卡牌费用 -1 AP。"

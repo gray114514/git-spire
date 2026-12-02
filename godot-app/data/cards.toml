@@ -1,0 +1,185 @@
+[[card]]
+id = "fetch"
+name = "同步远端"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git fetch origin"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "从远端 origin 拉取最新提交与分支指针，不修改本地工作区。"
+
+[[card]]
+id = "add_all"
+name = "暂存变更"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git add ."
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "将当前工作区的所有修改与新增文件加入暂存区（Index）。"
+
+[[card]]
+id = "add_patch"
+name = "精准手术刀"
+kind = "skill"
+rarity = "uncommon"
+cost = 1
+command_template = "git add {target}"
+target_types = ["file"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "精准暂存目标文件的修改（升级后开启 Hunk 级交互拆块暂存）。"
+
+[card.upgrade]
+name = "精准手术刀+"
+cost = 1
+command_template = "git add -p {target}"
+description = "开启 Hunk 级拆块暂存，只把指定代码块送入暂存区。"
+
+[[card]]
+id = "commit"
+name = "固化快照"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git commit -m \"chore: checkpoint\""
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "将暂存区固化为一条新的不可变提交快照。"
+
+[card.upgrade]
+name = "固化快照+"
+cost = 1
+command_template = "git commit --amend --no-edit"
+description = "将当前暂存变更合并修补到最新一次提交，保持历史整洁。"
+
+[[card]]
+id = "switch_branch"
+name = "轨道跃迁"
+kind = "skill"
+rarity = "common"
+cost = 0
+command_template = "git switch {target}"
+target_types = ["branch"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "0 AP 切换 HEAD 指针到目标本地分支轨道。"
+
+[[card]]
+id = "stash"
+name = "时空储物箱"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git stash -u"
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "将工作区修改与未追踪文件暂存至 Stash 栈，立即清空工作区。"
+
+[[card]]
+id = "rebase"
+name = "时空嫁接 · 变基"
+kind = "attack"
+rarity = "uncommon"
+cost = 2
+command_template = "git rebase {target}"
+target_types = ["commit", "branch", "remote_branch"]
+preview_mode = "rebase_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "将当前分支的提交克隆重放到目标之后，形成干净的线性历史。"
+
+[card.upgrade]
+name = "时空嫁接+"
+cost = 2
+command_template = "git rebase -i {target}"
+description = "开启交互式变基，可重排、压缩（squash）或丢弃历史提交。"
+
+[[card]]
+id = "merge"
+name = "双轨合流"
+kind = "attack"
+rarity = "uncommon"
+cost = 2
+command_template = "git merge --no-ff {target}"
+target_types = ["branch", "remote_branch"]
+preview_mode = "merge_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "保留双轨历史并将目标分支合流至当前分支，生成显式合并节点。"
+
+[[card]]
+id = "cherry_pick"
+name = "时空摘取"
+kind = "attack"
+rarity = "uncommon"
+cost = 1
+command_template = "git cherry-pick {target}"
+target_types = ["commit"]
+preview_mode = "cherry_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "从任意分支或幽灵轨道摘取单条提交补丁并应用到当前 HEAD。"
+
+[[card]]
+id = "reflog_eye"
+name = "时间回溯眼"
+kind = "power"
+rarity = "rare"
+cost = 0
+command_template = "git reflog -n 8"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = true
+unplayable = false
+description = "显影最近 8 条 HEAD 移动轨迹与被抛弃的幽灵提交（消耗）。"
+
+[[card]]
+id = "rebase_continue"
+name = "继续变基"
+kind = "skill"
+rarity = "special"
+cost = 0
+command_template = "git rebase --continue"
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = false
+description = "冲突已全部解决并暂存后，0 AP 继续执行剩余变基重放。"
+
+[[card]]
+id = "conflict_curse"
+name = "冲突诅咒"
+kind = "curse"
+rarity = "curse"
+cost = 0
+command_template = "<<<<<< HEAD"
+target_types = ["none"]
+preview_mode = "none"
+retain = true
+exhaust = false
+unplayable = true
+description = "不可打出。点击左侧冲突文件解决三方标记并 git add 后立即碎裂净化。"

@@ -15,6 +15,7 @@ config/features=PackedStringArray("4.7", "Mobile")
 [autoload]
 
 FrameRateGuard="*res://autoload/frame_rate_guard.gd"
+ScreenStack="*res://autoload/screen_stack.gd"
 
 [display]
 

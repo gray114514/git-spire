@@ -1,0 +1,509 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/workbench/conflict_resolver_modal.gd" id="1_conflict"]
+
+[node name="ConflictResolverModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_conflict")
+
+[node name="BackdropRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0196078, 0.0235294, 0.0313726, 0.72)
+
+[node name="ModalMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 36
+
+[node name="ModalFrame" type="PanelContainer" parent="ModalMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ModalRootVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="HeaderPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="ModalIndexLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.231373, 0.305882, 1)
+theme_override_font_sizes/font_size = 10
+text = "MODAL.01 // THREE-WAY CONFLICT RESOLVER"
+
+[node name="FileRowHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="FileNameLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/TitleVBox/FileRowHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "auth.ts"
+
+[node name="ConflictProgressBadge" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/TitleVBox/FileRowHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "CONFLICT 0/1 · 剩余 1"
+
+[node name="NavHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="PrevBlockButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/NavHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "◂ 上一处"
+
+[node name="BlockCounterLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/NavHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "BLOCK 1 / 1"
+horizontal_alignment = 1
+
+[node name="NextBlockButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox/NavHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "下一处 ▸"
+
+[node name="FreeToolBadge" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "0 AP · 免费工具"
+
+[node name="CloseButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(74, 28)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ ESC ]"
+
+[node name="HeaderRule" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="BodyHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="WorkspaceVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="ToolbarPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ToolbarHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ResolveBlockLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "RESOLVE BLOCK 1:"
+
+[node name="KeepCurrentButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(124, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "[1] 保留当前 HEAD"
+
+[node name="KeepIncomingButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "[2] 保留远端 origin"
+
+[node name="KeepBothButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "[3] 保留双方"
+
+[node name="ApplyRerereButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "[R] 套用 rerere 记忆"
+
+[node name="ToolbarSpacer" type="Control" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="BlockPillsHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/ToolbarPanel/ToolbarHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="ToolbarRule" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="TopSplitHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.95
+theme_override_constants/separation = 0
+
+[node name="CurrentPaneVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="CurrentHeaderPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/CurrentPaneVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+
+[node name="CurrentHeaderHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/CurrentPaneVBox/CurrentHeaderPanel"]
+layout_mode = 2
+
+[node name="CurrentHeaderLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/CurrentPaneVBox/CurrentHeaderPanel/CurrentHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "CURRENT // HEAD"
+clip_text = true
+
+[node name="CurrentTagLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/CurrentPaneVBox/CurrentHeaderPanel/CurrentHeaderHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "YOUR BRANCH"
+
+[node name="CurrentCodeText" type="TextEdit" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/CurrentPaneVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+editable = false
+caret_blink = false
+wrap_mode = 0
+
+[node name="SplitDivider" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="IncomingPaneVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="IncomingHeaderPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/IncomingPaneVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+
+[node name="IncomingHeaderHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/IncomingPaneVBox/IncomingHeaderPanel"]
+layout_mode = 2
+
+[node name="IncomingHeaderLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/IncomingPaneVBox/IncomingHeaderPanel/IncomingHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "INCOMING // origin/main"
+clip_text = true
+
+[node name="IncomingTagLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/IncomingPaneVBox/IncomingHeaderPanel/IncomingHeaderHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.486275, 0.337255, 0.360784, 1)
+theme_override_font_sizes/font_size = 10
+text = "REMOTE"
+
+[node name="IncomingCodeText" type="TextEdit" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/TopSplitHBox/IncomingPaneVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+editable = false
+caret_blink = false
+wrap_mode = 0
+
+[node name="MergedRule" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="MergedPaneVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.05
+theme_override_constants/separation = 0
+
+[node name="MergedHeaderPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/MergedPaneVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+
+[node name="MergedHeaderHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/MergedPaneVBox/MergedHeaderPanel"]
+layout_mode = 2
+
+[node name="MergedHeaderLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/MergedPaneVBox/MergedHeaderPanel/MergedHeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "MERGED RESULT // 实时输出 (可手动微调)"
+
+[node name="MergedStatusLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/MergedPaneVBox/MergedHeaderPanel/MergedHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "! 检测到冲突标记"
+horizontal_alignment = 2
+
+[node name="MergedCodeEdit" type="TextEdit" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/WorkspaceVBox/MergedPaneVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+caret_blink = false
+wrap_mode = 0
+
+[node name="SidebarDivider" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="SidebarPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(268, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SidebarScroll" type="ScrollContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="SidebarVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="CurseSectionLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.231373, 0.305882, 1)
+theme_override_font_sizes/font_size = 10
+text = "CURSE LINK // 状态牌净化联动"
+
+[node name="CurseCardPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CurseCardVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/CurseCardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CurseCardTitle" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/CurseCardPanel/CurseCardVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.941176, 0.94902, 1)
+theme_override_font_sizes/font_size = 13
+text = "[✕] 冲突诅咒"
+
+[node name="CurseFileLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/CurseCardPanel/CurseCardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45098, 0.505882, 1)
+theme_override_font_sizes/font_size = 10
+text = "CURSE · auth.ts"
+
+[node name="CurseStampPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/CurseCardPanel/CurseCardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CurseStampLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/CurseCardPanel/CurseCardVBox/CurseStampPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "LOCKED · 仍有冲突"
+horizontal_alignment = 1
+
+[node name="CurseHintLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/CurseCardPanel/CurseCardVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.603922, 0.647059, 0.705882, 1)
+theme_override_font_sizes/font_size = 11
+text = "保存并 git add 后原地碎裂，释放 +1 手牌位。"
+autowrap_mode = 3
+
+[node name="SidebarRule1" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="RerereSectionLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.211765, 0.760784, 0.811765, 1)
+theme_override_font_sizes/font_size = 10
+text = "RELIC SYNERGY // 遗物联动"
+
+[node name="RererePanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RerereVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/RererePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="RerereTitle" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/RererePanel/RerereVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "rerere 印记 · 冲突解法记忆"
+
+[node name="RerereCmd" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/RererePanel/RerereVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.211765, 0.760784, 0.811765, 1)
+theme_override_font_sizes/font_size = 10
+text = "git config rerere.enabled true"
+
+[node name="RerereStatusLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox/RererePanel/RerereVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.54902, 0.588235, 0.65098, 1)
+theme_override_font_sizes/font_size = 11
+text = "本次解法写入 .git/rr-cache，复现免解。"
+autowrap_mode = 3
+
+[node name="SidebarRule2" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.117647, 0.141176, 0.176471, 1)
+
+[node name="QueueSectionLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.368627, 0.407843, 0.470588, 1)
+theme_override_font_sizes/font_size = 10
+text = "FILE QUEUE // 冲突文件队列"
+
+[node name="FileQueueVBox" type="VBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/BodyHBox/SidebarPanel/SidebarScroll/SidebarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="FooterRule" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="FooterPanel" type="PanelContainer" parent="ModalMargin/ModalFrame/ModalRootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FooterHBox" type="HBoxContainer" parent="ModalMargin/ModalFrame/ModalRootVBox/FooterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ExecDot" type="ColorRect" parent="ModalMargin/ModalFrame/ModalRootVBox/FooterPanel/FooterHBox"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.211765, 0.760784, 0.811765, 1)
+
+[node name="ExecPreviewLabel" type="Label" parent="ModalMargin/ModalFrame/ModalRootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "EXEC $ git add auth.ts"
+clip_text = true
+
+[node name="SaveOnlyButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(126, 36)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "仅保存工作区"
+
+[node name="SaveAndStageButton" type="Button" parent="ModalMargin/ModalFrame/ModalRootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(236, 36)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "保存并 git add 净化状态 ▸"
