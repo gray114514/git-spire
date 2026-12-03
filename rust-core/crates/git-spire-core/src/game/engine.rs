@@ -4,11 +4,14 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::game::content::{CardDef, ContentCatalog, ContentError, EncounterDef, TutorialMeta};
+use crate::game::content::{
+    CardDef, ContentCatalog, ContentError, EncounterDef, PuzzleMeta, TrapAlert, TutorialMeta,
+};
 use crate::game::encounter::{
     AssertionResult, EncounterError, compute_rebase_replay_commits, evaluate_win_conditions,
-    initialize_encounter_sandbox,
+    initialize_encounter_sandbox, is_ancestor, resolve_ref_oid,
 };
+use crate::game::puzzles::compute_star_rating;
 use crate::game::run::RunCardInstance;
 use crate::git::bisect::{BisectState, read_bisect_state};
 use crate::git::diff::{
@@ -16,7 +19,9 @@ use crate::git::diff::{
     parse_conflict_file, stage_selected_hunks,
 };
 use crate::git::layout::LayoutConfig;
-use crate::git::reader::{GitReadError, read_repo_snapshot};
+use crate::git::reader::{
+    GitReadError, match_gitignore_rule_in_repo, read_gitignore_rules, read_repo_snapshot,
+};
 use crate::git::rebase::{
     RebaseError, RebaseOp, RebasePlan, build_rebase_plan, execute_interactive_rebase,
 };
@@ -26,7 +31,7 @@ use crate::snapshot::{FileStatusKind, RefKind, RepoSnapshot, RepoState};
 use crate::terminal::pty::{PtyError, PtyExecOutput, PtyRunner};
 pub const HAND_CAP: usize = 10;
 pub const DEFAULT_DRAW_COUNT: usize = 5;
-const MAX_UNDO_DEPTH: usize = 12;
+const MAX_UNDO_DEPTH: usize = 32;
 
 #[derive(Debug, Error)]
 pub enum BattleError {
@@ -124,6 +129,8 @@ pub struct CardInstance {
     pub retain: bool,
     pub exhaust: bool,
     pub unplayable: bool,
+    #[serde(default)]
+    pub ui_interceptor: String,
     pub linked_file: String,
     /// Dynamic/ephemeral cards (conflict curses, temporary `rebase_continue`) that are not part
     /// of the permanent starter deck invariant.
@@ -148,6 +155,7 @@ impl CardInstance {
                 retain: def.retain,
                 exhaust: def.exhaust,
                 unplayable: def.unplayable,
+                ui_interceptor: def.ui_interceptor.clone(),
                 linked_file: String::new(),
                 is_ephemeral: false,
             }
@@ -166,6 +174,7 @@ impl CardInstance {
                 retain: def.retain,
                 exhaust: def.exhaust,
                 unplayable: def.unplayable,
+                ui_interceptor: def.ui_interceptor.clone(),
                 linked_file: String::new(),
                 is_ephemeral: false,
             }
@@ -232,6 +241,20 @@ pub struct BattleStateView {
     pub exhaust_pile_count: usize,
     pub assertions: Vec<AssertionResult>,
     pub last_event_tags: Vec<String>,
+    #[serde(default)]
+    pub puzzle: Option<PuzzleMeta>,
+    #[serde(default)]
+    pub is_tool_dock_mode: bool,
+    #[serde(default)]
+    pub steps_taken: u32,
+    #[serde(default)]
+    pub par_steps: u32,
+    #[serde(default)]
+    pub star_rating: u32,
+    #[serde(default)]
+    pub active_trap_alert: Option<TrapAlert>,
+    #[serde(default)]
+    pub gitignore_rules: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -473,6 +496,9 @@ struct EngineCheckpoint {
     alias_discount_used_this_turn: bool,
     pending_free_hunk_stage: bool,
     pending_free_interactive_rebase: bool,
+    steps_taken: u32,
+    active_trap_alert: Option<TrapAlert>,
+    origin_tip_before_last_push: Option<String>,
 }
 #[derive(Debug, Clone)]
 pub struct PlayCardOutcome {
@@ -491,10 +517,15 @@ pub struct CliCommandOutcome {
 
 pub struct BattleEngine {
     sandbox_manager: SandboxManager,
+    sandbox_name: String,
     sandbox_dir: PathBuf,
     yours_dir: PathBuf,
     catalog: ContentCatalog,
     encounter: EncounterDef,
+    initial_seed: u64,
+    initial_deck: Vec<RunCardInstance>,
+    initial_relic_ids: Vec<String>,
+    initial_hp: i32,
     turn: u32,
     hp: i32,
     max_hp: i32,
@@ -518,6 +549,11 @@ pub struct BattleEngine {
     pending_free_hunk_stage: bool,
     pending_free_interactive_rebase: bool,
     unlimited_ap: bool,
+    is_tool_dock_mode: bool,
+    steps_taken: u32,
+    par_steps: u32,
+    active_trap_alert: Option<TrapAlert>,
+    origin_tip_before_last_push: Option<String>,
 }
 impl BattleEngine {
     /// Starts a playable encounter from TOML data files inside an isolated sandbox.
@@ -562,6 +598,48 @@ impl BattleEngine {
         lesson_id: &str,
     ) -> Result<Self, BattleError> {
         Self::start_encounter(base_dir, data_dir, lesson_id, 20261203, false)
+    }
+
+    /// Starts an interactive puzzle case from `data_dir/puzzles/{case_id}.toml`.
+    /// When `[puzzle].tool_mode == true` (the default for all 25 puzzle cases), enables
+    /// persistent Tool Dock mode: zero random shuffling, ALL `starter_deck` tools placed in exact
+    /// order directly in the dock (up to `HAND_CAP`), unlimited AP (`99/99`), unlimited Undo &
+    /// Reset, step counter + Par `★★★` star rating, and live Classic Git/GitHub Trap Diagnostics.
+    pub fn start_puzzle_case(
+        base_dir: &Path,
+        data_dir: &Path,
+        case_id: &str,
+        pure_cli_mode: bool,
+    ) -> Result<Self, BattleError> {
+        let catalog = ContentCatalog::load_from_dir(data_dir)?;
+        let encounter = ContentCatalog::load_puzzle_case(data_dir, case_id)?;
+        let mut run_deck: Vec<RunCardInstance> = Vec::new();
+        let mut next_id = 1u64;
+        for id in &encounter.meta.starter_deck {
+            if catalog.cards.contains_key(id) {
+                run_deck.push(RunCardInstance {
+                    run_card_id: next_id,
+                    card_id: id.clone(),
+                    upgraded: false,
+                });
+                next_id += 1;
+            }
+        }
+        let starting_relics = encounter.meta.starting_relics.clone();
+        let max_hp = encounter.meta.max_hp;
+        let tool_mode = encounter.puzzle.as_ref().is_none_or(|p| p.tool_mode);
+        Self::start_custom_encounter_with_deck(
+            base_dir,
+            catalog,
+            encounter,
+            20261203,
+            pure_cli_mode,
+            tool_mode,
+            &run_deck,
+            &starting_relics,
+            max_hp,
+            max_hp,
+        )
     }
 
     /// Starts a playable encounter using a persistent roguelike run's deck (honoring upgraded `+`
@@ -679,7 +757,15 @@ impl BattleEngine {
         let (sandbox_dir, yours_dir) =
             initialize_encounter_sandbox(&sandbox_manager, &encounter, &sandbox_name)?;
 
-        let mut zones = if encounter.tutorial.is_some() {
+        let is_tool_dock_mode = encounter.puzzle.as_ref().is_some_and(|p| p.tool_mode);
+        let effective_unlimited_ap = unlimited_ap || is_tool_dock_mode;
+        let par_steps = encounter
+            .puzzle
+            .as_ref()
+            .map(|p| p.par_steps.max(1))
+            .unwrap_or(encounter.meta.par_turns.max(1));
+
+        let mut zones = if encounter.tutorial.is_some() || is_tool_dock_mode {
             DeckZones::from_ordered_run_deck(deck, &catalog, seed)?
         } else {
             DeckZones::from_run_deck(deck, &catalog, seed)?
@@ -720,19 +806,22 @@ impl BattleEngine {
             draw_count += 1;
             r.triggered_count += 1;
         }
-        if encounter.tutorial.is_some() {
+        if is_tool_dock_mode {
+            // Put ALL starter tools directly into the persistent dock in exact authored order.
             draw_count = starter_deck_size.min(HAND_CAP);
-        } else if unlimited_ap {
+        } else if encounter.tutorial.is_some() {
+            draw_count = starter_deck_size.min(HAND_CAP);
+        } else if effective_unlimited_ap {
             draw_count = draw_count.max(HAND_CAP);
         }
         zones.draw(draw_count);
 
-        let (max_ap, mut start_ap) = if unlimited_ap {
+        let (max_ap, mut start_ap) = if effective_unlimited_ap {
             (99, 99)
         } else {
             (encounter.meta.max_ap, encounter.meta.max_ap)
         };
-        if !unlimited_ap
+        if !effective_unlimited_ap
             && let Some(r) = relics.iter_mut().find(|r| r.id == "default_branch_seal")
         {
             start_ap += 1;
@@ -748,6 +837,7 @@ impl BattleEngine {
 
         let mut engine = Self {
             sandbox_manager,
+            sandbox_name,
             sandbox_dir,
             yours_dir,
             catalog,
@@ -757,6 +847,10 @@ impl BattleEngine {
             max_ap,
             ap: start_ap,
             encounter,
+            initial_seed: seed,
+            initial_deck: deck.to_vec(),
+            initial_relic_ids: relic_ids.to_vec(),
+            initial_hp: effective_hp,
             turn: 1,
             pure_cli_mode,
             pure_cli_intact: true,
@@ -774,7 +868,12 @@ impl BattleEngine {
             alias_discount_used_this_turn: false,
             pending_free_hunk_stage: false,
             pending_free_interactive_rebase: false,
-            unlimited_ap,
+            unlimited_ap: effective_unlimited_ap,
+            is_tool_dock_mode,
+            steps_taken: 0,
+            par_steps,
+            active_trap_alert: None,
+            origin_tip_before_last_push: None,
         };
 
         engine.sync_repo_derived_cards();
@@ -806,6 +905,13 @@ impl BattleEngine {
         let next_intent = self.current_next_intent();
         let enemy_subtitle = self.compute_enemy_subtitle();
         let guidance = self.compute_guidance();
+        let star_rating = compute_star_rating(self.steps_taken, self.par_steps);
+        let gitignore_rules = read_gitignore_rules(&self.yours_dir);
+        let can_undo = if self.is_tool_dock_mode {
+            !self.undo_stack.is_empty()
+        } else {
+            !self.pure_cli_mode && !self.undo_stack.is_empty()
+        };
         BattleStateView {
             encounter_id: self.encounter.meta.id.clone(),
             title: self.encounter.meta.title.clone(),
@@ -819,7 +925,7 @@ impl BattleEngine {
             max_ap: self.max_ap,
             pure_cli_mode: self.pure_cli_mode,
             pure_cli_intact: self.pure_cli_intact,
-            can_undo: !self.pure_cli_mode && !self.undo_stack.is_empty(),
+            can_undo,
             outcome: self.outcome.clone(),
             enemy_name: self.encounter.meta.enemy_name.clone(),
             enemy_subtitle,
@@ -834,7 +940,151 @@ impl BattleEngine {
             exhaust_pile_count: self.zones.exhaust_pile.len(),
             assertions: self.assertions.clone(),
             last_event_tags: self.last_event_tags.clone(),
+            puzzle: self.encounter.puzzle.clone(),
+            is_tool_dock_mode: self.is_tool_dock_mode,
+            steps_taken: self.steps_taken,
+            par_steps: self.par_steps,
+            star_rating,
+            active_trap_alert: self.active_trap_alert.clone(),
+            gitignore_rules,
         }
+    }
+
+    /// Cleanly resets the active encounter/puzzle sandbox from scratch without creating a new
+    /// `BattleEngine`, clearing undo history, steps, and trap alerts.
+    pub fn reset_current_encounter(&mut self) -> Result<(RepoSnapshot, BattleStateView), BattleError> {
+        let (sandbox_dir, yours_dir) = initialize_encounter_sandbox(
+            &self.sandbox_manager,
+            &self.encounter,
+            &self.sandbox_name,
+        )?;
+        self.sandbox_dir = sandbox_dir;
+        self.yours_dir = yours_dir;
+
+        let mut zones = if self.encounter.tutorial.is_some() || self.is_tool_dock_mode {
+            DeckZones::from_ordered_run_deck(&self.initial_deck, &self.catalog, self.initial_seed)?
+        } else {
+            DeckZones::from_run_deck(&self.initial_deck, &self.catalog, self.initial_seed)?
+        };
+        let guaranteed_intro_cards: &[&str] = match self.encounter.meta.id.as_str() {
+            "act1_01_first_snapshot" => &["add_all", "commit"],
+            "act1_02_selective_hunk" => &["add_patch", "commit", "restore_wd"],
+            "act1_03_unstage_mistake" => &["restore_staged", "commit"],
+            "act1_04_restore_corrupted" => &["restore_wd", "commit"],
+            _ => &[],
+        };
+        if !guaranteed_intro_cards.is_empty() {
+            zones.guarantee_opening_cards(guaranteed_intro_cards);
+        }
+
+        let mut relics = Vec::with_capacity(self.initial_relic_ids.len());
+        for relic_id in &self.initial_relic_ids {
+            if let Ok(def) = self.catalog.relic(relic_id) {
+                relics.push(RelicView {
+                    id: def.id.clone(),
+                    name: def.name.clone(),
+                    config_hint: def.config_hint.clone(),
+                    desc: def.desc.clone(),
+                    triggered_count: 0,
+                });
+            }
+        }
+
+        let mut draw_count = DEFAULT_DRAW_COUNT;
+        if let Some(r) = relics.iter_mut().find(|r| r.id == "diff_patience_lens") {
+            draw_count += 1;
+            r.triggered_count += 1;
+        }
+        if let Some(r) = relics.iter_mut().find(|r| r.id == "gc_pack_core") {
+            draw_count += 1;
+            r.triggered_count += 1;
+        }
+        if self.is_tool_dock_mode || self.encounter.tutorial.is_some() {
+            draw_count = self.starter_deck_size.min(HAND_CAP);
+        } else if self.unlimited_ap {
+            draw_count = draw_count.max(HAND_CAP);
+        }
+        zones.draw(draw_count);
+
+        let mut start_ap = if self.unlimited_ap {
+            99
+        } else {
+            self.encounter.meta.max_ap
+        };
+        if !self.unlimited_ap
+            && let Some(r) = relics.iter_mut().find(|r| r.id == "default_branch_seal")
+        {
+            start_ap += 1;
+            r.triggered_count += 1;
+        }
+
+        self.turn = 1;
+        self.hp = self.initial_hp;
+        self.ap = start_ap;
+        self.pure_cli_intact = true;
+        self.outcome = "ongoing".to_string();
+        self.enemy_dialogue = self.encounter.meta.enemy_dialogue.clone();
+        self.executed_enemy_turns.clear();
+        self.relics = relics;
+        self.zones = zones;
+        self.undo_stack.clear();
+        self.undo_seq = 0;
+        self.pre_commit_shield_used = false;
+        self.alias_discount_used_this_turn = false;
+        self.pending_free_hunk_stage = false;
+        self.pending_free_interactive_rebase = false;
+        self.steps_taken = 0;
+        self.active_trap_alert = None;
+        self.origin_tip_before_last_push = None;
+
+        let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
+        self.last_snapshot = snap.clone();
+        self.last_event_tags = vec!["encounter_reset".to_string()];
+        self.sync_repo_derived_cards();
+        self.assertions = evaluate_win_conditions(
+            &self.sandbox_dir,
+            &self.last_snapshot,
+            &self.encounter.win_conditions,
+        );
+        self.update_outcome_from_assertions();
+        Ok((snap, self.battle_state()))
+    }
+
+    /// Safely appends a rule pattern to `yours/.gitignore`, pushes an undo checkpoint, increments
+    /// `steps_taken` in puzzle mode, detects the classic `gitignore_tracked_trap` if a tracked file
+    /// matches the new pattern, and refreshes snapshot + win conditions.
+    pub fn append_gitignore_rule(
+        &mut self,
+        pattern: &str,
+    ) -> Result<(PtyExecOutput, RepoSnapshot, BattleStateView), BattleError> {
+        if self.outcome != "ongoing" {
+            return Err(BattleError::BattleEnded(self.outcome.clone()));
+        }
+        self.push_undo_checkpoint()?;
+        let command_output =
+            self.sandbox_manager
+                .append_gitignore_rule(&self.sandbox_dir, &self.yours_dir, pattern)?;
+        if self.is_tool_dock_mode {
+            self.steps_taken += 1;
+        }
+
+        let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
+        self.last_snapshot = snap.clone();
+        self.last_event_tags = vec!["gitignore_rule_appended".to_string()];
+        self.sync_repo_derived_cards();
+        self.assertions = evaluate_win_conditions(
+            &self.sandbox_dir,
+            &self.last_snapshot,
+            &self.encounter.win_conditions,
+        );
+        self.active_trap_alert = self.detect_trap_alert(
+            &command_output.command,
+            command_output.exit_code,
+            &command_output.screen_text,
+            true,
+        );
+        self.update_outcome_from_assertions();
+        Ok((command_output, snap, self.battle_state()))
     }
 
     /// Re-reads the real `.git` repo snapshot, syncs Conflict Curses / `rebase_continue` helper,
@@ -844,8 +1094,11 @@ impl BattleEngine {
         self.last_snapshot = snap.clone();
         self.last_event_tags.clear();
         self.sync_repo_derived_cards();
-        self.assertions =
-            evaluate_win_conditions(&self.sandbox_dir, &self.last_snapshot, &self.encounter.win_conditions);
+        self.assertions = evaluate_win_conditions(
+            &self.sandbox_dir,
+            &self.last_snapshot,
+            &self.encounter.win_conditions,
+        );
         self.update_outcome_from_assertions();
         Ok((snap, self.battle_state()))
     }
@@ -900,7 +1153,8 @@ impl BattleEngine {
         let (resolved_target, target_oid, valid, reason) =
             self.validate_and_resolve_target(card, target_ref);
 
-        let command_preview = render_command_template(&card.command_template, &resolved_target);
+        let command_preview =
+            render_card_command_template(card, &resolved_target);
 
         let mut projected_commits = Vec::new();
         if valid {
@@ -939,17 +1193,45 @@ impl BattleEngine {
                     }
                 }
                 "merge_ghost" => {
-                    if let Some(target_oid) = target_oid.as_deref()
+                    if card.card_id == "merge_octopus" {
+                        for branch_name in resolved_target.split_whitespace() {
+                            if let Some(r) = self
+                                .last_snapshot
+                                .refs
+                                .iter()
+                                .find(|r| r.short_name == branch_name)
+                                && let Some(c) = self
+                                    .last_snapshot
+                                    .commits
+                                    .iter()
+                                    .find(|c| c.oid == r.target_oid)
+                            {
+                                projected_commits.push(ProjectedCommit {
+                                    oid: c.oid.clone(),
+                                    short_oid: c.short_oid.clone(),
+                                    summary: format!("章鱼合入 {branch_name}: {}", c.summary),
+                                });
+                            }
+                        }
+                    } else if let Some(target_oid) = target_oid.as_deref()
                         && let Some(c) = self
                             .last_snapshot
                             .commits
                             .iter()
                             .find(|c| c.oid == target_oid || c.short_oid == target_oid)
                     {
+                        let prefix = match card.card_id.as_str() {
+                            "merge_ff" => "快进合并",
+                            "merge_no_ff" => "双轨合并 (--no-ff)",
+                            "merge_squash" => "压缩合并 (--squash)",
+                            "merge_s_ours" => "历史锚定 (-s ours)",
+                            "merge_x_ours" => "冲突偏向 (-X ours)",
+                            _ => "合并",
+                        };
                         projected_commits.push(ProjectedCommit {
                             oid: c.oid.clone(),
                             short_oid: c.short_oid.clone(),
-                            summary: format!("merge {}", c.summary),
+                            summary: format!("{prefix} {}", c.summary),
                         });
                     }
                 }
@@ -964,20 +1246,40 @@ impl BattleEngine {
                         projected_commits.push(ProjectedCommit {
                             oid: c.oid.clone(),
                             short_oid: c.short_oid.clone(),
-                            summary: format!("reset -> {}", c.summary),
+                            summary: format!("重置 -> {}", c.summary),
+                        });
+                    }
+                }
+                "revert_ghost" => {
+                    if let Some(target_oid) = target_oid.as_deref()
+                        && let Some(c) = self
+                            .last_snapshot
+                            .commits
+                            .iter()
+                            .find(|c| c.oid == target_oid || c.short_oid == target_oid)
+                    {
+                        projected_commits.push(ProjectedCommit {
+                            oid: c.oid.clone(),
+                            short_oid: c.short_oid.clone(),
+                            summary: format!("逆转 {}", c.summary),
                         });
                     }
                 }
                 _ => {}
             }
         }
+        let final_reason = if valid && reason.is_empty() {
+            describe_card_preview_hint(card, &resolved_target)
+        } else {
+            reason
+        };
         CardTargetPreview {
             valid,
             command_preview,
             ap_cost: cost,
             preview_mode: card.preview_mode.clone(),
             projected_commits,
-            reason,
+            reason: final_reason,
         }
     }
 
@@ -1026,13 +1328,16 @@ impl BattleEngine {
             });
         }
 
-        let mut command_line = render_command_template(&card.command_template, &resolved_target);
+        let mut command_line = render_card_command_template(&card, &resolved_target);
 
-        // Interactive modal cards (`git add -p` / `git rebase -i`): grant a 0-AP execution token
-        // and instruct Godot UI to open the visual modal rather than spawning a blocking TTY editor!
+        // Interactive modal cards (`git add -p` / `git rebase -i` / `gitignore_editor`):
         let is_interactive_add_p = command_line.starts_with("git add -p");
         let is_interactive_rebase = command_line.starts_with("git rebase -i");
-
+        let is_gitignore_editor = card.card_id == "gitignore_add"
+            || matches!(
+                card.ui_interceptor.as_str(),
+                "gitignore_editor" | "gitignore_modal"
+            );
         // `autostash_belt` relic automatically appends `--autostash` to non-interactive rebase when dirty.
         let mut used_autostash = false;
         if !is_interactive_rebase
@@ -1052,43 +1357,90 @@ impl BattleEngine {
             used_autostash = true;
         }
 
+        // Snapshot remote origin branch tip BEFORE any push so we can detect force-push overwrites.
+        let origin_branch_tip_before = self.capture_origin_branch_tip_for_push(&command_line);
+
         // Save checkpoint before mutating sandbox or battle state.
         self.push_undo_checkpoint()?;
 
-        // Commit cost and move hand -> limbo.
+        // Commit cost. In persistent Tool Dock mode, tools remain permanently in the dock (never discarded).
         if !self.unlimited_ap {
             self.ap -= cost;
             if cost < card.cost
                 && matches!(
                     card.card_id.as_str(),
-                    "rebase" | "merge" | "merge_squash" | "rebase_onto"
+                    "rebase"
+                        | "merge"
+                        | "merge_ff"
+                        | "merge_no_ff"
+                        | "merge_squash"
+                        | "merge_s_ours"
+                        | "merge_x_ours"
+                        | "merge_octopus"
+                        | "rebase_onto"
+                        | "rebase_onto_stacked"
+                        | "rebase_update_refs"
                 )
             {
                 self.alias_discount_used_this_turn = true;
                 self.increment_relic_trigger("alias_feather");
-            } else if card.card_id == "bisect_probe" && cost < card.cost {
+            } else if matches!(card.card_id.as_str(), "bisect_probe" | "bisect_first_parent")
+                && cost < card.cost
+            {
                 self.increment_relic_trigger("bisect_automator");
             }
         }
         self.pure_cli_intact = false;
-        let _ = self.zones.move_hand_to_limbo(instance_id);
+        if self.is_tool_dock_mode && !is_gitignore_editor {
+            self.steps_taken += 1;
+        }
 
-        let command_output = if is_interactive_add_p {
+        if !self.is_tool_dock_mode {
+            let _ = self.zones.move_hand_to_limbo(instance_id);
+        }
+
+        let command_output = if is_gitignore_editor {
+            if !self.is_tool_dock_mode {
+                self.zones.finish_from_limbo(instance_id);
+            }
+            if !resolved_target.is_empty() {
+                if self.is_tool_dock_mode {
+                    self.steps_taken += 1;
+                }
+                self.sandbox_manager.append_gitignore_rule(
+                    &self.sandbox_dir,
+                    &self.yours_dir,
+                    &resolved_target,
+                )?
+            } else {
+                let msg = "已打开 .gitignore 规则编辑器，请在左侧输入或一键添加忽略规则。\n".to_string();
+                PtyExecOutput {
+                    command: command_line.clone(),
+                    exit_code: 0,
+                    raw_ansi: msg.clone(),
+                    screen_text: msg,
+                }
+            }
+        } else if is_interactive_add_p {
             self.pending_free_hunk_stage = true;
-            self.zones.finish_from_limbo(instance_id);
+            if !self.is_tool_dock_mode {
+                self.zones.finish_from_limbo(instance_id);
+            }
             let msg = format!("$ {command_line}\nOpening Visual Hunk Stager for {resolved_target}...");
             PtyExecOutput {
-                command: command_line,
+                command: command_line.clone(),
                 exit_code: 0,
                 raw_ansi: msg.clone(),
                 screen_text: msg,
             }
         } else if is_interactive_rebase {
             self.pending_free_interactive_rebase = true;
-            self.zones.finish_from_limbo(instance_id);
+            if !self.is_tool_dock_mode {
+                self.zones.finish_from_limbo(instance_id);
+            }
             let msg = format!("$ {command_line}\nOpening Visual Interactive Rebase Sequence Editor...");
             PtyExecOutput {
-                command: command_line,
+                command: command_line.clone(),
                 exit_code: 0,
                 raw_ansi: msg.clone(),
                 screen_text: msg,
@@ -1097,15 +1449,24 @@ impl BattleEngine {
             let runner = PtyRunner::new(self.sandbox_dir.clone(), self.yours_dir.clone());
             let cmd_result = runner.run_command_line(&command_line);
             // Always finish moving card out of limbo so zone invariant holds even on non-zero exit (e.g. conflict!).
-            self.zones.finish_from_limbo(instance_id);
+            if !self.is_tool_dock_mode {
+                self.zones.finish_from_limbo(instance_id);
+            } else if card.is_ephemeral {
+                self.zones.hand.retain(|c| c.instance_id != instance_id);
+            }
             cmd_result?
         };
+
+        self.origin_tip_before_last_push = origin_branch_tip_before;
 
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
 
         self.last_event_tags.clear();
         self.last_event_tags.push(format!("card_played:{}", card.card_id));
+        if is_gitignore_editor && resolved_target.is_empty() {
+            self.last_event_tags.push("open_gitignore_editor".to_string());
+        }
         if is_interactive_add_p {
             self.last_event_tags.push(format!("open_hunk_modal:{resolved_target}"));
         }
@@ -1125,6 +1486,16 @@ impl BattleEngine {
             &self.last_snapshot,
             &self.encounter.win_conditions,
         );
+        let wrote_gitignore = is_gitignore_editor && !resolved_target.is_empty();
+        self.active_trap_alert = self.detect_trap_alert(
+            &command_output.command,
+            command_output.exit_code,
+            &command_output.screen_text,
+            wrote_gitignore,
+        );
+        if let Some(alert) = &self.active_trap_alert {
+            self.last_event_tags.push(format!("trap_alert:{}", alert.id));
+        }
         self.update_outcome_from_assertions();
 
         Ok(PlayCardOutcome {
@@ -1141,13 +1512,14 @@ impl BattleEngine {
         if trimmed.is_empty() {
             return Err(BattleError::Pty(PtyError::EmptyCommand));
         }
+        let classified_cost = classify_cli_ap_cost(trimmed);
         let ap_cost = if self.unlimited_ap {
             0
         } else {
-            classify_cli_ap_cost(trimmed)
+            classified_cost
         };
 
-        if self.outcome != "ongoing" && ap_cost > 0 {
+        if self.outcome != "ongoing" && classified_cost > 0 {
             return Err(BattleError::BattleEnded(self.outcome.clone()));
         }
         if ap_cost > self.ap {
@@ -1156,8 +1528,12 @@ impl BattleEngine {
                 have: self.ap,
             });
         }
+
+        let is_mutating = classified_cost > 0 || is_mutating_zero_cost_command(trimmed);
+        let origin_branch_tip_before = self.capture_origin_branch_tip_for_push(trimmed);
+
         // Save undo checkpoint for mutating commands (when allowed).
-        if ap_cost > 0 || is_mutating_zero_cost_command(trimmed) {
+        if is_mutating {
             self.push_undo_checkpoint()?;
         }
 
@@ -1169,6 +1545,11 @@ impl BattleEngine {
         if !self.unlimited_ap {
             self.ap = self.ap.saturating_sub(ap_cost);
         }
+        if self.is_tool_dock_mode && is_mutating {
+            self.steps_taken += 1;
+        }
+        self.origin_tip_before_last_push = origin_branch_tip_before;
+
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
 
@@ -1184,6 +1565,15 @@ impl BattleEngine {
             &self.last_snapshot,
             &self.encounter.win_conditions,
         );
+        self.active_trap_alert = self.detect_trap_alert(
+            trimmed,
+            command_output.exit_code,
+            &command_output.screen_text,
+            false,
+        );
+        if let Some(alert) = &self.active_trap_alert {
+            self.last_event_tags.push(format!("trap_alert:{}", alert.id));
+        }
         self.update_outcome_from_assertions();
 
         Ok(CliCommandOutcome {
@@ -1262,16 +1652,18 @@ impl BattleEngine {
         self.alias_discount_used_this_turn = false;
         self.pending_free_hunk_stage = false;
         self.pending_free_interactive_rebase = false;
-        self.zones.discard_non_retain_hand();
-        let mut next_draw = DEFAULT_DRAW_COUNT;
-        if self.has_relic("gc_pack_core") {
-            next_draw += 1;
-            self.increment_relic_trigger("gc_pack_core");
+        if !self.is_tool_dock_mode {
+            self.zones.discard_non_retain_hand();
+            let mut next_draw = DEFAULT_DRAW_COUNT;
+            if self.has_relic("gc_pack_core") {
+                next_draw += 1;
+                self.increment_relic_trigger("gc_pack_core");
+            }
+            if self.unlimited_ap {
+                next_draw = next_draw.max(HAND_CAP);
+            }
+            self.zones.draw(next_draw);
         }
-        if self.unlimited_ap {
-            next_draw = next_draw.max(HAND_CAP);
-        }
-        self.zones.draw(next_draw);
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
         self.sync_repo_derived_cards();
@@ -1287,12 +1679,12 @@ impl BattleEngine {
 
     /// Restores the previous sandbox directory tree and battle engine state.
     pub fn undo_step(&mut self) -> Result<(RepoSnapshot, BattleStateView), BattleError> {
-        if self.pure_cli_mode {
+        if self.pure_cli_mode && !self.is_tool_dock_mode {
             return Err(BattleError::UndoUnavailable);
         }
         let checkpoint = self.undo_stack.pop().ok_or(BattleError::UndoUnavailable)?;
 
-        // Restore each repo folder present in checkpoint (origin, yours, etc.).
+        // Restore each repo folder present in checkpoint (upstream, origin, yours, etc.).
         for repo_name in self.encounter.repos.keys() {
             let src_repo = checkpoint.snapshot_dir.join(repo_name);
             let dst_repo = self.sandbox_dir.join(repo_name);
@@ -1316,6 +1708,9 @@ impl BattleEngine {
         self.alias_discount_used_this_turn = checkpoint.alias_discount_used_this_turn;
         self.pending_free_hunk_stage = checkpoint.pending_free_hunk_stage;
         self.pending_free_interactive_rebase = checkpoint.pending_free_interactive_rebase;
+        self.steps_taken = checkpoint.steps_taken;
+        self.active_trap_alert = checkpoint.active_trap_alert;
+        self.origin_tip_before_last_push = checkpoint.origin_tip_before_last_push;
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
         self.last_event_tags = vec!["step_undone".to_string()];
@@ -1413,6 +1808,9 @@ impl BattleEngine {
         } else {
             self.ap = self.ap.saturating_sub(ap_cost);
         }
+        if self.is_tool_dock_mode {
+            self.steps_taken += 1;
+        }
 
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
@@ -1476,6 +1874,9 @@ impl BattleEngine {
                 self.increment_relic_trigger("alias_feather");
             }
         }
+        if self.is_tool_dock_mode {
+            self.steps_taken += 1;
+        }
 
         let snap = read_repo_snapshot(&self.yours_dir, "yours", 200, LayoutConfig::default())?;
         self.last_snapshot = snap.clone();
@@ -1530,6 +1931,12 @@ impl BattleEngine {
     }
 
     fn compute_enemy_subtitle(&self) -> String {
+        if let Some(puzzle) = &self.encounter.puzzle {
+            if !puzzle.open_source_origin.is_empty() {
+                return puzzle.open_source_origin.clone();
+            }
+            return format!("第 {} 章 · 开源实战谜题", puzzle.chapter);
+        }
         if self.encounter.meta.act == 0 && self.encounter.tutorial.is_some() {
             if self.encounter.enemy_turns.is_empty() {
                 return "基础教学训练场 · 零惩罚练习".to_string();
@@ -1582,6 +1989,29 @@ impl BattleEngine {
 
     fn compute_guidance(&self) -> BattleGuidance {
         if self.outcome == "victory" {
+            if let Some(puzzle) = &self.encounter.puzzle {
+                let stars = compute_star_rating(self.steps_taken, self.par_steps);
+                let star_str = "★".repeat(stars as usize);
+                let detail = if puzzle.next_case_id.is_empty() {
+                    format!(
+                        "全部开源实战谜题已通关！本次用时 {} 步（标准 {} 步 · {star_str}）",
+                        self.steps_taken, self.par_steps
+                    )
+                } else {
+                    format!(
+                        "用时 {} 步（标准 {} 步 · {star_str}），可点击【下一关】或重刷三星",
+                        self.steps_taken, self.par_steps
+                    )
+                };
+                return BattleGuidance {
+                    step_index: 0,
+                    total_steps: 0,
+                    headline: format!("✓ 谜题通关 · {star_str}"),
+                    detail,
+                    recommended_card_id: String::new(),
+                    highlight_zone: String::new(),
+                };
+            }
             if let Some(tut) = &self.encounter.tutorial {
                 let detail = if tut.next_encounter_id.is_empty() {
                     "全部 6 课基础引导已毕业！点击下方按钮开启第一幕爬塔战役".to_string()
@@ -2031,23 +2461,41 @@ impl BattleEngine {
             };
         }
 
+        if let Some(trap) = &self.active_trap_alert {
+            return BattleGuidance {
+                step_index: 0,
+                total_steps: 0,
+                headline: trap.title.clone(),
+                detail: trap.explanation.clone(),
+                recommended_card_id: String::new(),
+                highlight_zone: "trap".to_string(),
+            };
+        }
+
         let first_failed = self.assertions.iter().find(|a| !a.passed);
         let headline = match first_failed {
             Some(a) => format!("当前目标：{}", a.label),
             None => "检查右侧击破条件以完成战斗".to_string(),
         };
+        let detail = if self.is_tool_dock_mode {
+            "下方为常驻章节工具栏（无限使用、免费撤销与重置）；也可直接在底部终端输入真实 Git 命令".to_string()
+        } else {
+            "点击卡牌即可打出（需目标的牌点击后再点左侧文件或中央提交节点）；达成右侧全部条件立即胜利".to_string()
+        };
         BattleGuidance {
             step_index: 0,
             total_steps: 0,
             headline,
-            detail: "点击卡牌即可打出（需目标的牌点击后再点左侧文件或中央提交节点）；达成右侧全部条件立即胜利".to_string(),
+            detail,
             recommended_card_id: String::new(),
             highlight_zone: String::new(),
         }
     }
 
     fn current_next_intent(&self) -> Option<EnemyIntentView> {
-        if self.encounter.meta.act == 0 && self.encounter.enemy_turns.is_empty() {
+        if (self.encounter.meta.act == 0 || self.is_tool_dock_mode)
+            && self.encounter.enemy_turns.is_empty()
+        {
             return None;
         }
         let target_label = self.compute_intent_target_label();
@@ -2132,6 +2580,7 @@ impl BattleEngine {
                         retain: true,
                         exhaust: false,
                         unplayable: true,
+                        ui_interceptor: String::new(),
                         linked_file: String::new(),
                         is_ephemeral: true,
                     }
@@ -2175,6 +2624,7 @@ impl BattleEngine {
                     retain: true,
                     exhaust: false,
                     unplayable: false,
+                    ui_interceptor: String::new(),
                     linked_file: String::new(),
                     is_ephemeral: true,
                 }
@@ -2226,6 +2676,135 @@ impl BattleEngine {
         card: &CardInstance,
         raw_target: &str,
     ) -> (String, Option<String>, bool, String) {
+        // Special handling for `.gitignore` rule editor card: accepts either empty target
+        // (opens UI editor) or a direct pattern string (appends it immediately).
+        if card.card_id == "gitignore_add"
+            || matches!(
+                card.ui_interceptor.as_str(),
+                "gitignore_editor" | "gitignore_modal"
+            )
+        {
+            return (raw_target.trim().to_string(), None, true, String::new());
+        }
+
+        // Special handling for Linux Kernel Octopus Merge card:
+        // - Accepts space/comma-separated branch names (`"topic-a topic-b topic-c"`).
+        // - If target is empty, auto-expands all unmerged non-HEAD local branches in deterministic order.
+        if card.card_id == "merge_octopus" {
+            if self
+                .last_snapshot
+                .files
+                .iter()
+                .any(|f| f.status == FileStatusKind::Conflicted)
+            {
+                return (
+                    raw_target.trim().to_string(),
+                    None,
+                    false,
+                    "存在未解决的冲突文件，请先解决冲突并 git add".to_string(),
+                );
+            }
+            let target = raw_target.trim();
+            if target.is_empty() {
+                let head_short = self
+                    .last_snapshot
+                    .head
+                    .target
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or("");
+                let gix_repo = gix::open(&self.yours_dir).ok();
+                let head_oid = resolve_ref_oid(&self.yours_dir, "HEAD");
+                let mut unmerged: Vec<String> = self
+                    .last_snapshot
+                    .refs
+                    .iter()
+                    .filter(|r| r.kind == RefKind::LocalBranch && r.short_name != head_short)
+                    .filter(|r| {
+                        // Only include branches not already merged into HEAD.
+                        match (&gix_repo, head_oid, gix::ObjectId::from_hex(r.target_oid.as_bytes())) {
+                            (Some(repo), Some(h_oid), Ok(b_oid)) => !is_ancestor(repo, b_oid, h_oid),
+                            _ => true,
+                        }
+                    })
+                    .map(|r| r.short_name.clone())
+                    .collect();
+                unmerged.sort();
+                if unmerged.is_empty() {
+                    return (
+                        String::new(),
+                        None,
+                        false,
+                        "当前没有待章鱼合并的未合并分支。".to_string(),
+                    );
+                }
+                // Auto-select all conflict-free unmerged branches so clicking the Octopus tool card
+                // merges clean subsystem branches into one N-parent commit (while passing explicit
+                // branch lists including a conflicting branch triggers real Git Octopus abort + trap).
+                let clean_branches: Vec<String> = unmerged
+                    .iter()
+                    .filter(|br| self.branch_merges_cleanly_into_head(br))
+                    .cloned()
+                    .collect();
+                let chosen = if clean_branches.len() >= 2 {
+                    clean_branches
+                } else {
+                    unmerged
+                };
+                let joined = chosen.join(" ");
+                return (joined, None, true, String::new());
+            }
+
+            let tokens: Vec<String> = target
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+                .collect();
+            if tokens.is_empty() {
+                return (
+                    String::new(),
+                    None,
+                    false,
+                    "请指定要章鱼合并的多条分支（以空格分隔，例如 topic-a topic-b topic-c）".to_string(),
+                );
+            }
+            let mut resolved_names = Vec::with_capacity(tokens.len());
+            for tok in tokens {
+                if let Some(r) = self
+                    .last_snapshot
+                    .refs
+                    .iter()
+                    .find(|r| r.short_name == tok || r.full_name == tok)
+                {
+                    resolved_names.push(r.short_name.clone());
+                } else if let Some(c) = self
+                    .last_snapshot
+                    .commits
+                    .iter()
+                    .find(|c| c.oid == tok || c.short_oid == tok || c.oid.starts_with(&tok))
+                {
+                    if let Some(r) = self
+                        .last_snapshot
+                        .refs
+                        .iter()
+                        .find(|r| r.target_oid == c.oid && r.kind == RefKind::LocalBranch)
+                    {
+                        resolved_names.push(r.short_name.clone());
+                    } else {
+                        resolved_names.push(c.short_oid.clone());
+                    }
+                } else {
+                    return (
+                        target.to_string(),
+                        None,
+                        false,
+                        format!("未找到章鱼合并目标分支 '{tok}'"),
+                    );
+                }
+            }
+            return (resolved_names.join(" "), None, true, String::new());
+        }
+
         let needs_target = card.command_template.contains("{target}");
         if !needs_target {
             if card.card_id == "commit" && !card.command_template.contains("--amend") {
@@ -2300,12 +2879,25 @@ impl BattleEngine {
         }
 
         // Block rebase/merge/switch if there are unresolved conflicts.
-        if matches!(card.card_id.as_str(), "rebase" | "merge" | "switch_branch")
-            && self
-                .last_snapshot
-                .files
-                .iter()
-                .any(|f| f.status == FileStatusKind::Conflicted)
+        if matches!(
+            card.card_id.as_str(),
+            "rebase"
+                | "rebase_update_refs"
+                | "rebase_onto"
+                | "rebase_onto_stacked"
+                | "merge"
+                | "merge_ff"
+                | "merge_no_ff"
+                | "merge_squash"
+                | "merge_s_ours"
+                | "merge_x_ours"
+                | "merge_octopus"
+                | "switch_branch"
+        ) && self
+            .last_snapshot
+            .files
+            .iter()
+            .any(|f| f.status == FileStatusKind::Conflicted)
         {
             return (
                 target.to_string(),
@@ -2314,7 +2906,6 @@ impl BattleEngine {
                 "存在未解决的冲突文件，请先解决冲突并 git add".to_string(),
             );
         }
-
         // File targeting (`add_patch`, `restore_wd`, `restore_staged`, `rm_cached`, `blame_lens`).
         if card.target_types.iter().any(|t| t == "file") {
             if let Some(file) = self.last_snapshot.files.iter().find(|f| f.path == target) {
@@ -2450,8 +3041,57 @@ impl BattleEngine {
         )
     }
 
+    /// Checks via pure `gix` tree blob comparison against HEAD's merge-base whether merging
+    /// `branch` into `HEAD` modifies any file path that `HEAD` also modified since their common
+    /// ancestor. Used by `merge_octopus` auto-expansion to pick all conflict-free subsystem branches.
+    fn branch_merges_cleanly_into_head(&self, branch: &str) -> bool {
+        let Ok(repo) = gix::open(&self.yours_dir) else {
+            return true;
+        };
+        let Some(head_oid) = resolve_ref_oid(&self.yours_dir, "HEAD") else {
+            return true;
+        };
+        let Some(br_oid) = resolve_ref_oid(&self.yours_dir, branch) else {
+            return true;
+        };
+        let Ok(head_commit) = repo.find_commit(head_oid) else {
+            return true;
+        };
+        let Ok(br_commit) = repo.find_commit(br_oid) else {
+            return true;
+        };
+        let Some(base_oid) = find_common_ancestor(&repo, head_oid, br_oid) else {
+            return true;
+        };
+        let Ok(base_commit) = repo.find_commit(base_oid) else {
+            return true;
+        };
+        let (Ok(base_tree), Ok(head_tree), Ok(br_tree)) =
+            (base_commit.tree(), head_commit.tree(), br_commit.tree())
+        else {
+            return true;
+        };
+        let mut base_blobs = HashMap::new();
+        let mut head_blobs = HashMap::new();
+        let mut br_blobs = HashMap::new();
+        collect_commit_tree_blobs(&repo, &base_tree, "", &mut base_blobs);
+        collect_commit_tree_blobs(&repo, &head_tree, "", &mut head_blobs);
+        collect_commit_tree_blobs(&repo, &br_tree, "", &mut br_blobs);
+
+        for (path, br_blob) in &br_blobs {
+            let base_blob = base_blobs.get(path);
+            if base_blob != Some(br_blob) {
+                let head_blob = head_blobs.get(path);
+                if head_blob != base_blob && head_blob != Some(br_blob) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     fn push_undo_checkpoint(&mut self) -> Result<(), BattleError> {
-        if self.pure_cli_mode {
+        if self.pure_cli_mode && !self.is_tool_dock_mode {
             return Ok(());
         }
         self.undo_seq += 1;
@@ -2479,12 +3119,313 @@ impl BattleEngine {
             alias_discount_used_this_turn: self.alias_discount_used_this_turn,
             pending_free_hunk_stage: self.pending_free_hunk_stage,
             pending_free_interactive_rebase: self.pending_free_interactive_rebase,
+            steps_taken: self.steps_taken,
+            active_trap_alert: self.active_trap_alert.clone(),
+            origin_tip_before_last_push: self.origin_tip_before_last_push.clone(),
         });
         while self.undo_stack.len() > MAX_UNDO_DEPTH {
             let oldest = self.undo_stack.remove(0);
             let _ = self.sandbox_manager.safe_remove(&oldest.snapshot_dir);
         }
         Ok(())
+    }
+
+    /// Records `origin`'s current tip OID for the branch being pushed BEFORE running a push command,
+    /// enabling precise detection of whether `--force` overwrote a teammate's commit on `origin`.
+    fn capture_origin_branch_tip_for_push(&self, command_line: &str) -> Option<String> {
+        let parts: Vec<&str> = command_line.split_whitespace().collect();
+        if parts.len() < 2 || parts[0] != "git" || parts[1] != "push" {
+            return None;
+        }
+        let origin_dir = self.sandbox_dir.join("origin");
+        if !origin_dir.exists() {
+            return None;
+        }
+        let head_branch = self
+            .last_snapshot
+            .head
+            .target
+            .strip_prefix("refs/heads/")
+            .unwrap_or("main");
+        // Check explicit non-flag refspec after `origin` if present, else fall back to current HEAD branch.
+        let non_flags: Vec<&str> = parts[2..]
+            .iter()
+            .copied()
+            .filter(|a| !a.starts_with('-'))
+            .collect();
+        let branch = match non_flags.get(1).copied() {
+            Some("HEAD") | None => head_branch,
+            Some(spec) => spec.split(':').next_back().unwrap_or(head_branch),
+        };
+        resolve_ref_oid(&origin_dir, branch).map(|oid| oid.to_hex().to_string())
+    }
+
+    /// Evaluates real-time **Classic Git & GitHub Trap Diagnostics** right after a command,
+    /// card play, or `.gitignore` rule addition so players learn from stepping into famous pitfalls.
+    fn detect_trap_alert(
+        &self,
+        command_line: &str,
+        exit_code: i32,
+        screen_text: &str,
+        wrote_gitignore: bool,
+    ) -> Option<TrapAlert> {
+        let trap_rules: &[String] = self
+            .encounter
+            .puzzle
+            .as_ref()
+            .map(|p| p.trap_rules.as_slice())
+            .unwrap_or(&[]);
+        let has_rule = |id: &str| trap_rules.iter().any(|r| r == id);
+        let cmd_lower = command_line.to_lowercase();
+        let parts: Vec<&str> = command_line.split_whitespace().collect();
+
+        // 1. `gitignore_tracked_trap`: `.gitignore` matches a file STILL tracked in Index/HEAD.
+        // Always triggers when `wrote_gitignore == true` OR when `trap_rules` enables it.
+        if wrote_gitignore || has_rule("gitignore_tracked_trap") {
+            let tracked_matching: Vec<(String, String)> = self
+                .last_snapshot
+                .files
+                .iter()
+                .filter(|f| f.in_index && f.in_workdir)
+                .filter_map(|f| {
+                    match_gitignore_rule_in_repo(&self.yours_dir, &f.path)
+                        .map(|rule| (f.path.clone(), rule))
+                })
+                .collect();
+            if !tracked_matching.is_empty() {
+                let names: Vec<String> = tracked_matching
+                    .iter()
+                    .map(|(p, r)| format!("{p}（匹配 {r}）"))
+                    .collect();
+                let first_file = &tracked_matching[0].0;
+                return Some(TrapAlert {
+                    id: "gitignore_tracked_trap".to_string(),
+                    title: "经典陷阱：.gitignore 对已追踪文件无效！".to_string(),
+                    explanation: format!(
+                        ".gitignore 只拦截未追踪文件，已经进过仓库的文件必须用 `git rm --cached <文件>` 解除追踪！当前仍被追踪：{}",
+                        names.join("、")
+                    ),
+                    suggested_fix: format!("git rm --cached {first_file}"),
+                });
+            }
+        }
+
+        // 2. `force_push_overwrote_teammate`: plain `--force` / `-f` (without `--force-with-lease`)
+        // pushed over a teammate commit on `origin` that is no longer an ancestor of origin's new tip.
+        if has_rule("force_push_overwrote_teammate")
+            && parts.len() >= 2
+            && parts[0] == "git"
+            && parts[1] == "push"
+        {
+            let has_raw_force = parts[2..].iter().any(|&a| a == "--force" || a == "-f");
+            let has_lease = parts[2..]
+                .iter()
+                .any(|&a| a.starts_with("--force-with-lease"));
+            if has_raw_force && !has_lease && exit_code == 0 {
+                let origin_dir = self.sandbox_dir.join("origin");
+                let head_branch = self
+                    .last_snapshot
+                    .head
+                    .target
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or("main");
+                let overwrote = if let (Some(prev_hex), Ok(origin_repo), Some(new_oid)) = (
+                    self.origin_tip_before_last_push.as_deref(),
+                    gix::open(&origin_dir),
+                    resolve_ref_oid(&origin_dir, head_branch),
+                ) {
+                    gix::ObjectId::from_hex(prev_hex.as_bytes())
+                        .ok()
+                        .is_some_and(|prev_oid| {
+                            prev_oid != new_oid && !is_ancestor(&origin_repo, prev_oid, new_oid)
+                        })
+                } else {
+                    true
+                };
+                if overwrote {
+                    return Some(TrapAlert {
+                        id: "force_push_overwrote_teammate".to_string(),
+                        title: "惨案发生！--force 抹掉了队友的提交！".to_string(),
+                        explanation: "惨案发生！`--force` 直接抹掉了队友刚推送的提交！点【↺ 撤销一步】，改用 `--force-with-lease` 安全试探并先 `fetch + rebase` 保留队友改动！".to_string(),
+                        suggested_fix: "点击【↺ 撤销一步】→ git fetch origin → git rebase origin/feat/auth → git push --force-with-lease origin HEAD".to_string(),
+                    });
+                }
+            }
+        }
+
+        // 3. `strategy_x_ours_vs_s_ours`: used `-X ours` instead of `-s ours`, pulling in unwanted
+        // non-conflicting legacy files (e.g. `legacy_only.ts`).
+        if has_rule("strategy_x_ours_vs_s_ours")
+            && parts.len() >= 2
+            && parts[0] == "git"
+            && parts[1] == "merge"
+        {
+            let used_x_ours = cmd_lower.contains("-x ours")
+                || cmd_lower.contains("-xours")
+                || cmd_lower.contains("--strategy-option=ours")
+                || cmd_lower.contains("--strategy-option ours");
+            let pulled_legacy = self.yours_dir.join("legacy_only.ts").exists()
+                || self
+                    .last_snapshot
+                    .files
+                    .iter()
+                    .any(|f| f.path.contains("legacy_only") && f.in_workdir);
+            if used_x_ours || pulled_legacy {
+                return Some(TrapAlert {
+                    id: "strategy_x_ours_vs_s_ours".to_string(),
+                    title: "踩坑了！-X ours ≠ -s ours！".to_string(),
+                    explanation: "踩坑了！`-X ours` 依然会把对方不冲突的新文件（如 legacy_only.ts）合进来；只连历史不拿代码必须用 `-s ours`！".to_string(),
+                    suggested_fix: "点击【↺ 撤销一步】→ git merge -s ours --no-edit legacy-v1".to_string(),
+                });
+            }
+        }
+
+        // 4. `octopus_with_conflict`: multi-branch merge aborted by Octopus strategy due to conflict.
+        if has_rule("octopus_with_conflict")
+            && parts.len() >= 2
+            && parts[0] == "git"
+            && parts[1] == "merge"
+            && exit_code != 0
+        {
+            let branch_args = parts[2..]
+                .iter()
+                .filter(|a| !a.starts_with('-'))
+                .count();
+            let out_lower = screen_text.to_lowercase();
+            if branch_args >= 2
+                || out_lower.contains("octopus")
+                || out_lower.contains("should not be doing an octopus")
+                || out_lower.contains("automated merge did not work")
+            {
+                return Some(TrapAlert {
+                    id: "octopus_with_conflict".to_string(),
+                    title: "章鱼合并拒绝冲突分支！".to_string(),
+                    explanation: "章鱼合并 (Octopus) 拒绝任何自动冲突！先排除冲突分支，一次性章鱼合并其余 3 条无冲突支线，再单独处理最后 1 条。".to_string(),
+                    suggested_fix: "git merge --no-edit topic-audio topic-net topic-fs".to_string(),
+                });
+            }
+        }
+
+        // 5. `squash_stacked_conflict`: plain `git rebase main` on stacked PR-B hits conflicts on
+        // already-squashed PR-A commits instead of using `git rebase --onto main feat-A feat-B`.
+        if has_rule("squash_stacked_conflict")
+            && parts.len() >= 2
+            && parts[0] == "git"
+            && parts[1] == "rebase"
+            && !cmd_lower.contains("--onto")
+            && !cmd_lower.contains("--abort")
+            && !cmd_lower.contains("--continue")
+        {
+            let has_conflicts = self
+                .last_snapshot
+                .files
+                .iter()
+                .any(|f| f.status == FileStatusKind::Conflicted);
+            if has_conflicts || self.last_snapshot.repo_state == RepoState::Rebasing || exit_code != 0
+            {
+                return Some(TrapAlert {
+                    id: "squash_stacked_conflict".to_string(),
+                    title: "经典 GitHub Squash + 堆叠分支冲突陷阱！".to_string(),
+                    explanation: "经典 GitHub Squash 陷阱！PR-A 被 Squash 成新哈希后，普通 rebase 会重复重放旧提交引发冲突。点【↺ 撤销】，改用 `git rebase --onto main feat-A feat-B` 精准切除已合并段！".to_string(),
+                    suggested_fix: "点击【↺ 撤销一步】→ git rebase --onto main feat-A feat-B".to_string(),
+                });
+            }
+        }
+
+        // 6. `update_refs_stranded`: rebasing `part-3` onto `main` WITHOUT `--update-refs` leaves
+        // `part-1`/`part-2` stranded on the old pre-rebase commits.
+        if has_rule("update_refs_stranded")
+            && parts.len() >= 2
+            && parts[0] == "git"
+            && parts[1] == "rebase"
+            && !cmd_lower.contains("--update-refs")
+            && !cmd_lower.contains("--abort")
+            && exit_code == 0
+            && let (Ok(repo), Some(p3_oid), Some(main_oid)) = (
+                gix::open(&self.yours_dir),
+                resolve_ref_oid(&self.yours_dir, "part-3"),
+                resolve_ref_oid(&self.yours_dir, "main"),
+            )
+        {
+            let p3_rebased = is_ancestor(&repo, main_oid, p3_oid);
+            let p1_stranded = resolve_ref_oid(&self.yours_dir, "part-1")
+                .is_some_and(|p1| !is_ancestor(&repo, p1, p3_oid));
+            let p2_stranded = resolve_ref_oid(&self.yours_dir, "part-2")
+                .is_some_and(|p2| !is_ancestor(&repo, p2, p3_oid));
+            if p3_rebased && (p1_stranded || p2_stranded) {
+                return Some(TrapAlert {
+                    id: "update_refs_stranded".to_string(),
+                    title: "堆叠分支断链！part-1 / part-2 被甩在了旧提交上！".to_string(),
+                    explanation: "堆叠分支断链了！`part-3` 飞上去了，但 `part-1`/`part-2` 还被甩在旧提交上。点【↺ 撤销】，改用 `git rebase --update-refs main` 让 3 条分支一起起飞！".to_string(),
+                    suggested_fix: "点击【↺ 撤销一步】→ git rebase --update-refs main".to_string(),
+                });
+            }
+        }
+
+        // 7. `revert_merge_vanished_code`: Linus Torvalds' famous "Revert a Faulty Merge" trap.
+        // Re-merging `feat/payment` into `main` while the merge revert commit is still un-reverted
+        // causes the original feature file/code to stay vanished even though merge succeeded!
+        if has_rule("revert_merge_vanished_code")
+            && parts.len() >= 2
+            && parts[0] == "git"
+            && parts[1] == "merge"
+            && exit_code == 0
+        {
+            let all_passed = !self.assertions.is_empty() && self.assertions.iter().all(|a| a.passed);
+            if !all_passed {
+                // Detect whether a prior revert-of-merge exists on main without a revert-of-revert.
+                let has_revert_commit = self
+                    .last_snapshot
+                    .commits
+                    .iter()
+                    .any(|c| c.summary.starts_with("Revert \"Merge") || c.summary.contains("Revert merge"));
+                let has_revert_of_revert = self
+                    .last_snapshot
+                    .commits
+                    .iter()
+                    .any(|c| c.summary.starts_with("Revert \"Revert"));
+                if has_revert_commit && !has_revert_of_revert {
+                    return Some(TrapAlert {
+                        id: "revert_merge_vanished_code".to_string(),
+                        title: "Linus 经典陷阱：旧功能代码离奇消失！".to_string(),
+                        explanation: "Linus 经典陷阱触发！因为旧 Merge 还在历史图里，Git 以为原功能已经合过，只合入了最新补丁导致原功能离奇消失！点【↺ 撤销】，先 `git revert <撤回提交>` 撤回那个撤回，再重新 merge！".to_string(),
+                        suggested_fix: "点击【↺ 撤销一步】→ 先 git revert --no-edit <Revert Merge 提交> → 再 git merge --no-edit feat/payment".to_string(),
+                    });
+                }
+            }
+        }
+
+        // 8. `merged_main_into_release`: Kubernetes release backport red line — merging `main`
+        // directly into `release-*` drags unreleased features into production release!
+        if has_rule("merged_main_into_release")
+            && let (Ok(repo), Some(main_oid)) = (
+                gix::open(&self.yours_dir),
+                resolve_ref_oid(&self.yours_dir, "main"),
+            )
+        {
+            for r in self
+                .last_snapshot
+                .refs
+                .iter()
+                .filter(|r| r.kind == RefKind::LocalBranch && r.short_name.starts_with("release"))
+            {
+                if let Some(rel_oid) = resolve_ref_oid(&self.yours_dir, &r.short_name)
+                    && is_ancestor(&repo, main_oid, rel_oid)
+                {
+                    return Some(TrapAlert {
+                        id: "merged_main_into_release".to_string(),
+                        title: format!("发版红线触发！绝不能把整条 main 合进 {}！", r.short_name),
+                        explanation: format!(
+                            "发版红线触发！绝不能把整条 `main` 合并进 `{}`！点【↺ 撤销】，只用 `git cherry-pick` 精准摘取安全补丁提交！",
+                            r.short_name
+                        ),
+                        suggested_fix: "点击【↺ 撤销一步】→ 选中安全补丁提交并执行 git cherry-pick <commit>".to_string(),
+                    });
+                }
+            }
+        }
+
+        None
     }
 }
 
@@ -2594,6 +3535,61 @@ fn is_mutating_zero_cost_command(command_line: &str) -> bool {
         && parts[2..].contains(&"--continue")
 }
 
+fn render_card_command_template(card: &CardInstance, target: &str) -> String {
+    if card.card_id == "merge_octopus" {
+        // Octopus merge passes multiple branch names as distinct unquoted tokens.
+        if card.command_template.contains("{target}") {
+            let args = target
+                .split_whitespace()
+                .map(quote_if_needed)
+                .collect::<Vec<_>>()
+                .join(" ");
+            return card.command_template.replace("{target}", &args);
+        }
+    }
+    if card.card_id == "gitignore_add"
+        || matches!(
+            card.ui_interceptor.as_str(),
+            "gitignore_editor" | "gitignore_modal"
+        )
+    {
+        if !target.is_empty() {
+            return format!("echo '{target}' >> .gitignore");
+        }
+        return ".gitignore 规则编辑器".to_string();
+    }
+    render_command_template(&card.command_template, target)
+}
+
+fn describe_card_preview_hint(card: &CardInstance, resolved_target: &str) -> String {
+    match card.card_id.as_str() {
+        "merge_ff" => format!("仅在可快进时将 HEAD 直接前移至 {resolved_target}（拒绝产生合并提交）"),
+        "merge_no_ff" => format!("保留双轨开发历史，显式创建 2 父节点合并提交合入 {resolved_target}"),
+        "merge_squash" => format!("将 {resolved_target} 全部改动压缩进暂存区（需再 commit，不留支线父指针）"),
+        "merge_s_ours" => format!("只记录合并历史关系而不拿取 {resolved_target} 任何代码与文件（-s ours）"),
+        "merge_x_ours" => format!("三方合并 {resolved_target}，仅在冲突块偏向我方，非冲突文件仍会合入（-X ours）"),
+        "merge_octopus" => format!("使用章鱼策略一次性将多条无冲突分支（{resolved_target}）合入当前分支"),
+        "fetch_upstream" => "从上游权威仓库 upstream 拉取最新提交到 upstream/* 远程追踪分支".to_string(),
+        "pull_merge" => "拉取远端更新并直接触发三方合并（可能产生非必要 Merge 提交）".to_string(),
+        "pull_rebase" => "拉取远端更新并将本地提交线性变基到远端之上（git pull --rebase）".to_string(),
+        "push_safe" => "常规快进推送当前分支至远端 origin（若远端领先将被安全拒绝）".to_string(),
+        "push_force_danger" => "危险！无条件强推覆写远端分支，极易抹掉队友尚未同步的提交！".to_string(),
+        "push_lease" => "带远端租约校验的安全强推（若远端有新提交则自动拦截保护队友）".to_string(),
+        "rebase_update_refs" => format!("Git 2.38+ 变基至 {resolved_target} 并同步迁移中间堆叠分支指针"),
+        "rebase_onto_stacked" => "使用 --onto 精准切除已 Squash 的旧分支段，将子分支无痛嫁接到最新 main".to_string(),
+        "revert_merge" => format!("按第 1 父主线视角（-m 1）安全生成反向提交撤回故障 Merge {resolved_target}"),
+        "bisect_first_parent" => "沿主线第 1 父节点启动二分排查（跳过中间破碎支线提交）".to_string(),
+        "gitignore_add" => {
+            if resolved_target.is_empty() {
+                "打开左侧 .gitignore 规则编辑器追加忽略模式".to_string()
+            } else {
+                format!("向 .gitignore 追加规则：{resolved_target}")
+            }
+        }
+        _ => String::new(),
+    }
+}
+
 fn render_command_template(template: &str, target: &str) -> String {
     if template.contains("{target}") {
         template.replace("{target}", &quote_if_needed(target))
@@ -2607,5 +3603,70 @@ fn quote_if_needed(arg: &str) -> String {
         format!("\"{}\"", arg.replace('"', "\\\""))
     } else {
         arg.to_string()
+    }
+}
+
+fn find_common_ancestor(
+    repo: &gix::Repository,
+    a: gix::ObjectId,
+    b: gix::ObjectId,
+) -> Option<gix::ObjectId> {
+    let mut a_anc = HashSet::new();
+    let mut q = std::collections::VecDeque::new();
+    a_anc.insert(a);
+    q.push_back(a);
+    while let Some(oid) = q.pop_front() {
+        if let Ok(c) = repo.find_commit(oid) {
+            for p in c.parent_ids() {
+                let po = p.detach();
+                if a_anc.insert(po) {
+                    q.push_back(po);
+                }
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut qb = std::collections::VecDeque::new();
+    seen.insert(b);
+    qb.push_back(b);
+    while let Some(oid) = qb.pop_front() {
+        if a_anc.contains(&oid) {
+            return Some(oid);
+        }
+        if let Ok(c) = repo.find_commit(oid) {
+            for p in c.parent_ids() {
+                let po = p.detach();
+                if seen.insert(po) {
+                    qb.push_back(po);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn collect_commit_tree_blobs(
+    repo: &gix::Repository,
+    tree: &gix::Tree<'_>,
+    prefix: &str,
+    out: &mut HashMap<String, gix::ObjectId>,
+) {
+    use gix::bstr::ByteSlice;
+    for entry in tree.iter().flatten() {
+        let name = entry.filename().to_str_lossy();
+        let rel = if prefix.is_empty() {
+            name.into_owned()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        if entry.mode().is_tree() {
+            if let Ok(obj) = repo.find_object(entry.oid())
+                && let Ok(sub) = obj.try_into_tree()
+            {
+                collect_commit_tree_blobs(repo, &sub, &rel, out);
+            }
+        } else {
+            out.insert(rel, entry.oid().to_owned());
+        }
     }
 }

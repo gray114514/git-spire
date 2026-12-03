@@ -1,26 +1,26 @@
 # Git Spire
 
-A Slay-the-Spire-inspired deckbuilding roguelike powered by **real Git**, built with **Godot 4.7** (Mobile/Metal renderer, HiDPI MSDF fonts, low-power idle) and a **Rust GDExtension** core (`gix` / `portable-pty` / `vt100` / `notify`).
+An interactive **Git & GitHub multi-branch topology puzzle game and real-Git deckbuilder**, built with **Godot 4.7** (Mobile/Metal renderer, HiDPI MSDF fonts, low-power idle) and a **Rust GDExtension** core (`gix` / `portable-pty` / `vt100` / `notify`).
 
-Every card played or terminal command executed mutates a real, isolated `.git` sandbox on disk; snapshots, win assertions, bisect telemetry, and X-Ray plumbing object graphs are read directly from `.git` in Rust memory with **zero child-process forks** (`< 3 ms` parse + layout).
+Every tool card played or terminal command executed mutates a real, isolated `.git` sandbox on disk; 5-zone file states (including matched `.gitignore` rules), commit DAG layouts, trap diagnostics, win assertions, bisect telemetry, and X-Ray plumbing object graphs are read directly from `.git` in Rust memory with **zero child-process forks** (`< 3 ms` parse + layout).
 
 ---
 
-## Game Modes
+## Key Features & Game Modes
 
-1. **3-Act Roguelike Campaign (ACT 1 → ACT 3 · 36 Encounters)**
-   - **Act 1 — Solo Ruins (`单兵废墟`)**: Working Tree / Staging / HEAD fundamentals (`add`, `add -p`, `commit --amend`, `restore`, `stash`, `switch`, `.gitignore`) culminating in **Dirty Code Slime**.
-   - **Act 2 — Forking Spire (`分叉高塔`)**: Branching, three-way merges, conflict triage, linear `rebase`, interactive `rebase -i`, `cherry-pick`, `revert`, `reset` modes, `reflog`, tags, and **3 AM Fork Behemoth**.
-   - **Act 3 — Abyssal Kernel (`深渊内核`)**: `git bisect` visual binary search, `blame`, `rerere`, `clean`, hooks, `worktree`, `rebase --onto`, and **X-Ray Plumbing** (`Commit → Tree → Blob`) culminating in **Thousand Ghosts**.
-   - Play via **Card Aiming**, **Pure CLI Master** (embedded real PTY terminal), or hybrid workflow.
-2. **Daily Production Emergency (`每日生产急救室`)**
-   - Deterministic `YYYYMMDD`-seeded chaotic Git disaster generator combining real divergence, hotfix conflicts, reflog ghosts, detached HEADs, and dirty worktrees with live `gix` win assertions.
-3. **Free Sandbox Lab (`自由沙盒实验室`)**
-   - Unrestricted multi-branch real Git playground (`origin` + `yours`) with unlimited AP (`∞`) and the full card toolkit for safe experimentation.
-4. **Read-Only Local Repository Inspector (`本地仓库透视器`)**
-   - Open **any real Git repository on your machine** strictly in read-only mode (`gix::open`, zero writes) to visualize its deterministic swimlane DAG and X-Ray `Commit → Tree → Blob` deduplication graph.
-5. **Custom TOML Workshop & 3-Act Browser (`关卡工坊 / 全幕演练`)**
-   - Launch any built-in encounter from Acts 1–3 directly or load custom community/team onboarding TOML packs from `user://workshop/`. See [`docs/workshop-guide.md`](./docs/workshop-guide.md).
+1. **Real-World Open-Source Topology Puzzle Archive (`拓扑解谜档案 · 4 章 25 关`)** — *Primary Mode*
+   - **Persistent Tool-Dock Mode (`tool_mode = true`)**: Zero random card draw frustration — all chapter tools remain permanently available with unlimited free **Undo** and **Reset**, step counters with **Par `★★★`** star ratings, GitHub **Branch Protection** rules, and real-time **Classic Trap Diagnostics** when you step into famous Git pitfalls.
+   - **Chapter 1 (5 Cases) — 5-Zone Workspace, `.gitignore` & Branching**: `git add`, `git commit`, `restore` vs `restore --staged`, `.gitignore` + `git rm --cached` tracked-file trap, parallel branching (`switch -c`).
+   - **Chapter 2 (6 Cases) — Merge Strategies & Conflict Triage**: `--ff-only`, `--no-ff`, `--squash`, 3-way conflict resolution, `-s ours` vs `-X ours` strategy trap, and the **Linux Kernel Octopus Merge** (4-parent commit).
+   - **Chapter 3 (7 Cases) — GitHub Multi-Branch Collaboration & Sync**: `fetch` vs `pull`, `pull --rebase`, `--force` vs `--force-with-lease`, **Fork Triangle (`upstream ↔ origin ↔ local`)**, **Kubernetes `cherry-pick` backport**, **Git 2.38 `rebase --update-refs`**, and **GitHub Squash + Stacked PR `rebase --onto`**.
+   - **Chapter 4 (7 Cases) — Legendary Open-Source Rescues**: **Linus Torvalds Revert-a-Merge + Revert-the-Revert**, **Junio Hamano `git rerere`**, `reflog` rescue, **Linux `bisect --first-parent`**, `worktree` emergency hotfix, interactive `rebase -i` secret purge, and the Multi-Repo Release Crisis Finale.
+2. **5-Zone Explicit File Workspace & Visual `.gitignore` Rule Editor (`GitignoreModal`)**
+   - Replaces ambiguous single-character tables with 5 physical, color-coded file buckets and split counter pills (`冲突 N` / `未add N` / `已暂存 N` / `全部已提交 ✓`):
+     - **Conflict (`#FF3B4E`)**, **Unstaged Working Tree WD (`#FF5E1A`)**, **Staged Index IDX (`#36C2CF`)** (partially staged `staged_and_modified` files appear in **both** WD and IDX simultaneously), **Committed HEAD (neutral gray)**, and **Ignored `.gitignore` (dashed gray showing matched rule, e.g. `*.log`)**.
+   - Visual `.gitignore` editor with quick chips, live untracked-file match preview, and instant tracked-file warning (`git rm --cached`).
+3. **Beginner Academy (`新手学院 · 6 课入门`)**: Interactive 6-lesson zero-pressure onboarding with concept briefings (`tut_01_git_add` → `tut_06_first_combat`).
+4. **3-Act Roguelike Campaign (`爬塔肉鸽模式 · ACT 1 → ACT 3 · 36 Encounters`)**: Solo Ruins (`单兵废墟`), Forking Spire (`分叉高塔`), and Abyssal Kernel (`深渊内核`) playable via Card Aiming, Pure CLI Master, or hybrid workflow.
+5. **Free Sandbox Lab (`自由沙盒实验室`)**, **Read-Only Local Repository Inspector (`本地仓库透视器`)**, **Daily Production Emergency (`每日生产急救室`)**, and **Custom TOML Workshop (`关卡工坊`)** (see [`docs/workshop-guide.md`](./docs/workshop-guide.md)).
 
 ---
 
@@ -54,11 +54,14 @@ godot --path godot-app
 ### 3. Run Headless Verification Suites
 
 ```bash
-# Godot headless suites (Phase 0 -> Phase 3)
+# Godot headless suites (7 suites · 504 assertions against live Rust GDExtension)
 godot --headless --path godot-app --script res://tests/test_phase0_ui.gd
 godot --headless --path godot-app --script res://tests/test_phase1_vertical_slice.gd
 godot --headless --path godot-app --script res://tests/test_phase2_core_loop.gd
 godot --headless --path godot-app --script res://tests/test_phase3_modes.gd
+godot --headless --path godot-app --script res://tests/test_ftue_onboarding.gd
+godot --headless --path godot-app --script res://tests/test_tutorial_campaign.gd
+godot --headless --path godot-app --script res://tests/test_puzzle_workbench.gd
 ```
 
 ---
@@ -68,9 +71,12 @@ godot --headless --path godot-app --script res://tests/test_phase3_modes.gd
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
 │ Godot 4.7 Frontend (godot-app/) — Zero blocking I/O, Zero idle spin  │
-│  ├─ TitleScene / SpireMapScene / BattleScene / LocalRepoScene        │
-│  ├─ DagCanvas (swimlanes, 45° metro edges, bisect tags, 250ms Tween) │
-│  ├─ Workbenches: ConflictResolver, HunkStager, RebaseEditor, XRay    │
+│  ├─ TitleScene / PuzzleArchiveScene / SpireMapScene / BattleScene    │
+│  ├─ LocalRepoScene (Read-Only gix Inspector)                         │
+│  ├─ 5-Zone File Workspace (Conflict / WD / IDX / HEAD / .gitignore)  │
+│  ├─ DagCanvas (upstream cyan, origin crimson, 45° Octopus fan-in)    │
+│  ├─ Workbenches: GitignoreModal, ConflictResolver, HunkStager,       │
+│  │               RebaseEditor, XRayOverlay, TutorialBriefingModal    │
 │  ├─ WorkshopModal (3-Act practice browser + external TOML packs)     │
 │  └─ Autoloads: GameDirector, ScreenStack, FrameRateGuard, AudioMgr   │
 └─────────────────────────────────▲────────────────────────────────────┘
@@ -78,14 +84,15 @@ godot --headless --path godot-app --script res://tests/test_phase3_modes.gd
 ┌─────────────────────────────────▼────────────────────────────────────┐
 │ Rust Core (rust-core/) — Worker-thread execution, zero-fork reads    │
 │  ├─ git-spire-core                                                   │
-│  │   ├─ git/: reader (gix), layout, diff, rebase, xray, bisect,      │
-│  │   │        completion, sandbox (isolated GIT_CONFIG_GLOBAL)       │
-│  │   ├─ game/: engine, encounter, content, map, run, daily, workshop │
+│  │   ├─ git/: reader (gix + .gitignore rule match), layout, diff,    │
+│  │   │        rebase, xray, bisect, completion, sandbox (yours/      │
+│  │   │        origin/upstream multi-remote isolated sandboxes)       │
+│  │   ├─ game/: engine (tool_mode, trap diagnostics, star ratings),   │
+│  │   │         encounter, content, map, run, daily, workshop, puzzle │
 │  │   └─ terminal/: portable-pty + vt100 real PTY command runner      │
 │  └─ git-spire-gdext: GitSpireBridge + 30ms debounced notify watcher  │
 └──────────────────────────────────────────────────────────────────────┘
 ```
-
 ---
 
 ## Visual Design Prototypes (Locked v3 FUI)

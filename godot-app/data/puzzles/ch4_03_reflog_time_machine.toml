@@ -1,0 +1,88 @@
+[meta]
+id = "ch4_03_reflog_time_machine"
+act = 4
+floor = 3
+kind = "normal"
+title = "4-3 · Reflog 时间机器：起死回生误删的提交"
+enemy_name = "误操作灾难 · reset --hard HEAD~2"
+enemy_dialogue = "手抖执行了 `git reset --hard HEAD~2`，刚写完的两条核心支付与电子回单提交从 `git log` 里彻底人间蒸发了！别慌——只要曾提交过，对象就仍躺在 `.git/objects` 里！启动【时间回溯眼 git reflog】，把 main 指针拉回失落的幽灵节点！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "reflog_eye",
+    "reset_hard",
+    "cherry_pick",
+]
+starting_relics = [
+    "reflog_watch",
+]
+
+[tutorial]
+lesson_number = 21
+total_lessons = 25
+next_encounter_id = "ch4_04_linux_bisect_first_parent"
+concept_badge = "CH4 · 21/25 // GIT REFLOG"
+concept_title = "在 Git 里，已提交的代码几乎不可能真正丢失！"
+why_play_cards = "执行 `git reset --hard` 只是把 `main` 分支指针往回挪了两格，那两颗旧 Commit 对象并不会立即被删除，默认会在本地保留至少 30~90 天直到 GC 清理！\n`.git/logs/HEAD`（reflog）忠实记录了 HEAD 的每一次移动坐标，是专治手滑删分支与误 reset 的终极时光机。"
+command_explained = "① 点击【时间回溯眼 git reflog -n 8】查看失踪提交的 SHA，并观察中央 DAG 底部半透明的幽灵提交节点 `feat: cryptographic receipt signing`；② 使用【深渊抹除 reset --hard】指向那颗最新的幽灵节点，一瞬间将 main 与两份代码完美复活！"
+watch_for = "观察 DAG 幽灵轨道上的灰色虚线提交！把 `main` 直接 `reset --hard` 回 `feat: cryptographic receipt signing` 后，左侧瞬间重现完整的 `pay.ts` 与 `receipt.ts`！"
+
+[puzzle]
+chapter = 4
+order_in_chapter = 3
+next_case_id = "ch4_04_linux_bisect_first_parent"
+par_steps = 2
+tool_mode = true
+open_source_origin = "Git Reflog 安全网机制 — Shawn Pearce / Junio Hamano (2006)"
+real_world_story = "2006 年 Git 引入 reflog 后，无数濒临崩溃的开发者靠 `git reflog` 找回了误执行 `reset --hard`、失败的 `rebase` 或手误删除的分支。正如开源界流传的黄金法则：只要你提交过（commit），Git 就永远给你留了后悔药。"
+source_url = "https://git-scm.com/docs/git-reflog"
+branch_protections = [
+    "HEAD 保持位于 main 分支",
+    "复活 pay.ts（v2-idempotent）与 receipt.ts（signReceipt）",
+]
+trap_rules = []
+concepts = ["git reflog", "Dangling Commits", "git reset --hard"]
+
+[repos.yours]
+init_script = '''
+write pay.ts "export const pay = () => \"v1\";\n"
+git add .
+git commit -m "chore: init payment baseline"
+write pay.ts "export const pay = () => \"v2-idempotent\";\n"
+git add .
+git commit -m "feat: add idempotent payment key"
+write receipt.ts "export const signReceipt = true;\n"
+git add .
+git commit -m "feat: cryptographic receipt signing"
+git reset --hard HEAD~2
+'''
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "pay.ts 已复活幂等支付实现 v2-idempotent"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "pay.ts"
+substring = "v2-idempotent"
+
+[[win_conditions]]
+label = "receipt.ts 已复活回单签名模块 signReceipt"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "receipt.ts"
+substring = "signReceipt"
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

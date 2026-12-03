@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::terminal::pty::PtyExecOutput;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -161,6 +162,121 @@ impl SandboxManager {
             ));
         }
         Ok(())
+    }
+
+    /// Configures a non-bare sandbox repository (`origin`, `upstream`, etc.) to accept real
+    /// `git push`, `git push --force-with-lease`, and `git push --force` cleanly onto checked-out
+    /// branches without failing `receive.denyCurrentBranch`.
+    pub fn allow_push_to_checked_out_branch(
+        &self,
+        sandbox_dir: &Path,
+        repo_subdir: &str,
+    ) -> Result<(), SandboxError> {
+        self.run_isolated_git(
+            sandbox_dir,
+            repo_subdir,
+            &["config", "receive.denyCurrentBranch", "updateInstead"],
+        )?;
+        Ok(())
+    }
+
+    /// Wires a local sibling repository as a named Git remote inside `target_subdir`
+    /// (e.g. `git remote add upstream ../upstream` inside `yours`). If the remote already exists,
+    /// updates its URL to point to the sibling repo cleanly.
+    pub fn wire_sibling_remote(
+        &self,
+        sandbox_dir: &Path,
+        target_subdir: &str,
+        remote_name: &str,
+        remote_subdir: &str,
+    ) -> Result<(), SandboxError> {
+        let canonical_sandbox = fs::canonicalize(sandbox_dir)?;
+        if !canonical_sandbox.starts_with(&self.root) {
+            return Err(SandboxError::PathEscape(
+                canonical_sandbox.display().to_string(),
+                self.root.display().to_string(),
+            ));
+        }
+        let remote_dir = canonical_sandbox.join(remote_subdir);
+        let remote_url = remote_dir.to_string_lossy().into_owned();
+        if self
+            .run_isolated_git(
+                sandbox_dir,
+                target_subdir,
+                &["remote", "get-url", remote_name],
+            )
+            .is_ok()
+        {
+            self.run_isolated_git(
+                sandbox_dir,
+                target_subdir,
+                &["remote", "set-url", remote_name, &remote_url],
+            )?;
+        } else {
+            self.run_isolated_git(
+                sandbox_dir,
+                target_subdir,
+                &["remote", "add", remote_name, &remote_url],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Safely appends a single `.gitignore` rule pattern to `repo_dir/.gitignore` (deduplicating
+    /// if already present) and returns a `PtyExecOutput` echoing the equivalent shell command.
+    pub fn append_gitignore_rule(
+        &self,
+        sandbox_dir: &Path,
+        repo_dir: &Path,
+        pattern: &str,
+    ) -> Result<PtyExecOutput, SandboxError> {
+        let canonical_sandbox = fs::canonicalize(sandbox_dir)?;
+        if !canonical_sandbox.starts_with(&self.root) {
+            return Err(SandboxError::PathEscape(
+                canonical_sandbox.display().to_string(),
+                self.root.display().to_string(),
+            ));
+        }
+        let trimmed = pattern.trim();
+        if trimmed.is_empty() || trimmed.contains('\n') || trimmed.contains('\r') {
+            return Err(SandboxError::GitInitFailed(format!(
+                "invalid .gitignore rule pattern: '{pattern}'"
+            )));
+        }
+        let target = self.resolve_safe_path(repo_dir, ".gitignore")?;
+        let existing = if target.exists() {
+            fs::read_to_string(&target)?
+        } else {
+            String::new()
+        };
+
+        let already_exists = existing.lines().any(|l| l.trim() == trimmed);
+        let cmd_text = format!("echo '{trimmed}' >> .gitignore");
+        if already_exists {
+            let msg = format!("规则 `{trimmed}` 已存在于 .gitignore 中（跳过重复追加）。\n");
+            return Ok(PtyExecOutput {
+                command: cmd_text,
+                exit_code: 0,
+                screen_text: msg.clone(),
+                raw_ansi: msg,
+            });
+        }
+
+        let mut updated = existing;
+        if !updated.is_empty() && !updated.ends_with('\n') {
+            updated.push('\n');
+        }
+        updated.push_str(trimmed);
+        updated.push('\n');
+        fs::write(&target, updated)?;
+
+        let msg = format!("已写入 .gitignore 规则：{trimmed}\n");
+        Ok(PtyExecOutput {
+            command: cmd_text,
+            exit_code: 0,
+            screen_text: msg.clone(),
+            raw_ansi: msg,
+        })
     }
 
     /// Recursively copies a directory tree inside the sandbox (used for undo snapshots).

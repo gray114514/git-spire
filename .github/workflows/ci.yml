@@ -165,16 +165,33 @@ jobs:
           godot --headless --path godot-app --script res://tests/test_phase3_modes.gd \
             > test_phase3.log 2> test_phase3.err
 
+      - name: Run FTUE Onboarding Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_ftue_onboarding.gd \
+            > test_ftue.log 2> test_ftue.err
+
+      - name: Run Act 0 Tutorial Campaign Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_tutorial_campaign.gd \
+            > test_tutorial.log 2> test_tutorial.err
+
+      - name: Run Phase 4 Puzzle Workbench & 5-Zone Headless Suite
+        timeout-minutes: 5
+        run: |
+          godot --headless --path godot-app --script res://tests/test_puzzle_workbench.gd \
+            > test_puzzle_workbench.log 2> test_puzzle_workbench.err
+
       - name: Print test logs
         if: always()
         run: |
-          for f in godot_compile.log godot_compile.err test_phase0.log test_phase0.err test_phase1.log test_phase1.err test_phase2.log test_phase2.err test_phase3.log test_phase3.err; do
+          for f in godot_compile.log godot_compile.err test_phase0.log test_phase0.err test_phase1.log test_phase1.err test_phase2.log test_phase2.err test_phase3.log test_phase3.err test_ftue.log test_ftue.err test_tutorial.log test_tutorial.err test_puzzle_workbench.log test_puzzle_workbench.err; do
             if [ -f "$f" ]; then
               echo "=== $f ==="
               cat "$f"
             fi
           done
-
       - name: Upload Godot headless test logs
         if: always()
         uses: actions/upload-artifact@v4

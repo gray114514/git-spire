@@ -1,0 +1,113 @@
+[meta]
+id = "ch3_05_k8s_cherry_pick_backport"
+act = 3
+floor = 5
+kind = "elite"
+title = "3-5 · Kubernetes 补丁回溯（cherry-pick Backport）"
+enemy_name = "SIG Release · CVE 跨版本回溯"
+enemy_dialogue = "高危安全漏洞 CVE-2026 刚在 main 上修复，但 main 上还混着大量未发布的实验性特性（alpha_api.ts / beta_ui.ts）！严禁直接 merge main——请像 Kubernetes 发布团队一样，把那条 CVE 修复提交精准 `cherry-pick` 到 `release-1.27` 和 `release-1.26` 两条维护分支！"
+par_turns = 4
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "cherry_pick",
+    "merge_no_ff",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 16
+total_lessons = 25
+next_encounter_id = "ch3_06_stacked_pr_update_refs"
+concept_badge = "CH3 · 16/25 // K8S CHERRY-PICK"
+concept_title = "为什么发布维护分支只能用 cherry-pick，绝不能 merge main？"
+why_play_cards = "开源大项目（Kubernetes / Node.js / Linux LTS）同时维护多个历史大版本分支。如果把最新的 `main` 直接 merge 进 `release-1.27`，就会把大量破坏兼容性的未发布特性（alpha_api.ts）一股脑塞给生产老用户！\n正确做法永远是「先修 main，再 cherry-pick 单条补丁到各 release 分支」。"
+command_explained = "① 【轨道跃迁】切到 `release-1.27`；② 【时空摘取 git cherry-pick】点选 main 上的 `fix: cve-2026 auth check` 节点；③ 切到 `release-1.26`；④ 再次【时空摘取】同一条 CVE 修复节点！"
+watch_for = "若手滑用【保留分叉合流】把 main 合进 release 分支，会立即触发「向发布分支误合 main」陷阱警报！只摘取单条 CVE 补丁，看两条 release 分支各自安全获得新哈希的 security.ts 修复，且完全不含 alpha_api.ts！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 5
+next_case_id = "ch3_06_stacked_pr_update_refs"
+par_steps = 4
+tool_mode = true
+open_source_origin = "Kubernetes SIG Release — cherry_pick_pull.sh 跨版本回溯工作流"
+real_world_story = "Kubernetes 社区同时维护最近 3 个次版本（如 release-1.27 / 1.26 / 1.25）。社区规定所有 Bugfix 与 CVE 安全补丁必须先合入 master，严禁反向 merge master 到 release 分支，全部通过自动化脚本执行 `git cherry-pick -x` 精准移植并记录源提交 SHA。"
+source_url = "https://github.com/kubernetes/community/blob/master/contributors/devel/sig-release/cherry-picks.md"
+branch_protections = [
+    "严禁将 main 直接合并入任何 release-* 维护分支",
+    "release-1.27 与 release-1.26 均须应用 fix: cve-2026 auth check",
+    "绝不可引入未发布的 alpha_api.ts 或 beta_ui.ts",
+]
+trap_rules = [
+    "merged_main_into_release",
+]
+concepts = ["git cherry-pick", "Release Backport", "Multi-Version Maintenance"]
+
+[repos.yours]
+init_script = '''
+write security.ts "export const verifyJwt = \"v1-vulnerable\";\n"
+write version.ts "export const MINOR = \"1.26\";\n"
+git add .
+git commit -m "chore: release-1.26 base"
+git branch release-1.26
+write version.ts "export const MINOR = \"1.27\";\n"
+git add .
+git commit -m "chore: release-1.27 base"
+git branch release-1.27
+write alpha_api.ts "export const experimentalAlpha = true;\n"
+git add .
+git commit -m "feat: unreleased alpha api"
+write security.ts "export const verifyJwt = \"cve-2026-patched\";\n"
+git add .
+git commit -m "fix: cve-2026 auth check"
+write beta_ui.ts "export const experimentalBetaUi = true;\n"
+git add .
+git commit -m "feat: unreleased beta ui"
+'''
+
+[[win_conditions]]
+label = "release-1.27 已精准回溯 fix: cve-2026 auth check"
+[win_conditions.check]
+type = "commit_message_contains"
+repo = "yours"
+branch = "release-1.27"
+substring = "cve-2026"
+
+[[win_conditions]]
+label = "release-1.26 已精准回溯 fix: cve-2026 auth check"
+[win_conditions.check]
+type = "commit_message_contains"
+repo = "yours"
+branch = "release-1.26"
+substring = "cve-2026"
+
+[[win_conditions]]
+label = "release-1.27 未混入未发布特性（禁止 merge main）"
+[win_conditions.check]
+type = "commit_message_not_in_history"
+repo = "yours"
+branch = "release-1.27"
+substring = "unreleased alpha api"
+
+[[win_conditions]]
+label = "release-1.26 未混入未发布特性（禁止 merge main）"
+[win_conditions.check]
+type = "commit_message_not_in_history"
+repo = "yours"
+branch = "release-1.26"
+substring = "unreleased alpha api"
+
+[[win_conditions]]
+label = "当前检出的 release 分支已含安全修复且无 alpha_api.ts"
+[win_conditions.check]
+type = "file_not_exists"
+repo = "yours"
+path = "alpha_api.ts"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

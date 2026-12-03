@@ -1,0 +1,95 @@
+[meta]
+id = "ch3_01_fetch_vs_pull"
+act = 3
+floor = 1
+kind = "normal"
+title = "3-1 · 先看再合：fetch vs pull"
+enemy_name = "远端同步 · 不可见的新提交"
+enemy_dialogue = "队友刚刚向远端 origin/main 推了 2 条重要提交，但你的本地指针还停在昨天！先用【同步远端 git fetch】把远端变化拉下来看清楚，再用【快进合流】把本地 main 推进同步！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "fetch",
+    "merge_ff",
+    "pull_merge",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 12
+total_lessons = 25
+next_encounter_id = "ch3_02_pull_rebase_linear"
+concept_badge = "CH3 · 12/25 // FETCH VS PULL"
+concept_title = "git fetch 和 git pull 的真正区别"
+why_play_cards = "很多开发者习惯一上来就无脑 git pull，结果经常被突如其来的自动合并或冲突打个措手不及。记住这条公式：\n• `git fetch origin` = 只下载远端最新对象并更新只读的 `origin/main` 指针，绝不动你的本地分支和工作区（100% 安全侦察）。\n• `git pull` = `git fetch` + 立刻自动 `git merge`（或 `--rebase`）。"
+command_explained = "① 打出【同步远端 git fetch origin】更新中央 DAG 中的 `origin/main` 标签，亲眼看到队友领先的 2 条提交；② 打出【快进合流 git merge --ff-only】点选 `origin/main`，把本地 main 安全推进至同步！"
+watch_for = "执行 fetch 后，观察 DAG 图上方突然浮现出两条新提交与 `origin/main` 指针，而你的本地 `main` 仍稳稳留在原地等你检阅；确认无冲突后再快进合流，彻底掌握同步主动权！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 1
+next_case_id = "ch3_02_pull_rebase_linear"
+par_steps = 2
+tool_mode = true
+open_source_origin = "Git 分布式远端追踪模型 — Remote-Tracking Refs"
+real_world_story = "在分布式版本控制里，本地永远只操作本地副本的 `refs/remotes/origin/*` 缓存指针。养成「先 fetch 审查差异，再决定 merge 还是 rebase」的习惯，是开源维护者避免意外合并提交与冲突惊吓的第一守则。"
+source_url = "https://git-scm.com/docs/git-fetch"
+branch_protections = [
+    "同步远端最新提交使 origin/main 追平远端仓库",
+    "将本地 main 快进同步至 origin/main",
+]
+trap_rules = []
+concepts = ["git fetch", "git pull", "Remote-Tracking Branches"]
+
+[repos.origin]
+init_script = '''
+write app.ts "export const version = \"1.0.0\";\n"
+git add .
+git commit -m "chore: release v1.0.0"
+'''
+post_clone_script = '''
+write telemetry.ts "export const metricsEnabled = true;\n"
+git add .
+git commit -m "feat(teammate): add telemetry exporter"
+write app.ts "export const version = \"1.1.0\";\n"
+git add .
+git commit -m "chore(teammate): bump version to 1.1.0"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch main
+'''
+
+[[win_conditions]]
+label = "已拉取远端 origin/main 的 2 条最新提交"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/remotes/origin/main"
+remote_repo = "origin"
+remote_ref = "refs/heads/main"
+
+[[win_conditions]]
+label = "本地 main 已同步包含 origin/main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "refs/remotes/origin/main"
+descendant = "main"
+
+[[win_conditions]]
+label = "main 与 origin/main 严格对齐（无多余分叉）"
+[win_conditions.check]
+type = "ref_equals_ref"
+repo = "yours"
+ref_a = "refs/heads/main"
+ref_b = "refs/remotes/origin/main"
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

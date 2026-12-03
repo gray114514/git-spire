@@ -5,13 +5,19 @@ pub mod terminal;
 
 pub use game::content::{
     CardDef, CardUpgradeDef, ContentCatalog, ContentError, EncounterDef, EncounterMeta,
-    EncounterSummary, EnemyTurnDef, EventDef, EventOptionDef, RelicDef, RepoSetupDef,
-    TutorialMeta, WinConditionCheck, WinConditionDef,
+    EncounterSummary, EnemyTurnDef, EventDef, EventOptionDef, PuzzleMeta, RelicDef, RepoSetupDef,
+    TrapAlert, TutorialMeta, WinConditionCheck, WinConditionDef,
 };
 pub use game::daily::generate_daily_encounter;
 pub use game::encounter::{
     AssertionResult, EncounterError, compute_rebase_replay_commits, evaluate_win_conditions,
-    initialize_encounter_sandbox,
+    history_contains_message, initialize_encounter_sandbox,
+};
+pub use game::puzzles::{
+    PUZZLE_PROGRESS_FILENAME, PUZZLE_PROGRESS_SCHEMA_VERSION, PuzzleCaseProgress,
+    PuzzleCaseSummary, PuzzleChapterView, PuzzleChaptersCatalog, PuzzleProgressStore,
+    PuzzleStoreError, build_puzzle_chapters_catalog, chapter_header, compute_star_rating,
+    record_puzzle_clear_atomic,
 };
 pub use game::engine::{
     BattleEngine, BattleError, BattleGuidance, BattleStateView, CardInstance, CardTargetPreview,
@@ -37,7 +43,10 @@ pub use git::diff::{
     stage_selected_hunks,
 };
 pub use git::layout::{LayoutConfig, assign_layout};
-pub use git::reader::{GitReadError, inspect_local_repo_readonly, read_repo_snapshot};
+pub use git::reader::{
+    GitReadError, inspect_local_repo_readonly, match_gitignore_rule_in_repo, read_gitignore_rules,
+    read_repo_snapshot,
+};
 pub use git::rebase::{
     RebaseError, RebaseOp, RebasePlan, RebasePlanCommit, build_rebase_plan,
     execute_interactive_rebase,

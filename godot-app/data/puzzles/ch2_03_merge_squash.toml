@@ -1,0 +1,87 @@
+[meta]
+id = "ch2_03_merge_squash"
+act = 2
+floor = 3
+kind = "normal"
+title = "2-3 · 压缩合流（git merge --squash）"
+enemy_name = "合并策略 · 脏提交打包"
+enemy_dialogue = "feat/dirty-pr 上塞了 4 条尴尬的 `wip` / `fix typo` 碎片提交！别把这些杂音直接带进 main——用【压缩合流 --squash】把它们全部压成暂存区的一整包，再一次性提交成 1 条干净的主干快照！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "merge_squash",
+    "commit",
+    "merge_no_ff",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 8
+total_lessons = 25
+next_encounter_id = "ch2_04_three_way_conflict"
+concept_badge = "CH2 · 08/25 // MERGE --SQUASH"
+concept_title = "GitHub「Squash and Merge」底层到底做了什么？"
+why_play_cards = "开发特性时随手提交十几个 wip 很常见，但主干需要的是「一个 PR = 一条语义完整的提交」。git merge --squash 会把目标分支的所有净变动合并进你的暂存区，却刻意不写 MERGE_HEAD，也不自动 commit。"
+command_explained = "① git merge --squash feat/dirty-pr —— 把 4 条碎片提交的最终代码差异汇总进 main 的暂存区（IDX）；② git commit —— 亲手固化为 main 的第 2 条线性提交。"
+watch_for = "当前已在 main 分支！打出【压缩合流】指向 feat/dirty-pr 后，注意 main 还没长新节点，但左侧青色【暂存区】出现了汇总后的 feature.ts——接着打出【固化快照】，main 刚好变成干净的 2 条提交！"
+
+[puzzle]
+chapter = 2
+order_in_chapter = 3
+next_case_id = "ch2_04_three_way_conflict"
+par_steps = 2
+tool_mode = true
+open_source_origin = "GitHub Squash and Merge 工作流 (2016)"
+real_world_story = "2016 年 GitHub 推出「Squash and Merge」按钮后迅速成为前端与云原生开源社区最流行的合入方式。但记住它的代价：因为没有记录第二个父节点，Git 不知道 feat/dirty-pr 已经合入——合完后应立即删除旧分支，否则后续会触发第 3 章的 Stacked PR 重复冲突陷阱！"
+source_url = "https://git-scm.com/docs/git-merge"
+branch_protections = [
+    "main 最终只能有恰好 2 条提交（基线 + 1 条压缩提交）",
+    "必须完整保留 feat/dirty-pr 的最终功能代码",
+]
+trap_rules = []
+concepts = ["git merge --squash", "Squash and Merge", "Clean Mainline"]
+
+[repos.yours]
+init_script = '''
+write feature.ts "export const parser = \"v0\";\n"
+git add .
+git commit -m "chore: init parser baseline"
+git switch -c feat/dirty-pr
+write feature.ts "export const parser = \"v1-draft\";\n"
+git add .
+git commit -m "wip: first draft"
+write feature.ts "export const parser = \"v1-typo\";\n"
+git add .
+git commit -m "wip: oops broke build"
+write feature.ts "export const parser = \"v1-almost\";\n"
+git add .
+git commit -m "fix typo in parser"
+write feature.ts "export const parser = \"v1-clean-final\";\nexport const validated = true;\n"
+git add .
+git commit -m "wip: final cleanup really"
+git switch main
+'''
+
+[[win_conditions]]
+label = "HEAD 位于 main 且保持严格 2 条提交"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+max_commits = 2
+
+[[win_conditions]]
+label = "feature.ts 已完整合入最终实现 v1-clean-final"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "feature.ts"
+substring = "v1-clean-final"
+
+[[win_conditions]]
+label = "工作区与暂存区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

@@ -12,6 +12,7 @@ const HUNK_STAGER_SCENE: PackedScene = preload("res://scenes/workbench/hunk_stag
 const REBASE_EDITOR_SCENE: PackedScene = preload("res://scenes/workbench/rebase_editor_modal.tscn")
 const XRAY_OVERLAY_SCENE: PackedScene = preload("res://scenes/xray/xray_overlay.tscn")
 const TUTORIAL_BRIEFING_SCENE: PackedScene = preload("res://scenes/workbench/tutorial_briefing_modal.tscn")
+const GITIGNORE_MODAL_SCENE: PackedScene = preload("res://scenes/workbench/gitignore_modal.tscn")
 const GLITCH_SHADER: Shader = preload("res://shaders/conflict_glitch.gdshader")
 const DEFAULT_ENCOUNTER_ID: String = "act2_hotfix_beast"
 const DEFAULT_SEED: int = 20261202
@@ -43,10 +44,8 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var branch_strip_panel: PanelContainer = %BranchStripPanel
 @onready var active_branch_label: Label = %ActiveBranchLabel
 @onready var repo_state_badge: Label = %RepoStateBadge
+@onready var file_counter_strip: HBoxContainer = %FileCounterStrip
 @onready var file_matrix_rows: VBoxContainer = %FileMatrixRows
-@onready var col_wd_label: Label = %ColWD
-@onready var col_idx_label: Label = %ColIDX
-@onready var col_hd_label: Label = %ColHD
 @onready var matrix_legend_label: Label = %MatrixLegendLabel
 @onready var conflict_cta_button: Button = %ConflictCtaButton
 @onready var rebase_continue_button: Button = %RebaseContinueButton
@@ -81,21 +80,43 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var boss_title_label: Label = %BossTitleLabel
 @onready var boss_sub_label: Label = %BossSubLabel
 @onready var boss_comms_label: Label = %BossCommsLabel
+@onready var puzzle_origin_panel: PanelContainer = %PuzzleOriginPanel
+@onready var puzzle_origin_header_label: Label = %PuzzleOriginHeaderLabel
+@onready var puzzle_origin_value_label: Label = %PuzzleOriginValueLabel
+@onready var branch_protection_panel: PanelContainer = %BranchProtectionPanel
+@onready var branch_protection_header_label: Label = %BranchProtectionHeaderLabel
+@onready var branch_protection_list_vbox: VBoxContainer = %BranchProtectionListVBox
+@onready var trap_alert_panel: PanelContainer = %TrapAlertPanel
+@onready var trap_alert_title_label: Label = %TrapAlertTitleLabel
+@onready var trap_alert_explanation_label: Label = %TrapAlertExplanationLabel
+@onready var trap_alert_fix_label: Label = %TrapAlertFixLabel
+@onready var trap_undo_button: Button = %TrapUndoButton
 @onready var assertions_title_label: Label = %AssertionsTitleLabel
 @onready var assertions_count_label: Label = %AssertionsCountLabel
 @onready var assertion_list_vbox: VBoxContainer = %AssertionListVBox
 
 @onready var bottom_cockpit_panel: PanelContainer = %BottomCockpitPanel
 @onready var ap_module_panel: PanelContainer = %ApModulePanel
+@onready var ap_vbox: VBoxContainer = %ApVBox
 @onready var ap_header_label: Label = %ApHeaderLabel
 @onready var ap_value_label: Label = %ApValueLabel
 @onready var ap_bars_hbox: HBoxContainer = %ApBarsHBox
 @onready var cli_badge_label: Label = %CliBadgeLabel
 @onready var pile_summary_label: Label = %PileSummaryLabel
+@onready var puzzle_telemetry_vbox: VBoxContainer = %PuzzleTelemetryVBox
+@onready var puzzle_steps_header_label: Label = %PuzzleStepsHeaderLabel
+@onready var puzzle_steps_value_label: Label = %PuzzleStepsValueLabel
+@onready var puzzle_star_preview_label: Label = %PuzzleStarPreviewLabel
+@onready var puzzle_undo_button: Button = %PuzzleUndoButton
+@onready var puzzle_reset_left_button: Button = %PuzzleResetLeftButton
 @onready var center_deck_area: Control = %CenterDeckArea
 @onready var card_hand: CardHand = %CardHand
 @onready var pty_drawer: PtyDrawer = %PtyDrawer
 @onready var end_turn_button: Button = %EndTurnButton
+@onready var puzzle_actions_vbox: VBoxContainer = %PuzzleActionsVBox
+@onready var puzzle_briefing_button: Button = %PuzzleBriefingButton
+@onready var puzzle_reset_right_button: Button = %PuzzleResetRightButton
+@onready var puzzle_pty_button: Button = %PuzzlePtyButton
 
 @onready var terminal_input_bar: PanelContainer = %TerminalInputBar
 @onready var terminal_status_dot: ColorRect = %TerminalStatusDot
@@ -109,8 +130,15 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var outcome_banner_panel: PanelContainer = %OutcomeBannerPanel
 @onready var outcome_index_label: Label = %OutcomeIndexLabel
 @onready var outcome_title_label: Label = %OutcomeTitleLabel
+@onready var outcome_stars_label: Label = %OutcomeStarsLabel
 @onready var outcome_stats_label: Label = %OutcomeStatsLabel
 @onready var outcome_cli_badge: Label = %OutcomeCliBadge
+@onready var outcome_case_story_panel: PanelContainer = %OutcomeCaseStoryPanel
+@onready var outcome_case_header_label: Label = %OutcomeCaseHeaderLabel
+@onready var outcome_case_origin_label: Label = %OutcomeCaseOriginLabel
+@onready var outcome_case_body_label: Label = %OutcomeCaseBodyLabel
+@onready var outcome_case_source_label: Label = %OutcomeCaseSourceLabel
+@onready var outcome_archive_button: Button = %OutcomeArchiveButton
 @onready var restart_encounter_button: Button = %RestartEncounterButton
 
 var _bridge: Node = null
@@ -133,10 +161,12 @@ var _suppress_cli_preview: bool = false
 # Click-to-target & direct file-row drag targeting state
 var _pending_target_card: CardView = null
 var _file_row_controls: Dictionary[String, Control] = {}
+var _file_bucket_rows: Array[Dictionary] = [] # [{ "panel": PanelContainer, "path": String, "bucket": String, "file_dict": Dictionary }]
 var _file_row_data: Dictionary[String, Dictionary] = {}
+var _file_bucket_counts: Dictionary[String, int] = {"conflict": 0, "wd": 0, "idx": 0, "head": 0, "ignored": 0}
 var _hovered_drag_file_path: String = ""
+var _hovered_drag_bucket: String = ""
 var _last_guidance: Dictionary = {}
-
 # Floating non-blocking action toast tween state (bracketed by FrameRateGuard)
 var _toast_tween: Tween = null
 var _toast_activity: bool = false
@@ -147,8 +177,12 @@ var _active_hunk_modal: HunkStagerModal = null
 var _active_rebase_modal: RebaseEditorModal = null
 var _active_xray_overlay: XRayOverlay = null
 var _active_tutorial_briefing: TutorialBriefingModal = null
+var _active_gitignore_modal: GitignoreModal = null
 var _last_briefed_lesson_key: String = ""
 var _current_tutorial_meta: Dictionary = {}
+var _current_puzzle_meta: Dictionary = {}
+var _is_tool_dock_mode: bool = false
+var _recorded_puzzle_clear_key: String = ""
 var skip_auto_briefing: bool = false
 var _pending_hunk_ap_cost: int = 1
 var _pending_rebase_ap_cost: int = 2
@@ -238,8 +272,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	if key_event.keycode == KEY_SPACE:
-		_on_end_turn_pressed()
-		get_viewport().set_input_as_handled()
+		if not _is_tool_dock_mode:
+			_on_end_turn_pressed()
+			get_viewport().set_input_as_handled()
 		return
 
 	if key_event.keycode == KEY_Z and (key_event.meta_pressed or key_event.ctrl_pressed):
@@ -253,6 +288,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var card: CardView = card_hand.get_card_at_index(slot_idx)
 		if card != null:
 			_on_card_clicked(card)
+			get_viewport().set_input_as_handled()
+	elif key_event.keycode == KEY_0:
+		var tenth_card: CardView = card_hand.get_card_at_index(9)
+		if tenth_card != null:
+			_on_card_clicked(tenth_card)
 			get_viewport().set_input_as_handled()
 
 func get_bridge() -> Node:
@@ -303,6 +343,18 @@ func get_pending_target_card() -> CardView:
 func get_last_guidance() -> Dictionary:
 	return _last_guidance
 
+
+
+func get_file_bucket_counts() -> Dictionary:
+	return _file_bucket_counts.duplicate(true)
+
+
+func get_file_bucket_rows() -> Array[Dictionary]:
+	return _file_bucket_rows
+
+
+func is_tool_dock_mode() -> bool:
+	return _is_tool_dock_mode
 
 func trigger_card_click(card: CardView) -> void:
 	_on_card_clicked(card)
@@ -376,6 +428,13 @@ func _connect_ui_signals() -> void:
 	deck_button.pressed.connect(_on_deck_pressed)
 	end_turn_button.pressed.connect(_on_end_turn_pressed)
 	restart_encounter_button.pressed.connect(_on_restart_encounter_pressed)
+	puzzle_undo_button.pressed.connect(_on_undo_pressed)
+	puzzle_reset_left_button.pressed.connect(_on_reset_puzzle_pressed)
+	puzzle_reset_right_button.pressed.connect(_on_reset_puzzle_pressed)
+	puzzle_briefing_button.pressed.connect(_on_puzzle_briefing_pressed)
+	puzzle_pty_button.pressed.connect(_on_toggle_pty_pressed)
+	trap_undo_button.pressed.connect(_on_undo_pressed)
+	outcome_archive_button.pressed.connect(_on_outcome_archive_pressed)
 
 	terminal_line_edit.text_submitted.connect(_on_terminal_submitted)
 	terminal_line_edit.text_changed.connect(_on_terminal_text_changed)
@@ -618,13 +677,28 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var tutorial_val: Variant = state.get("tutorial", null)
 	var is_tutorial: bool = (tutorial_val is Dictionary and not (tutorial_val as Dictionary).is_empty())
 	_current_tutorial_meta = (tutorial_val as Dictionary).duplicate(true) if is_tutorial else {}
-	tutorial_briefing_button.visible = is_tutorial
+
+	var puzzle_val: Variant = state.get("puzzle", null)
+	var has_puzzle: bool = (puzzle_val is Dictionary and not (puzzle_val as Dictionary).is_empty())
+	_current_puzzle_meta = (puzzle_val as Dictionary).duplicate(true) if has_puzzle else {}
+	_is_tool_dock_mode = bool(state.get("is_tool_dock_mode", false)) or (has_puzzle and bool(_current_puzzle_meta.get("tool_mode", false)))
+
+	tutorial_briefing_button.visible = is_tutorial or has_puzzle
+	tutorial_briefing_button.text = "[ 📖 本关原理 ]" if has_puzzle else "[ 📖 本课讲解 ]"
 
 	var act_num: int = int(state.get("act", 2))
 	var floor_num: int = int(state.get("floor", 6))
 	var turn_num: int = int(state.get("turn", 1))
 	var par_turns: int = int(state.get("par_turns", 4))
-	if is_tutorial:
+	var steps_taken: int = int(state.get("steps_taken", 0))
+	var par_steps: int = maxi(1, int(state.get("par_steps", _current_puzzle_meta.get("par_steps", par_turns))))
+	var star_rating: int = int(state.get("star_rating", _compute_star_rating(steps_taken, par_steps)))
+
+	if has_puzzle:
+		var ch_no: int = int(_current_puzzle_meta.get("chapter", 1))
+		var ord_no: int = int(_current_puzzle_meta.get("order_in_chapter", 1))
+		run_meta_code.text = "PUZZLE // CH.%02d-%02d // STEPS %d / PAR %d" % [ch_no, ord_no, steps_taken, par_steps]
+	elif is_tutorial:
 		var lesson_no: int = int(_current_tutorial_meta.get("lesson_number", 1))
 		var total_lessons: int = maxi(1, int(_current_tutorial_meta.get("total_lessons", 6)))
 		run_meta_code.text = "ACADEMY // LESSON %02d/%02d // TURN.%02d" % [lesson_no, total_lessons, turn_num]
@@ -637,16 +711,19 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var enemy_name: String = str(state.get("enemy_name", "AI 队友 origin"))
 	var enemy_subtitle: String = str(state.get("enemy_subtitle", "")).strip_edges()
 	if enemy_subtitle.is_empty():
-		enemy_subtitle = "新手学院交互教具" if is_tutorial else _infer_enemy_subtitle(act_num)
+		if has_puzzle:
+			enemy_subtitle = "开源拓扑解谜 · 零抽牌工具箱"
+		else:
+			enemy_subtitle = "新手学院交互教具" if is_tutorial else _infer_enemy_subtitle(act_num)
 	var enemy_dialogue: String = str(state.get("enemy_dialogue", ""))
 	boss_sub_label.text = "%s // %s" % [enemy_name, enemy_subtitle]
 	if not enemy_dialogue.is_empty():
 		boss_comms_label.text = "“%s”" % enemy_dialogue
 
-	# Next adversary intent (calm cyan training header when next_intent is absent)
+	# Next adversary intent (calm cyan header when next_intent is absent or in puzzle tool mode)
 	var next_intent_val: Variant = state.get("next_intent", null)
 	var has_intent: bool = (next_intent_val is Dictionary and not (next_intent_val as Dictionary).is_empty())
-	if has_intent:
+	if has_intent and not _is_tool_dock_mode:
 		var intent: Dictionary = next_intent_val as Dictionary
 		var intent_title: String = str(intent.get("title", "待机"))
 		var intent_desc: String = str(intent.get("desc", ""))
@@ -660,6 +737,13 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 		intent_damage_label.text = ("-%d" % dmg) if dmg > 0 else "0"
 		intent_body_label.text = intent_desc
 		intent_target_label.text = target_label if target_label.begins_with("TARGET:") else ("TARGET: %s" % target_label)
+	elif _is_tool_dock_mode or has_puzzle:
+		_apply_intent_panel_style(true)
+		adversary_index_label.text = "03 // TOPOLOGY PUZZLE"
+		intent_title_label.text = "解谜工具箱 · 零抽牌自由试错"
+		intent_damage_label.text = _format_stars(star_rating)
+		intent_body_label.text = "无限免费撤销与重置，鼓励主动踩坑观察 Git 真实行为"
+		intent_target_label.text = "STEPS: %d / PAR %d" % [steps_taken, par_steps]
 	elif is_tutorial:
 		_apply_intent_panel_style(true)
 		intent_title_label.text = "训练模式 · 本课无敌方扣血"
@@ -672,14 +756,33 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 		intent_damage_label.text = "0"
 		intent_body_label.text = "本轮暂无新增干扰，完成右侧击破条件即可获胜。"
 		intent_target_label.text = "TARGET: ALL ASSERTIONS"
+
+	# Right-column Puzzle Metadata: Open-source origin badge, Branch Protection rules, Live Trap Diagnostics
+	_update_puzzle_right_column(state)
+
 	var relics_val: Variant = state.get("relics", [])
 	if relics_val is Array:
 		_build_relic_rail_from_state(relics_val as Array)
 
-	# AP & Deck counters
+	# AP & Deck counters vs Persistent Tool-Dock Puzzle Telemetry
 	var ap: int = int(state.get("ap", 3))
 	var max_ap: int = maxi(1, int(state.get("max_ap", 3)))
+	var effective_ap: int = 99 if _is_tool_dock_mode else ap
 	_build_ap_bars(ap, max_ap)
+
+	ap_vbox.visible = not _is_tool_dock_mode
+	puzzle_telemetry_vbox.visible = _is_tool_dock_mode
+	end_turn_button.visible = not _is_tool_dock_mode
+	puzzle_actions_vbox.visible = _is_tool_dock_mode
+
+	if _is_tool_dock_mode:
+		puzzle_steps_value_label.text = "%d / PAR %d" % [steps_taken, par_steps]
+		puzzle_star_preview_label.text = _format_stars(star_rating)
+		var star_col: Color = FuiThemeBuilder.ACCENT_ACTION if star_rating >= 3 else (FuiThemeBuilder.ACCENT_SYSTEM if star_rating == 2 else FuiThemeBuilder.TEXT_SECONDARY)
+		puzzle_star_preview_label.add_theme_color_override("font_color", star_col)
+		assertions_title_label.text = "GOALS // 过关目标"
+	else:
+		assertions_title_label.text = "ASSERTIONS // 击破条件"
 
 	var draw_count: int = int(state.get("draw_pile_count", 0))
 	var discard_count: int = int(state.get("discard_pile_count", 0))
@@ -687,10 +790,11 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var hand_val: Variant = state.get("hand", [])
 	var hand_arr: Array = hand_val if hand_val is Array else []
 	pile_summary_label.text = "牌库 %d · 弃牌 %d · 消耗 %d" % [draw_count, discard_count, exhaust_count]
-	deck_button.text = "DECK %d" % (draw_count + discard_count + hand_arr.size())
+	deck_button.text = ("TOOLS %d" % hand_arr.size()) if _is_tool_dock_mode else ("DECK %d" % (draw_count + discard_count + hand_arr.size()))
 
-	# Sync CardHand stably by instance_id
-	card_hand.sync_hand(hand_arr, ap, true)
+	# Sync CardHand stably by instance_id (straight persistent tool dock in puzzle mode)
+	card_hand.set_tool_dock_mode(_is_tool_dock_mode)
+	card_hand.sync_hand(hand_arr, effective_ap, true)
 	if _pending_target_card != null and (not is_instance_valid(_pending_target_card) or card_hand.get_card_by_id(_pending_target_card.instance_id) == null):
 		_cancel_pending_target_mode(false)
 
@@ -698,8 +802,11 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var pure_cli_intact: bool = bool(state.get("pure_cli_intact", true))
 	var pure_cli_mode: bool = bool(state.get("pure_cli_mode", false))
 	var can_undo: bool = bool(state.get("can_undo", false))
-	undo_button.disabled = not can_undo and _phase1_bridge_active
-	undo_button.text = "↺ 禁用" if pure_cli_mode else "↺ UNDO"
+	var undo_locked: bool = (not can_undo and _phase1_bridge_active) or (pure_cli_mode and not _is_tool_dock_mode)
+	undo_button.disabled = undo_locked
+	undo_button.text = "↺ 禁用" if (pure_cli_mode and not _is_tool_dock_mode) else "↺ UNDO"
+	puzzle_undo_button.disabled = (not can_undo and _phase1_bridge_active)
+	trap_undo_button.disabled = (not can_undo and _phase1_bridge_active)
 
 	var early_onboarding: bool = (act_num <= 1 and floor_num <= 2 and not pure_cli_mode)
 	if early_onboarding:
@@ -734,14 +841,13 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var outcome: String = str(state.get("outcome", "ongoing")).to_lower()
 	_update_outcome_overlay(outcome, turn_num, hp, max_hp, pure_cli_intact)
 
-	# Auto-open v3 Concept Briefing overlay once per tutorial lesson arrival
-	if is_tutorial and outcome == "ongoing":
+	# Auto-open v3 Concept Briefing overlay once per tutorial lesson arrival (not for puzzle cases unless explicitly clicked or tutorial-only)
+	if is_tutorial and not has_puzzle and outcome == "ongoing":
 		var lesson_key: String = "%s#%d" % [str(state.get("encounter_id", "")), int(_current_tutorial_meta.get("lesson_number", 0))]
 		if lesson_key != _last_briefed_lesson_key:
 			_last_briefed_lesson_key = lesson_key
 			if not skip_auto_briefing:
 				call_deferred(&"open_tutorial_briefing")
-
 func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 	_last_snapshot = snapshot
 	dag_canvas.apply_snapshot(snapshot)
@@ -809,86 +915,289 @@ func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 	for child: Node in file_matrix_rows.get_children():
 		child.queue_free()
 	_file_row_controls.clear()
+	_file_bucket_rows.clear()
 	_file_row_data.clear()
 
 	var raw_files: Variant = snapshot.get("files", [])
 	var files_arr: Array = raw_files if raw_files is Array else []
 
-	var conflict_count: int = 0
-	var dirty_count: int = 0
+	var conflict_files: Array[Dictionary] = []
+	var wd_files: Array[Dictionary] = []
+	var idx_files: Array[Dictionary] = []
+	var head_files: Array[Dictionary] = []
+	var ignored_files: Array[Dictionary] = []
 	_first_conflicted_path = ""
 
 	for item: Variant in files_arr:
 		if not (item is Dictionary):
 			continue
 		var f: Dictionary = item
-		var status: String = str(f.get("status", "clean"))
+		var status: String = str(f.get("status", "clean")).to_lower()
 		var rel_path: String = str(f.get("path", ""))
-		if status == "conflicted":
-			conflict_count += 1
-			if _first_conflicted_path.is_empty():
-				_first_conflicted_path = rel_path
-		elif status != "clean" and status != "ignored":
-			dirty_count += 1
-		var row_ctrl: Control = _create_file_matrix_row(f)
 		if not rel_path.is_empty():
-			_file_row_controls[rel_path] = row_ctrl
 			_file_row_data[rel_path] = f.duplicate(true)
-		file_matrix_rows.add_child(row_ctrl)
-	if files_arr.is_empty():
-		var empty_lbl := Label.new()
-		empty_lbl.text = "(working tree empty)"
-		empty_lbl.add_theme_font_size_override("font_size", 11)
-		empty_lbl.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-		file_matrix_rows.add_child(empty_lbl)
+		match status:
+			"conflicted":
+				conflict_files.append(f)
+				if _first_conflicted_path.is_empty():
+					_first_conflicted_path = rel_path
+			"untracked", "modified", "deleted":
+				wd_files.append(f)
+			"staged":
+				idx_files.append(f)
+			"staged_and_modified":
+				# Partial staging: render in BOTH Orange Working Tree AND Cyan Staging Index!
+				wd_files.append(f)
+				idx_files.append(f)
+			"ignored":
+				ignored_files.append(f)
+			_:
+				head_files.append(f)
+
+	_file_bucket_counts = {
+		"conflict": conflict_files.size(),
+		"wd": wd_files.size(),
+		"idx": idx_files.size(),
+		"head": head_files.size(),
+		"ignored": ignored_files.size(),
+	}
+
+	# Header split counter pills strip (Crimson 冲突 / Signal Orange 未add / Cyan 已暂存 / 全部已提交 ✓)
+	_rebuild_file_counter_strip(conflict_files.size(), wd_files.size(), idx_files.size())
+
+	# Bucket 1: ! 合并冲突 (only shown when conflicts > 0)
+	if not conflict_files.is_empty():
+		file_matrix_rows.add_child(_create_file_bucket(
+			"conflict",
+			"! 合并冲突 (%d)" % conflict_files.size(),
+			"必须先解决冲突标记再暂存",
+			FuiThemeBuilder.ACCENT_DANGER,
+			Color("210e13"),
+			conflict_files,
+			false
+		))
+
+	# Bucket 2: 未暂存 · 工作区 (WD)
+	file_matrix_rows.add_child(_create_file_bucket(
+		"wd",
+		"未暂存 · 工作区 (WD) · %d" % wd_files.size(),
+		"尚未 add · 磁盘改动",
+		FuiThemeBuilder.ACCENT_ACTION,
+		Color("1c130e"),
+		wd_files,
+		false
+	))
+
+	# Bucket 3: 已暂存 · 暂存区 (IDX)
+	file_matrix_rows.add_child(_create_file_bucket(
+		"idx",
+		"已暂存 · 暂存区 (IDX) · %d" % idx_files.size(),
+		"已 add · 待 commit",
+		FuiThemeBuilder.ACCENT_SYSTEM,
+		Color("0e1a20"),
+		idx_files,
+		false
+	))
+
+	# Bucket 4: 已提交 · HEAD 快照
+	file_matrix_rows.add_child(_create_file_bucket(
+		"head",
+		"已提交 · HEAD 快照 · %d" % head_files.size(),
+		"已安全固化在当前提交中",
+		Color("4e5866"),
+		Color("0e1116"),
+		head_files,
+		false
+	))
+
+	# Bucket 5: 已忽略 · .gitignore
+	file_matrix_rows.add_child(_create_file_bucket(
+		"ignored",
+		"已忽略 · .gitignore · %d" % ignored_files.size(),
+		"命中规则 · Git 自动跳过",
+		Color("363f4d"),
+		Color("0a0c10"),
+		ignored_files,
+		true
+	))
 
 	var repo_state: String = str(snapshot.get("repo_state", "clean")).to_lower()
 	var strip_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11151b"), Color("242b35"), 1, 10, 4)
 	strip_box.border_width_left = 3
-	if conflict_count > 0 or repo_state != "clean":
-		strip_box.border_color = FuiThemeBuilder.ACCENT_DANGER if conflict_count > 0 else FuiThemeBuilder.ACCENT_ACTION
-		repo_state_badge.text = ("CONFLICT x%d" % conflict_count) if conflict_count > 0 else repo_state.to_upper()
-		repo_state_badge.add_theme_color_override(
-			"font_color",
-			FuiThemeBuilder.ACCENT_DANGER if conflict_count > 0 else FuiThemeBuilder.ACCENT_ACTION
-		)
-	elif dirty_count > 0:
+	if not conflict_files.is_empty():
+		strip_box.border_color = FuiThemeBuilder.ACCENT_DANGER
+		repo_state_badge.text = "冲突 %d" % conflict_files.size()
+		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+	elif repo_state != "clean":
 		strip_box.border_color = FuiThemeBuilder.ACCENT_ACTION
-		repo_state_badge.text = "DIRTY x%d" % dirty_count
+		repo_state_badge.text = repo_state.to_upper()
 		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	elif not wd_files.is_empty():
+		strip_box.border_color = FuiThemeBuilder.ACCENT_ACTION
+		repo_state_badge.text = "未add %d" % wd_files.size()
+		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	elif not idx_files.is_empty():
+		strip_box.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+		repo_state_badge.text = "已暂存 %d" % idx_files.size()
+		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 	else:
 		strip_box.border_color = FuiThemeBuilder.ACCENT_SYSTEM
-		repo_state_badge.text = "CLEAN TREE"
+		repo_state_badge.text = "全部已提交 ✓"
 		repo_state_badge.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 	branch_strip_panel.add_theme_stylebox_override("panel", strip_box)
 
 	# Conflict resolution CTA vs Rebase Continue quick-action button
-	conflict_cta_button.visible = (conflict_count > 0)
-	if conflict_count > 0:
-		conflict_cta_button.text = "! 解决冲突 // MERGE TOOL (%d)" % conflict_count
-	rebase_continue_button.visible = (repo_state == "rebasing" and conflict_count == 0)
+	conflict_cta_button.visible = not conflict_files.is_empty()
+	if not conflict_files.is_empty():
+		conflict_cta_button.text = "! 解决冲突 // MERGE TOOL (%d)" % conflict_files.size()
+	rebase_continue_button.visible = (repo_state == "rebasing" and conflict_files.is_empty())
 
 	_refresh_file_row_target_highlights()
 
 
-func _create_file_matrix_row(file_dict: Dictionary) -> Control:
+func _rebuild_file_counter_strip(conflict_count: int, wd_count: int, idx_count: int) -> void:
+	if file_counter_strip == null:
+		return
+	for child: Node in file_counter_strip.get_children():
+		child.queue_free()
+
+	if conflict_count == 0 and wd_count == 0 and idx_count == 0:
+		file_counter_strip.add_child(_make_counter_pill("全部已提交 ✓", FuiThemeBuilder.ACCENT_SYSTEM, Color("0d1c20"), true))
+		return
+
+	if conflict_count > 0:
+		file_counter_strip.add_child(_make_counter_pill("冲突 %d" % conflict_count, FuiThemeBuilder.ACCENT_DANGER, Color("240e14"), false))
+	if wd_count > 0:
+		file_counter_strip.add_child(_make_counter_pill("未add %d" % wd_count, FuiThemeBuilder.ACCENT_ACTION, Color("21130c"), false))
+	if idx_count > 0:
+		file_counter_strip.add_child(_make_counter_pill("已暂存 %d" % idx_count, FuiThemeBuilder.ACCENT_SYSTEM, Color("0d1b20"), false))
+
+
+func _make_counter_pill(text: String, accent: Color, bg: Color, expand: bool) -> PanelContainer:
+	var pill := PanelContainer.new()
+	if expand:
+		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(bg, Color(accent, 0.72), 1, 7, 3)
+	sb.border_width_left = 3
+	sb.border_color = accent
+	pill.add_theme_stylebox_override("panel", sb)
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_color_override("font_color", accent)
+	pill.add_child(lbl)
+	return pill
+
+
+func _create_file_bucket(
+	bucket_id: String,
+	title: String,
+	subtitle: String,
+	accent: Color,
+	surface_bg: Color,
+	files: Array[Dictionary],
+	show_gitignore_btn: bool
+) -> PanelContainer:
+	var bucket_panel := PanelContainer.new()
+	bucket_panel.name = "Bucket_%s" % bucket_id
+	bucket_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var border_col: Color = Color(accent, 0.55) if (bucket_id == "conflict" or bucket_id == "wd" or bucket_id == "idx") else Color("232a35")
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(surface_bg, border_col, 1, 7, 5)
+	sb.border_width_left = 3
+	sb.border_color = accent
+	bucket_panel.add_theme_stylebox_override("panel", sb)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 4)
+	bucket_panel.add_child(vbox)
+
+	# Bucket header
+	var hdr_hbox := HBoxContainer.new()
+	hdr_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_hbox.add_theme_constant_override("separation", 4)
+	vbox.add_child(hdr_hbox)
+
+	var hdr_text_vbox := VBoxContainer.new()
+	hdr_text_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_text_vbox.add_theme_constant_override("separation", 0)
+	hdr_hbox.add_child(hdr_text_vbox)
+
+	var title_lbl := Label.new()
+	title_lbl.text = title
+	title_lbl.clip_text = true
+	title_lbl.add_theme_font_size_override("font_size", 10)
+	var hdr_col: Color = accent if (bucket_id == "conflict" or bucket_id == "wd" or bucket_id == "idx") else FuiThemeBuilder.TEXT_SECONDARY
+	title_lbl.add_theme_color_override("font_color", hdr_col)
+	hdr_text_vbox.add_child(title_lbl)
+
+	if not subtitle.is_empty():
+		var sub_lbl := Label.new()
+		sub_lbl.text = subtitle
+		sub_lbl.clip_text = true
+		sub_lbl.add_theme_font_size_override("font_size", 9)
+		sub_lbl.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+		hdr_text_vbox.add_child(sub_lbl)
+
+	if show_gitignore_btn:
+		var gi_btn := Button.new()
+		gi_btn.name = "AddGitignoreRuleButton"
+		gi_btn.text = "[+ .gitignore]"
+		gi_btn.custom_minimum_size = Vector2(82.0, 22.0)
+		gi_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		gi_btn.add_theme_font_size_override("font_size", 9)
+		var gi_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("111820"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 5, 2)
+		gi_btn.add_theme_stylebox_override("normal", gi_sb)
+		gi_btn.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_SYSTEM, Color.WHITE))
+		gi_btn.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		gi_btn.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
+		gi_btn.pressed.connect(open_gitignore_modal)
+		hdr_hbox.add_child(gi_btn)
+
+	if files.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "（空）"
+		empty_lbl.add_theme_font_size_override("font_size", 9)
+		empty_lbl.add_theme_color_override("font_color", Color("454f5e"))
+		vbox.add_child(empty_lbl)
+		return bucket_panel
+
+	for f: Dictionary in files:
+		var row_ctrl: PanelContainer = _create_file_bucket_row(f, bucket_id)
+		var rel_path: String = str(f.get("path", ""))
+		if not rel_path.is_empty():
+			_file_bucket_rows.append({
+				"panel": row_ctrl,
+				"path": rel_path,
+				"bucket": bucket_id,
+				"file_dict": f.duplicate(true),
+			})
+			if not _file_row_controls.has(rel_path):
+				_file_row_controls[rel_path] = row_ctrl
+		vbox.add_child(row_ctrl)
+
+	return bucket_panel
+
+
+func _create_file_bucket_row(file_dict: Dictionary, bucket_id: String) -> PanelContainer:
 	var path: String = str(file_dict.get("path", ""))
-	var in_head: bool = bool(file_dict.get("in_head", false))
-	var in_index: bool = bool(file_dict.get("in_index", false))
-	var in_workdir: bool = bool(file_dict.get("in_workdir", false))
-	var status: String = str(file_dict.get("status", "clean"))
+	var status: String = str(file_dict.get("status", "clean")).to_lower()
+	var ignored_rule: String = str(file_dict.get("ignored_rule", "")).strip_edges()
 
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.set_meta("file_status", status)
-	var path_col: Color = _apply_file_row_style(panel, path, status, false, false)
+	panel.set_meta("file_bucket", bucket_id)
+	panel.set_meta("file_path", path)
+	var path_col: Color = _apply_file_row_style(panel, path, status, bucket_id, false, false)
 
 	var hbox := HBoxContainer.new()
 	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_theme_constant_override("separation", 4)
 	panel.add_child(hbox)
 
-	if status != "ignored":
+	if bucket_id != "ignored":
 		var path_btn := Button.new()
 		path_btn.text = path
 		path_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -899,18 +1208,48 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 		path_btn.add_theme_color_override("font_color", path_col)
 		path_btn.add_theme_color_override("font_hover_color", Color.WHITE)
 		path_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		if status == "conflicted":
+		if bucket_id == "conflict":
 			path_btn.tooltip_text = "点击打开三方冲突解决器 (0 AP)"
-		elif status == "modified" or status == "staged_and_modified":
-			path_btn.tooltip_text = "点击查看改动 / 拆块暂存 (或先选文件卡再点选此行)"
-		elif status == "staged":
-			path_btn.tooltip_text = "已进入暂存区(IDX)：可先点选【撤出暂存】再点此行"
-		elif status == "untracked":
-			path_btn.tooltip_text = "未追踪文件(WD)：打出 git add 或点击查看改动"
+		elif bucket_id == "wd":
+			path_btn.tooltip_text = "工作区(WD)未暂存改动：点击拆块暂存，或先点选文件卡再点此行"
+		elif bucket_id == "idx":
+			path_btn.tooltip_text = "已进入暂存区(IDX)：等待 commit，或先点【撤出暂存】再点此行"
 		else:
-			path_btn.tooltip_text = "已提交文件(HD)：可配合【溯源透镜】等文件卡点选"
+			path_btn.tooltip_text = "已提交文件(HEAD)：可配合【剥离追踪】【溯源透镜】等文件卡点选"
 		path_btn.pressed.connect(_on_file_row_clicked.bind(path))
 		hbox.add_child(path_btn)
+	else:
+		var path_lbl := Label.new()
+		path_lbl.text = path
+		path_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		path_lbl.clip_text = true
+		path_lbl.add_theme_font_size_override("font_size", 11)
+		path_lbl.add_theme_color_override("font_color", path_col)
+		hbox.add_child(path_lbl)
+
+	# Bucket-specific explicit Chinese badges & inline actions
+	if bucket_id == "conflict":
+		hbox.add_child(_make_status_tag("冲突 !", FuiThemeBuilder.ACCENT_DANGER))
+		var resolve_btn := Button.new()
+		resolve_btn.text = "[解决冲突]"
+		resolve_btn.flat = true
+		resolve_btn.add_theme_font_size_override("font_size", 9)
+		resolve_btn.add_theme_color_override("font_color", Color("ff808e"))
+		resolve_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		resolve_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		resolve_btn.pressed.connect(open_conflict_modal_for_path.bind(path))
+		hbox.add_child(resolve_btn)
+	elif bucket_id == "wd":
+		var wd_badge_txt: String = "未add · 已改"
+		var wd_badge_col: Color = FuiThemeBuilder.ACCENT_ACTION
+		if status == "untracked":
+			wd_badge_txt = "未add · 新建"
+		elif status == "deleted":
+			wd_badge_txt = "未add · 已删"
+			wd_badge_col = FuiThemeBuilder.ACCENT_DANGER
+		elif status == "staged_and_modified":
+			wd_badge_txt = "部分未暂存"
+		hbox.add_child(_make_status_tag(wd_badge_txt, wd_badge_col))
 		if status == "modified" or status == "staged_and_modified":
 			var hunk_btn := Button.new()
 			hunk_btn.text = "[拆块]"
@@ -922,64 +1261,23 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 			hunk_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			hunk_btn.pressed.connect(_on_file_row_diff_requested.bind(path))
 			hbox.add_child(hunk_btn)
-	else:
-		var path_lbl := Label.new()
-		path_lbl.text = path
-		path_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		path_lbl.clip_text = true
-		path_lbl.add_theme_font_size_override("font_size", 11)
-		path_lbl.add_theme_color_override("font_color", path_col)
-		hbox.add_child(path_lbl)
-
-	if status == "ignored":
-		var ign_lbl := Label.new()
-		ign_lbl.text = "IGNORED"
-		ign_lbl.add_theme_font_size_override("font_size", 10)
-		ign_lbl.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-		hbox.add_child(ign_lbl)
-		return panel
-	# WD badge
-	var wd_symbol: String = "—"
-	var wd_col: Color = Color("363f4d")
-	if status == "conflicted":
-		wd_symbol = "!"
-		wd_col = FuiThemeBuilder.ACCENT_DANGER
-	elif status == "modified" or status == "staged_and_modified":
-		wd_symbol = "M"
-		wd_col = FuiThemeBuilder.ACCENT_ACTION
-	elif status == "untracked":
-		wd_symbol = "?"
-		wd_col = FuiThemeBuilder.ACCENT_ACTION
-	elif status == "deleted" or (not in_workdir and in_head):
-		wd_symbol = "D"
-		wd_col = FuiThemeBuilder.ACCENT_DANGER
-	hbox.add_child(_make_zone_cell(wd_symbol, wd_col, 28.0))
-
-	# IDX badge
-	var idx_symbol: String = "—"
-	var idx_col: Color = Color("363f4d")
-	if status == "staged" or status == "staged_and_modified":
-		idx_symbol = "+"
-		idx_col = FuiThemeBuilder.ACCENT_SYSTEM
-	elif status == "conflicted" and in_index:
-		idx_symbol = "+"
-		idx_col = FuiThemeBuilder.ACCENT_SYSTEM
-	hbox.add_child(_make_zone_cell(idx_symbol, idx_col, 28.0))
-
-	# HD badge
-	var hd_symbol: String = "■" if in_head else "—"
-	var hd_col: Color = Color("cfd6e0") if in_head else Color("363f4d")
-	hbox.add_child(_make_zone_cell(hd_symbol, hd_col, 24.0))
+	elif bucket_id == "idx":
+		var idx_txt: String = "部分已暂存" if status == "staged_and_modified" else "已暂存 · 待commit"
+		hbox.add_child(_make_status_tag(idx_txt, FuiThemeBuilder.ACCENT_SYSTEM))
+	elif bucket_id == "head":
+		hbox.add_child(_make_status_tag("已提交 ✓", Color("667282")))
+	elif bucket_id == "ignored":
+		var ign_txt: String = ("已忽略 · %s" % ignored_rule) if not ignored_rule.is_empty() else "已忽略"
+		hbox.add_child(_make_status_tag(ign_txt, Color("5a6474")))
 
 	return panel
 
 
-func _make_zone_cell(symbol: String, color: Color, width: float) -> Label:
+func _make_status_tag(text: String, color: Color) -> Label:
 	var lbl := Label.new()
-	lbl.custom_minimum_size = Vector2(width, 0.0)
-	lbl.text = symbol
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lbl.add_theme_font_size_override("font_size", 9)
 	lbl.add_theme_color_override("font_color", color)
 	return lbl
 
@@ -994,11 +1292,11 @@ func _on_file_row_clicked(rel_path: String) -> void:
 				_execute_play_card(chosen_card, rel_path)
 				return
 			var cname: String = str(_pending_target_card.card_data.get("name", _pending_target_card.card_id))
-			show_action_toast("! 文件 %s 不适用于【%s】，请点击左侧橙色高亮文件" % [rel_path, cname], true)
+			show_action_toast("! 文件 %s 不适用于【%s】，请点击左侧高亮目标文件" % [rel_path, cname], true)
 			return
 
 	var file_dict: Dictionary = _file_row_data.get(rel_path, {})
-	var status: String = str(file_dict.get("status", "clean"))
+	var status: String = str(file_dict.get("status", "clean")).to_lower()
 	if status == "conflicted":
 		open_conflict_modal_for_path(rel_path)
 	elif status == "modified" or status == "staged_and_modified":
@@ -1008,9 +1306,7 @@ func _on_file_row_clicked(rel_path: String) -> void:
 	elif status == "untracked":
 		show_action_toast("ℹ %s 为未追踪文件(WD)：打出【暂存变更 git add .】即可加入暂存区" % rel_path, false)
 	else:
-		show_action_toast("ℹ %s 与最新提交(HD)一致，无未提交改动" % rel_path, false)
-
-
+		show_action_toast("ℹ %s 与最新提交(HEAD)一致，无未提交改动" % rel_path, false)
 func _on_file_row_diff_requested(rel_path: String) -> void:
 	_pending_hunk_ap_cost = 1
 	_play_sfx(&"play_ui_click")
@@ -1078,7 +1374,9 @@ func _on_card_drag_moved(card: CardView, global_pos: Vector2) -> void:
 			card.set_locked_target("")
 			aiming_overlay.show_aim(origin_global, global_pos, false, card.get_semantic_accent(), "")
 	elif needs_file:
-		var hovered_file: String = _hit_test_file_row(global_pos)
+		var hit_info: Dictionary = _hit_test_file_bucket_row(global_pos)
+		var hovered_file: String = str(hit_info.get("path", ""))
+		var hovered_bucket: String = str(hit_info.get("bucket", ""))
 		var target_file: String = ""
 		var invalid_reason: String = "无适用文件"
 		if not hovered_file.is_empty():
@@ -1090,8 +1388,9 @@ func _on_card_drag_moved(card: CardView, global_pos: Vector2) -> void:
 		elif _is_above_hand_zone(global_pos):
 			target_file = _pick_best_file_for_card(card.card_id)
 
-		if _hovered_drag_file_path != hovered_file:
+		if _hovered_drag_file_path != hovered_file or _hovered_drag_bucket != hovered_bucket:
 			_hovered_drag_file_path = hovered_file
+			_hovered_drag_bucket = hovered_bucket
 			_refresh_file_row_target_highlights()
 
 		var valid_drop: bool = (not hovered_file.is_empty() or _is_above_hand_zone(global_pos)) and not target_file.is_empty() and card.is_affordable
@@ -1172,6 +1471,7 @@ func _on_card_drag_released(card: CardView, global_pos: Vector2) -> void:
 	_locked_target_oid = ""
 	_locked_target_ref = ""
 	_hovered_drag_file_path = ""
+	_hovered_drag_bucket = ""
 	_last_preview_valid = false
 	card.set_locked_target("")
 	aiming_overlay.clear_aim()
@@ -1248,6 +1548,11 @@ func _update_card_target_preview(card: CardView, target_oid: String, target_ref:
 
 func _execute_play_card(card: CardView, target_ref: String) -> void:
 	_play_sfx(&"play_card_play")
+	var ui_interceptor: String = str(card.card_data.get("ui_interceptor", "")).strip_edges().to_lower()
+	if card.card_id == "gitignore_add" or ui_interceptor == "gitignore_modal" or ui_interceptor == "gitignore_editor":
+		open_gitignore_modal()
+		return
+
 	var cmd_tpl: String = str(card.card_data.get("command_template", "")).strip_edges()
 	if cmd_tpl.begins_with("git add -p"):
 		_pending_hunk_ap_cost = 0
@@ -1265,14 +1570,17 @@ func _execute_play_card(card: CardView, target_ref: String) -> void:
 			_show_hunk_stager_modal(_build_fallback_diff_data(fpath if not fpath.is_empty() else "ui.ts"), 0)
 		elif cmd_tpl.begins_with("git rebase -i"):
 			open_rebase_editor_for_ref(target_ref if not target_ref.is_empty() else "origin/main", 0)
+		elif card.card_id == "merge_octopus":
+			_dispatch_git_command("git merge --no-edit topic-audio topic-net topic-fs")
 		else:
 			var cmd: String = cmd_tpl.replace("{target}", target_ref).strip_edges()
 			if not cmd.is_empty():
 				_dispatch_git_command(cmd)
+
+
 func _is_above_hand_zone(global_pos: Vector2) -> bool:
 	var cockpit_rect: Rect2 = bottom_cockpit_panel.get_global_rect()
 	return global_pos.y < (cockpit_rect.position.y + 8.0)
-
 
 func _card_requires_file_target(card: CardView) -> bool:
 	if card == null:
@@ -1290,7 +1598,7 @@ func _is_file_valid_for_card(card_id: String, file_dict: Dictionary) -> bool:
 		"restore_staged":
 			return status == "staged" or status == "staged_and_modified"
 		"rm_cached":
-			return status == "staged" or status == "staged_and_modified" or in_index
+			return status == "staged" or status == "staged_and_modified" or in_index or in_head
 		"restore_wd":
 			return (status == "modified" or status == "staged_and_modified" or status == "deleted") and (in_head or in_index)
 		"add_patch":
@@ -1630,13 +1938,14 @@ func _on_undo_pressed() -> void:
 func _on_map_pressed() -> void:
 	_play_sfx(&"play_ui_click")
 	var director: Node = _get_game_director()
-	if director != null and bool(director.call("is_in_campaign_run")):
+	if director != null and director.has_method(&"is_in_puzzle_mode") and bool(director.call("is_in_puzzle_mode")):
+		director.call("open_puzzle_archive")
+	elif director != null and bool(director.call("is_in_campaign_run")):
 		director.call("goto_map")
 	elif director != null and bool(director.call("is_battle_managed")):
 		director.call("goto_title")
 	else:
 		pty_drawer.append_system_line("独立演练模式未绑定战役路线图；从主菜单启动战役或扩展模式。")
-
 
 func _on_deck_pressed() -> void:
 	_play_sfx(&"play_ui_click")
@@ -1677,9 +1986,22 @@ func _on_restart_encounter_pressed() -> void:
 	outcome_overlay.visible = false
 	var is_victory: bool = (str(_last_battle_state.get("outcome", "")).to_lower() == "victory")
 	var director: Node = _get_game_director()
+	var has_puzzle: bool = not _current_puzzle_meta.is_empty()
 	var is_tutorial: bool = not _current_tutorial_meta.is_empty()
 
-	if is_tutorial and is_victory:
+	if has_puzzle and is_victory:
+		var next_case: String = str(_current_puzzle_meta.get("next_case_id", "")).strip_edges()
+		if director != null and director.has_method(&"advance_puzzle_case"):
+			director.call("advance_puzzle_case", next_case)
+			return
+		elif not next_case.is_empty() and is_phase1_bridge_active() and _bridge.has_method(&"start_puzzle_case"):
+			var base_dir_p: String = OS.get_user_data_dir().path_join("sandboxes")
+			var data_dir_p: String = ProjectSettings.globalize_path("res://data")
+			var cli_p: bool = bool(_last_battle_state.get("pure_cli_mode", false))
+			_bridge.call("start_puzzle_case", base_dir_p, data_dir_p, next_case, cli_p)
+			return
+
+	if is_tutorial and not has_puzzle and is_victory:
 		var next_id: String = str(_current_tutorial_meta.get("next_encounter_id", "")).strip_edges()
 		if director != null and director.has_method(&"advance_tutorial_or_campaign"):
 			director.call("advance_tutorial_or_campaign", next_id)
@@ -1694,6 +2016,10 @@ func _on_restart_encounter_pressed() -> void:
 		var hp: int = int(_last_battle_state.get("hp", 0))
 		var pure_cli: bool = bool(_last_battle_state.get("pure_cli_intact", false))
 		director.call("complete_current_battle", is_victory, hp, pure_cli)
+		return
+
+	if has_puzzle:
+		_on_reset_puzzle_pressed()
 		return
 
 	var enc_to_restart: String = str(_last_battle_state.get("encounter_id", DEFAULT_ENCOUNTER_ID)).strip_edges()
@@ -1879,6 +2205,7 @@ func _make_assertion_card(passed: bool, description: String) -> PanelContainer:
 func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, pure_cli_intact: bool) -> void:
 	if outcome != "victory" and outcome != "defeat":
 		_last_outcome_announced = "ongoing"
+		_recorded_puzzle_clear_key = ""
 		outcome_overlay.visible = false
 		return
 
@@ -1891,11 +2218,60 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 			_play_sfx(&"play_conflict_glitch")
 
 	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM if is_victory else FuiThemeBuilder.ACCENT_DANGER
+	var has_puzzle: bool = not _current_puzzle_meta.is_empty()
 	var is_tutorial: bool = not _current_tutorial_meta.is_empty()
 	var director: Node = _get_game_director()
 	var in_campaign: bool = (director != null and bool(director.call("is_in_campaign_run")))
 
-	if is_tutorial and is_victory:
+	outcome_stars_label.visible = false
+	outcome_case_story_panel.visible = false
+	outcome_archive_button.visible = false
+
+	if has_puzzle and is_victory:
+		var steps_taken: int = int(_last_battle_state.get("steps_taken", turns))
+		var par_steps: int = maxi(1, int(_last_battle_state.get("par_steps", _current_puzzle_meta.get("par_steps", 2))))
+		var star_rating: int = int(_last_battle_state.get("star_rating", _compute_star_rating(steps_taken, par_steps)))
+		var ch_no: int = int(_current_puzzle_meta.get("chapter", 1))
+		var ord_no: int = int(_current_puzzle_meta.get("order_in_chapter", 1))
+		var next_case: String = str(_current_puzzle_meta.get("next_case_id", "")).strip_edges()
+		var enc_id: String = str(_last_battle_state.get("encounter_id", "")).strip_edges()
+
+		# Record persistent puzzle clear atomically via Rust bridge once per victory
+		var clear_key: String = "%s#%d#%d" % [enc_id, steps_taken, star_rating]
+		if not enc_id.is_empty() and _recorded_puzzle_clear_key != clear_key:
+			_recorded_puzzle_clear_key = clear_key
+			if _bridge != null and _bridge.has_method(&"record_puzzle_clear"):
+				var save_dir: String = director.call("get_save_dir") if (director != null and director.has_method(&"get_save_dir")) else OS.get_user_data_dir().path_join("saves")
+				_bridge.call("record_puzzle_clear", save_dir, enc_id, steps_taken, star_rating, pure_cli_intact)
+
+		outcome_index_label.text = "✓ 第 %d 章 · 案例 %02d 通关 // TOPOLOGY SOLVED" % [ch_no, ord_no]
+		outcome_index_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		outcome_title_label.text = str(_last_battle_state.get("title", "拓扑解谜已收口"))
+		outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+
+		outcome_stars_label.visible = true
+		outcome_stars_label.text = _format_stars(star_rating)
+		outcome_stars_label.add_theme_color_override(
+			"font_color",
+			FuiThemeBuilder.ACCENT_ACTION if star_rating >= 3 else FuiThemeBuilder.ACCENT_SYSTEM
+		)
+		outcome_stats_label.text = "用时 %d 步 · Par %d 步" % [steps_taken, par_steps]
+		outcome_cli_badge.visible = pure_cli_intact
+		outcome_cli_badge.text = "★ 纯 CLI 专家"
+
+		var origin_str: String = str(_current_puzzle_meta.get("open_source_origin", "")).strip_edges()
+		var story_str: String = str(_current_puzzle_meta.get("real_world_story", "")).strip_edges()
+		var source_url: String = str(_current_puzzle_meta.get("source_url", "")).strip_edges()
+		if not origin_str.is_empty() or not story_str.is_empty():
+			outcome_case_story_panel.visible = true
+			outcome_case_origin_label.text = origin_str
+			outcome_case_body_label.text = story_str
+			outcome_case_source_label.text = ("SOURCE: %s" % source_url) if not source_url.is_empty() else ""
+			outcome_case_source_label.visible = not source_url.is_empty()
+
+		outcome_archive_button.visible = true
+		restart_encounter_button.text = "进入下一关 ▸" if not next_case.is_empty() else "全部通关 · 返回目录 ▸"
+	elif is_tutorial and is_victory:
 		var lesson_no: int = int(_current_tutorial_meta.get("lesson_number", 1))
 		var total_lessons: int = maxi(1, int(_current_tutorial_meta.get("total_lessons", 6)))
 		var next_id: String = str(_current_tutorial_meta.get("next_encounter_id", "")).strip_edges()
@@ -1917,9 +2293,13 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 		outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
 		outcome_stats_label.text = "用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp]
 		outcome_cli_badge.visible = is_victory and pure_cli_intact
+		outcome_cli_badge.text = "★ PURE CLI MASTER"
 
 		if in_campaign:
 			restart_encounter_button.text = "继续爬塔 · 领取奖励 ▸" if is_victory else "返回高塔结算 ▸"
+		elif has_puzzle:
+			outcome_archive_button.visible = true
+			restart_encounter_button.text = "重置本关再试 ▸"
 		elif is_tutorial:
 			restart_encounter_button.text = "重练本课 ▸"
 		else:
@@ -1931,7 +2311,6 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 
 	outcome_overlay.visible = true
 	restart_encounter_button.grab_focus()
-# ==================== HELPERS & STYLING ====================
 
 func _resolve_ref_to_oid(ref_arg: String) -> String:
 	var raw_refs: Variant = _last_snapshot.get("refs", [])
@@ -2035,10 +2414,59 @@ func _apply_fui_styling() -> void:
 	terminal_prompt_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 
 	matrix_legend_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
-	col_wd_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
-	col_idx_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
-	col_hd_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 
+	# Puzzle right-column panels (Open-source origin, Branch protections, Live trap diagnostics)
+	var origin_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0e161d"), Color(FuiThemeBuilder.ACCENT_SYSTEM, 0.45), 1, 10, 6)
+	origin_sb.border_width_left = 3
+	origin_sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+	puzzle_origin_panel.add_theme_stylebox_override("panel", origin_sb)
+	puzzle_origin_header_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	puzzle_origin_value_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+
+	var prot_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("181012"), Color(FuiThemeBuilder.ACCENT_DANGER, 0.55), 1, 10, 6)
+	prot_sb.border_width_left = 3
+	prot_sb.border_color = FuiThemeBuilder.ACCENT_DANGER
+	branch_protection_panel.add_theme_stylebox_override("panel", prot_sb)
+	branch_protection_header_label.add_theme_color_override("font_color", Color("ff808e"))
+
+	var trap_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("22110e"), FuiThemeBuilder.ACCENT_ACTION, 1, 10, 7)
+	trap_sb.border_width_left = 4
+	trap_sb.border_color = FuiThemeBuilder.ACCENT_DANGER
+	trap_alert_panel.add_theme_stylebox_override("panel", trap_sb)
+	trap_alert_title_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+	trap_alert_explanation_label.add_theme_color_override("font_color", Color("ffdcd0"))
+	trap_alert_fix_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	trap_undo_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION))
+	trap_undo_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("ff7338"), Color.WHITE))
+	trap_undo_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
+	trap_undo_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
+
+	# Bottom puzzle telemetry & actions styling
+	puzzle_steps_header_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	puzzle_steps_value_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+	puzzle_star_preview_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	puzzle_undo_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("111b22"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 8, 4))
+	puzzle_undo_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	puzzle_reset_left_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("19130f"), FuiThemeBuilder.ACCENT_ACTION, 1, 8, 4))
+	puzzle_reset_left_button.add_theme_color_override("font_color", Color("ffa37a"))
+
+	puzzle_briefing_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("111b22"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 8, 6))
+	puzzle_briefing_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	puzzle_reset_right_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("19130f"), FuiThemeBuilder.ACCENT_ACTION, 1, 8, 6))
+	puzzle_reset_right_button.add_theme_color_override("font_color", Color("ffa37a"))
+	puzzle_pty_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(FuiThemeBuilder.SURFACE_CARD, FuiThemeBuilder.BORDER_FOCUS, 1, 8, 6))
+	puzzle_pty_button.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+
+	var story_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0e151d"), Color(FuiThemeBuilder.ACCENT_SYSTEM, 0.48), 1, 14, 10)
+	story_sb.border_width_left = 3
+	story_sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+	outcome_case_story_panel.add_theme_stylebox_override("panel", story_sb)
+	outcome_case_header_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	outcome_case_origin_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+	outcome_case_body_label.add_theme_color_override("font_color", Color("cfd6e0"))
+	outcome_case_source_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	outcome_archive_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("111b22"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 12, 8))
+	outcome_archive_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 	# Interactive Live MissionGuideBar (above DagCanvas)
 	var guide_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0e151d"), Color("22303e"), 1, 12, 7)
 	guide_sb.border_width_left = 3
@@ -2435,7 +2863,7 @@ func _build_fallback_demo_snapshot() -> Dictionary:
 			{"path": "ui.ts", "in_head": true, "in_index": false, "in_workdir": true, "status": "modified", "added": 6, "removed": 1},
 			{"path": "router.ts", "in_head": true, "in_index": false, "in_workdir": true, "status": "clean", "added": 0, "removed": 0},
 			{"path": "config.toml", "in_head": true, "in_index": false, "in_workdir": true, "status": "clean", "added": 0, "removed": 0},
-			{"path": "debug.log", "in_head": false, "in_index": false, "in_workdir": true, "status": "ignored", "added": 0, "removed": 0},
+			{"path": "debug.log", "in_head": false, "in_index": false, "in_workdir": true, "status": "ignored", "ignored_rule": "*.log", "added": 0, "removed": 0},
 		],
 	}
 
@@ -2730,9 +3158,10 @@ func _apply_initial_battle_focus() -> void:
 		first_card.grab_focus()
 	elif end_turn_button != null and end_turn_button.is_visible_in_tree():
 		end_turn_button.grab_focus()
+	elif puzzle_briefing_button != null and puzzle_briefing_button.is_visible_in_tree():
+		puzzle_briefing_button.grab_focus()
 	else:
 		terminal_line_edit.grab_focus()
-
 
 func _on_mission_guide_toggled(toggled_on: bool) -> void:
 	_play_sfx(&"play_ui_click")
@@ -2741,10 +3170,25 @@ func _on_mission_guide_toggled(toggled_on: bool) -> void:
 
 
 func open_tutorial_briefing() -> TutorialBriefingModal:
-	if _current_tutorial_meta.is_empty():
+	var meta_to_show: Dictionary = _current_tutorial_meta
+	if meta_to_show.is_empty() and not _current_puzzle_meta.is_empty():
+		meta_to_show = {
+			"lesson_number": int(_current_puzzle_meta.get("order_in_chapter", 1)),
+			"total_lessons": 25,
+			"concept_badge": "CH.%02d-%02d // %s" % [
+				int(_current_puzzle_meta.get("chapter", 1)),
+				int(_current_puzzle_meta.get("order_in_chapter", 1)),
+				str(_current_puzzle_meta.get("open_source_origin", "OPEN SOURCE CASE")),
+			],
+			"concept_title": str(_last_battle_state.get("title", "本关原理与开源背景")),
+			"why_play_cards": str(_current_puzzle_meta.get("real_world_story", "")),
+			"command_explained": str(_last_battle_state.get("enemy_dialogue", "")),
+			"watch_for": "左侧五区实时展示冲突/工作区(橙)/暂存区(青)/HEAD(灰)/已忽略，中央展示实时提交 DAG；支持无限免费撤销与重置。",
+		}
+	if meta_to_show.is_empty():
 		return null
 	if _active_tutorial_briefing != null and is_instance_valid(_active_tutorial_briefing):
-		_active_tutorial_briefing.load_tutorial_data(_current_tutorial_meta)
+		_active_tutorial_briefing.load_tutorial_data(meta_to_show)
 		_active_tutorial_briefing.focus_default()
 		return _active_tutorial_briefing
 	var inst: Node = TUTORIAL_BRIEFING_SCENE.instantiate()
@@ -2752,7 +3196,7 @@ func open_tutorial_briefing() -> TutorialBriefingModal:
 		return null
 	var modal: TutorialBriefingModal = inst as TutorialBriefingModal
 	_active_tutorial_briefing = modal
-	modal.load_tutorial_data(_current_tutorial_meta)
+	modal.load_tutorial_data(meta_to_show)
 	modal.dismissed.connect(_on_tutorial_briefing_dismissed)
 	var stack: Node = _get_screen_stack()
 	if stack != null and stack.has_method(&"push_modal"):
@@ -2760,8 +3204,6 @@ func open_tutorial_briefing() -> TutorialBriefingModal:
 	else:
 		add_child(modal)
 	return modal
-
-
 func get_active_tutorial_briefing() -> TutorialBriefingModal:
 	return _active_tutorial_briefing if (_active_tutorial_briefing != null and is_instance_valid(_active_tutorial_briefing)) else null
 
@@ -2930,7 +3372,7 @@ func _collect_candidate_commit_oids(card: CardView) -> Array[String]:
 		var oid: String = str(c.get("oid", ""))
 		if oid.is_empty():
 			continue
-		var allow_head: bool = card.card_id == "cat_file_xray" or card.card_id == "revert"
+		var allow_head: bool = card.card_id == "cat_file_xray" or card.card_id == "revert" or card.card_id == "revert_merge"
 		if oid == head_oid and not allow_head and (raw_commits as Array).size() > 1:
 			continue
 		if targets.has("commit") or targets.has("dangling_commit"):
@@ -2946,13 +3388,18 @@ func _collect_candidate_commit_oids(card: CardView) -> Array[String]:
 	return out
 
 
-func _hit_test_file_row(global_pos: Vector2) -> String:
-	for path: String in _file_row_controls.keys():
-		var ctrl: Control = _file_row_controls[path]
+func _hit_test_file_bucket_row(global_pos: Vector2) -> Dictionary:
+	for entry: Dictionary in _file_bucket_rows:
+		var ctrl: Control = entry.get("panel") as Control
 		if ctrl != null and is_instance_valid(ctrl) and ctrl.is_visible_in_tree():
 			if ctrl.get_global_rect().has_point(global_pos):
-				return path
-	return ""
+				return entry
+	return {}
+
+
+func _hit_test_file_row(global_pos: Vector2) -> String:
+	var hit: Dictionary = _hit_test_file_bucket_row(global_pos)
+	return str(hit.get("path", ""))
 
 
 func _compute_center_drop_zone_rect() -> Rect2:
@@ -2977,65 +3424,252 @@ func _query_non_targeted_card_preview(card: CardView) -> Dictionary:
 	return {"valid": card.is_affordable, "reason": ""}
 
 
+func _is_bucket_row_valid_for_card(card_id: String, bucket_id: String, file_dict: Dictionary) -> bool:
+	if not _is_file_valid_for_card(card_id, file_dict):
+		return false
+	match card_id:
+		"restore_wd":
+			return bucket_id == "wd"
+		"restore_staged":
+			return bucket_id == "idx"
+		"rm_cached":
+			return bucket_id == "idx" or bucket_id == "head" or (bucket_id == "wd" and bool(file_dict.get("in_index", false)))
+		"add_patch":
+			return bucket_id == "wd" or bucket_id == "conflict"
+		"blame_lens":
+			return bucket_id == "head" or bool(file_dict.get("in_head", false))
+		_:
+			return bucket_id != "ignored"
+
+
 func _refresh_file_row_target_highlights() -> void:
 	var active_card: CardView = _dragging_card if _dragging_card != null else _pending_target_card
 	var file_mode: bool = active_card != null and is_instance_valid(active_card) and _card_requires_file_target(active_card)
-	for path: String in _file_row_controls.keys():
-		var ctrl: Control = _file_row_controls[path]
-		if ctrl == null or not is_instance_valid(ctrl) or not (ctrl is PanelContainer):
+	for entry: Dictionary in _file_bucket_rows:
+		var panel: PanelContainer = entry.get("panel") as PanelContainer
+		if panel == null or not is_instance_valid(panel):
 			continue
-		var fdict: Dictionary = _file_row_data.get(path, {})
-		var status: String = str(fdict.get("status", "clean"))
-		var is_valid_target: bool = file_mode and _is_file_valid_for_card(active_card.card_id, fdict)
-		var is_drag_hover: bool = file_mode and (path == _hovered_drag_file_path)
-		_apply_file_row_style(ctrl as PanelContainer, path, status, is_valid_target, is_drag_hover)
+		var path: String = str(entry.get("path", ""))
+		var bucket_id: String = str(entry.get("bucket", "head"))
+		var fdict: Dictionary = entry.get("file_dict", _file_row_data.get(path, {}))
+		var status: String = str(fdict.get("status", "clean")).to_lower()
+		var is_valid_target: bool = file_mode and _is_bucket_row_valid_for_card(active_card.card_id, bucket_id, fdict)
+		var is_drag_hover: bool = file_mode and (path == _hovered_drag_file_path) and (_hovered_drag_bucket.is_empty() or bucket_id == _hovered_drag_bucket)
+		_apply_file_row_style(panel, path, status, bucket_id, is_valid_target, is_drag_hover)
 
 
 func _apply_file_row_style(
 	panel: PanelContainer,
 	_path: String,
 	status: String,
+	bucket_id: String,
 	highlight_target: bool,
 	drag_hovered: bool
 ) -> Color:
 	var row_bg: Color = Color("11151b")
 	var row_border: Color = Color("1e242d")
 	var path_col: Color = Color("d9e0ea")
+	var left_bar_w: int = 1
+	var left_bar_col: Color = row_border
 
-	if status == "conflicted":
-		row_bg = Color("1b1114")
-		row_border = Color(FuiThemeBuilder.ACCENT_DANGER, 0.85)
-		path_col = Color("fff0f2")
-	elif status == "ignored":
-		row_bg = Color.TRANSPARENT
-		row_border = Color("191e26")
-		path_col = Color("4e5866")
-	elif status == "clean":
-		row_bg = Color.TRANSPARENT
-		row_border = Color.TRANSPARENT
-		path_col = Color("737e8f")
+	match bucket_id:
+		"conflict":
+			row_bg = Color("281016")
+			row_border = Color(FuiThemeBuilder.ACCENT_DANGER, 0.72)
+			path_col = Color("fff0f2")
+			left_bar_w = 3
+			left_bar_col = FuiThemeBuilder.ACCENT_DANGER
+		"wd":
+			row_bg = Color("22160f")
+			row_border = Color(FuiThemeBuilder.ACCENT_ACTION, 0.42)
+			path_col = Color("ffebe0")
+			left_bar_w = 2
+			left_bar_col = FuiThemeBuilder.ACCENT_ACTION
+		"idx":
+			row_bg = Color("0f1f26")
+			row_border = Color(FuiThemeBuilder.ACCENT_SYSTEM, 0.45)
+			path_col = Color("d8fbff")
+			left_bar_w = 2
+			left_bar_col = FuiThemeBuilder.ACCENT_SYSTEM
+		"ignored":
+			row_bg = Color("0c0e12")
+			row_border = Color("1b2029")
+			path_col = Color("525c6c")
+		_:
+			row_bg = Color("10141a")
+			row_border = Color("1a2029")
+			path_col = Color("8691a2")
 
 	var bw: int = 1
 	if highlight_target:
-		row_bg = Color("26150d") if drag_hovered else Color("1c120d")
+		row_bg = Color("2e190e") if drag_hovered else Color("24150e")
 		row_border = FuiThemeBuilder.ACCENT_ACTION
+		left_bar_col = FuiThemeBuilder.ACCENT_ACTION
+		left_bar_w = 4
 		path_col = Color.WHITE
 		bw = 2
 	elif drag_hovered:
 		row_bg = Color("201014")
 		row_border = FuiThemeBuilder.ACCENT_DANGER
+		left_bar_col = FuiThemeBuilder.ACCENT_DANGER
 		bw = 2
 
-	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(row_bg, row_border, bw, 6, 4)
-	if status == "conflicted" and not highlight_target:
-		sb.border_width_left = 3
-		sb.border_color = FuiThemeBuilder.ACCENT_DANGER
-	elif highlight_target:
-		sb.border_width_left = 4
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(row_bg, row_border, bw, 6, 3)
+	if left_bar_w > bw:
+		sb.border_width_left = left_bar_w
+		sb.border_color = left_bar_col
 	panel.add_theme_stylebox_override("panel", sb)
 	return path_col
 
 
+# ==================== PHASE 4: GITIGNORE MODAL, PUZZLE CONTROLS & TRAP DIAGNOSTICS ====================
+
+func open_gitignore_modal() -> GitignoreModal:
+	_play_sfx(&"play_ui_click")
+	if _active_gitignore_modal != null and is_instance_valid(_active_gitignore_modal):
+		_active_gitignore_modal.load_context(_get_current_gitignore_rules(), _get_snapshot_files_array())
+		_active_gitignore_modal.focus_default()
+		return _active_gitignore_modal
+	var inst: Node = GITIGNORE_MODAL_SCENE.instantiate()
+	if not (inst is GitignoreModal):
+		return null
+	var modal: GitignoreModal = inst as GitignoreModal
+	_active_gitignore_modal = modal
+	modal.load_context(_get_current_gitignore_rules(), _get_snapshot_files_array())
+	modal.rule_submitted.connect(_on_gitignore_rule_submitted)
+	modal.closed.connect(func() -> void:
+		_active_gitignore_modal = null
+		_apply_initial_battle_focus()
+	)
+	var stack: Node = _get_screen_stack()
+	if stack != null and stack.has_method(&"push_modal"):
+		stack.call("push_modal", modal, self)
+	else:
+		add_child(modal)
+	return modal
+
+
+func get_active_gitignore_modal() -> GitignoreModal:
+	return _active_gitignore_modal if (_active_gitignore_modal != null and is_instance_valid(_active_gitignore_modal)) else null
+
+
+func _on_gitignore_rule_submitted(pattern: String) -> void:
+	_active_gitignore_modal = null
+	var trimmed: String = pattern.strip_edges()
+	if trimmed.is_empty():
+		return
+	if _bridge != null and _bridge.has_method(&"append_gitignore_rule"):
+		_bridge.call("append_gitignore_rule", trimmed)
+	else:
+		pty_drawer.append_system_line("已写入 .gitignore 规则: %s（离线预览）" % trimmed)
+		show_action_toast("✓ 已写入 .gitignore 规则：%s" % trimmed, false)
+
+
+func _get_current_gitignore_rules() -> Array:
+	var rules_val: Variant = _last_battle_state.get("gitignore_rules", [])
+	return rules_val as Array if rules_val is Array else []
+
+
+func _get_snapshot_files_array() -> Array:
+	var files_val: Variant = _last_snapshot.get("files", [])
+	return files_val as Array if files_val is Array else []
+
+
+func _on_reset_puzzle_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	_cancel_pending_target_mode(false)
+	dag_canvas.clear_preview()
+	aiming_overlay.clear_aim()
+	outcome_overlay.visible = false
+	if _bridge != null and _bridge.has_method(&"reset_current_encounter"):
+		_bridge.call("reset_current_encounter")
+		show_action_toast("↻ 本关沙盒已重置为初始状态", false)
+	elif not _current_puzzle_meta.is_empty():
+		var enc_id: String = str(_last_battle_state.get("encounter_id", "")).strip_edges()
+		if not enc_id.is_empty() and _bridge != null and _bridge.has_method(&"start_puzzle_case"):
+			var base_dir: String = OS.get_user_data_dir().path_join("sandboxes")
+			var data_dir: String = ProjectSettings.globalize_path("res://data")
+			_bridge.call("start_puzzle_case", base_dir, data_dir, enc_id, bool(_last_battle_state.get("pure_cli_mode", false)))
+	else:
+		_on_restart_encounter_pressed()
+
+
+func _on_puzzle_briefing_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	open_tutorial_briefing()
+
+
+func _on_outcome_archive_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	outcome_overlay.visible = false
+	var director: Node = _get_game_director()
+	if director != null and director.has_method(&"open_puzzle_archive"):
+		director.call("open_puzzle_archive")
+	elif director != null and director.has_method(&"goto_title"):
+		director.call("goto_title")
+
+
+func _update_puzzle_right_column(state: Dictionary) -> void:
+	var origin_str: String = str(_current_puzzle_meta.get("open_source_origin", "")).strip_edges()
+	puzzle_origin_panel.visible = not origin_str.is_empty()
+	if not origin_str.is_empty():
+		puzzle_origin_value_label.text = origin_str
+
+	for child: Node in branch_protection_list_vbox.get_children():
+		child.queue_free()
+	var prot_val: Variant = _current_puzzle_meta.get("branch_protections", [])
+	var prot_arr: Array = prot_val if prot_val is Array else []
+	branch_protection_panel.visible = not prot_arr.is_empty()
+	for item: Variant in prot_arr:
+		var rule_txt: String = str(item).strip_edges()
+		if rule_txt.is_empty():
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 5)
+		var lock_lbl := Label.new()
+		lock_lbl.text = "▪"
+		lock_lbl.add_theme_font_size_override("font_size", 10)
+		lock_lbl.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+		row.add_child(lock_lbl)
+		var text_lbl := Label.new()
+		text_lbl.text = rule_txt
+		text_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text_lbl.add_theme_font_size_override("font_size", 10)
+		text_lbl.add_theme_color_override("font_color", Color("ffd4da"))
+		row.add_child(text_lbl)
+		branch_protection_list_vbox.add_child(row)
+
+	var trap_val: Variant = state.get("active_trap_alert", null)
+	if trap_val is Dictionary and not (trap_val as Dictionary).is_empty():
+		var trap: Dictionary = trap_val as Dictionary
+		var trap_title: String = str(trap.get("title", "经典陷阱")).strip_edges()
+		var trap_exp: String = str(trap.get("explanation", "")).strip_edges()
+		var trap_fix: String = str(trap.get("suggested_fix", "")).strip_edges()
+		trap_alert_panel.visible = true
+		trap_alert_title_label.text = "⚠ 踩坑诊断：%s" % trap_title
+		trap_alert_explanation_label.text = trap_exp
+		trap_alert_fix_label.text = ("建议修复：%s" % trap_fix) if not trap_fix.is_empty() else ""
+		trap_alert_fix_label.visible = not trap_fix.is_empty()
+	else:
+		trap_alert_panel.visible = false
+
+
+static func _compute_star_rating(steps_taken: int, par_steps: int) -> int:
+	if steps_taken <= par_steps:
+		return 3
+	if steps_taken <= par_steps + 2:
+		return 2
+	return 1
+
+
+static func _format_stars(stars: int) -> String:
+	var clamped: int = clampi(stars, 1, 3)
+	if clamped == 3:
+		return "★★★"
+	if clamped == 2:
+		return "★★☆"
+	return "★☆☆"
 func _refresh_mission_guidance() -> void:
 	if _pending_target_card != null and is_instance_valid(_pending_target_card):
 		return

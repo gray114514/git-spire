@@ -1,0 +1,128 @@
+[meta]
+id = "ch4_04_linux_bisect_first_parent"
+act = 4
+floor = 4
+kind = "elite"
+title = "4-4 · Linux 主干二分法（git bisect --first-parent）"
+enemy_name = "内核回归 · 调度器时间片归零"
+enemy_dialogue = "8 次主干迭代里合入了 6 个功能 PR，其中某个 PR 悄悄把内核调度器 `scheduler.ts` 的 `QUANTUM` 改成了致命的 `0`！支线内部藏着未编译通过的中间碎片，用【主干二分探针 --first-parent】只沿主干合并节点折半锁定罪魁 PR，再用【逆转合并 -m 1】安全止血！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "bisect_first_parent",
+    "blame_lens",
+    "revert_merge",
+    "revert",
+]
+starting_relics = [
+    "bisect_automator",
+]
+
+[tutorial]
+lesson_number = 22
+total_lessons = 25
+next_encounter_id = "ch4_05_worktree_hotfix"
+concept_badge = "CH4 · 22/25 // BISECT --FIRST-PARENT"
+concept_title = "大仓库排查回归的终极技巧：--first-parent"
+why_play_cards = "在拥有成百上千条支线提交的仓库里，普通 `git bisect` 会一头扎进支线里压根编不过去的中间 WIP 提交！\nGit 2.29 正式支持 `git bisect start --first-parent`：只沿着 `main` 第一父链（一个个完整通过 CI 的合并节点）折半排查，定位精度锁定到「哪一个 PR 引入了故障」，然后一句 `git revert -m 1` 即可整包安全回滚！"
+command_explained = "① 点击【主干二分探针】（或【溯源透镜 git blame】点 `scheduler.ts` 速查）定位引入 `QUANTUM = 0` 的合并提交 `Merge branch 'pr-3-sched'`；② 若启动了二分，在右侧二分面板或终端标记好坏并执行 `git bisect reset` 回到 `main`；③ 使用【逆转合并 -m 1】点选 `Merge branch 'pr-3-sched'`（或用【安全逆转】点选具体故障提交），把 `QUANTUM` 安全恢复为 `10`！"
+watch_for = "观察 DAG 上一串漂亮的 `--no-ff` 合并气泡：`--first-parent` 直接跨过气泡里的碎片，仅在主干脊梁上 3 步就揪出罪魁合并节点！"
+
+[puzzle]
+chapter = 4
+order_in_chapter = 4
+next_case_id = "ch4_05_worktree_hotfix"
+par_steps = 3
+tool_mode = true
+open_source_origin = "Git 2.29 & Linux 内核回归定位工作流 (2020)"
+real_world_story = "Linux 内核每个合并窗口都会合入超过 1 万条提交。为了防止 `git bisect` 落入开发者分支内部未完成编译的中间态，内核维护者长期呼吁支持 `--first-parent`，最终于 2020 年在 Git 2.29 成为官方内置参数，大幅缩短了生产级回归的定位耗时。"
+source_url = "https://git-scm.com/docs/git-bisect#_options"
+branch_protections = [
+    "必须结束 bisect 并停留于 main 分支",
+    "严禁改写历史：通过追加安全逆转提交使 main >= 9 条主干提交",
+    "scheduler.ts 必须恢复健康的 QUANTUM = 10",
+]
+trap_rules = []
+concepts = ["git bisect --first-parent", "git revert -m 1", "Regression Triage"]
+
+[repos.yours]
+init_script = '''
+write scheduler.ts "export const QUANTUM = 10;\nexport const mode = \"fair\";\n"
+git add .
+git commit -m "chore: kernel scheduler baseline"
+write timer.ts "export const tickHz = 1000;\n"
+git add .
+git commit -m "chore: configure 1000Hz timer"
+git switch -c pr-1-io
+write io_wip.ts "export const ioDraft = true;\n"
+git add .
+git commit -m "wip: draft io queue"
+write io.ts "export const ioUring = true;\n"
+git add .
+git commit -m "feat(io): enable io_uring"
+git switch main
+git merge --no-ff -m "Merge branch 'pr-1-io'" pr-1-io
+git switch -c pr-2-net
+write net.ts "export const zeroCopy = true;\n"
+git add .
+git commit -m "feat(net): add zero-copy socket"
+git switch main
+git merge --no-ff -m "Merge branch 'pr-2-net'" pr-2-net
+git switch -c pr-3-sched
+write sched_note.ts "export const tuning = \"aggressive\";\n"
+git add .
+git commit -m "wip: aggressive scheduler experiment"
+write scheduler.ts "export const QUANTUM = 0;\nexport const mode = \"broken\";\n"
+git add .
+git commit -m "perf(sched): zero-quantum tuning regression"
+git switch main
+git merge --no-ff -m "Merge branch 'pr-3-sched'" pr-3-sched
+git switch -c pr-4-mem
+write mem.ts "export const hugePages = true;\n"
+git add .
+git commit -m "feat(mem): transparent huge pages"
+git switch main
+git merge --no-ff -m "Merge branch 'pr-4-mem'" pr-4-mem
+git switch -c pr-5-vfs
+write vfs.ts "export const dcacheFast = true;\n"
+git add .
+git commit -m "feat(vfs): speed up dcache lookup"
+git switch main
+git merge --no-ff -m "Merge branch 'pr-5-vfs'" pr-5-vfs
+git switch -c pr-6-trace
+write trace.ts "export const ebpfTrace = true;\n"
+git add .
+git commit -m "feat(trace): attach ebpf probes"
+git switch main
+git merge --no-ff -m "Merge branch 'pr-6-trace'" pr-6-trace
+'''
+
+[[win_conditions]]
+label = "已退出二分状态并位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "scheduler.ts 已安全恢复 QUANTUM = 10"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "scheduler.ts"
+substring = "QUANTUM = 10"
+
+[[win_conditions]]
+label = "main 已通过安全逆转追加修复提交（第一父链 >= 9 条）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 9
+
+[[win_conditions]]
+label = "工作区干净且无未结束操作"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

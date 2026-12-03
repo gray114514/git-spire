@@ -22,6 +22,7 @@ var _available_ap: int = 3
 var _hovered_card_id: int = -1
 var _dragging_card_id: int = -1
 var _selected_card_id: int = -1
+var _tool_dock_mode: bool = false
 var _recommended_card_id: String = ""
 var _layout_tween: Tween = null
 var _layout_activity: bool = false
@@ -54,11 +55,13 @@ func sync_hand(hand_list: Array, available_ap: int, animate: bool = true) -> voi
 
 		if _cards_by_id.has(inst_id):
 			var existing: CardView = _cards_by_id[inst_id]
+			existing.set_tool_dock_mode(_tool_dock_mode)
 			existing.setup(card_dict, _available_ap)
 		else:
 			var card := CardView.new()
 			card.name = "Card_%d" % inst_id
 			add_child(card)
+			card.set_tool_dock_mode(_tool_dock_mode)
 			card.setup(card_dict, _available_ap)
 			card.drag_started.connect(_on_card_drag_started)
 			card.drag_moved.connect(_on_card_drag_moved)
@@ -108,6 +111,17 @@ func set_available_ap(available_ap: int) -> void:
 			_cards_by_id[cid].set_available_ap(available_ap)
 
 
+
+func set_tool_dock_mode(enabled: bool) -> void:
+	if _tool_dock_mode != enabled:
+		_tool_dock_mode = enabled
+		for cid: int in _ordered_ids:
+			if _cards_by_id.has(cid):
+				_cards_by_id[cid].set_tool_dock_mode(enabled)
+		_layout_cards(is_inside_tree())
+
+func is_tool_dock_mode() -> bool:
+	return _tool_dock_mode
 func set_selected_card(instance_id: int) -> void:
 	_selected_card_id = instance_id
 	for cid: int in _ordered_ids:
@@ -170,10 +184,15 @@ func _layout_cards(animate: bool) -> void:
 
 	# Scale cards cleanly to fit both available height and width without ever overflowing parent rect.
 	var height_scale: float = clampf((avail_h - 8.0) / CardView.CARD_HEIGHT, 0.52, 1.0)
+	if _tool_dock_mode and count >= 6:
+		# Wide persistent tool dock: shrink scale smoothly so up to 10 tools sit cleanly side-by-side.
+		var fit_w_scale: float = (avail_w - 16.0 - float(count - 1) * 6.0) / (float(count) * CardView.CARD_WIDTH)
+		height_scale = minf(height_scale, clampf(fit_w_scale, 0.50, 1.0))
 	var card_w: float = CardView.CARD_WIDTH * height_scale
 	var card_h: float = CardView.CARD_HEIGHT * height_scale
 
-	var step_x: float = card_w + CARD_GAP_IDEAL * height_scale
+	var ideal_gap: float = (8.0 if _tool_dock_mode else CARD_GAP_IDEAL) * height_scale
+	var step_x: float = card_w + ideal_gap
 	var max_total_w: float = maxf(card_w, avail_w - 16.0)
 	if count > 1:
 		var needed_w: float = card_w + float(count - 1) * step_x
@@ -182,8 +201,7 @@ func _layout_cards(animate: bool) -> void:
 
 	var total_span_w: float = card_w + float(maxi(0, count - 1)) * step_x
 	var start_x: float = (avail_w - total_span_w) * 0.5
-	var base_y: float = maxf(4.0, avail_h - card_h - 4.0)
-
+	var base_y: float = maxf(4.0, (avail_h - card_h) * 0.5) if _tool_dock_mode else maxf(4.0, avail_h - card_h - 4.0)
 	_kill_layout_tween()
 	var tw: Tween = null
 	if animate:
@@ -207,22 +225,23 @@ func _layout_cards(animate: bool) -> void:
 		var is_active: bool = (cid == _dragging_card_id or cid == _selected_card_id)
 		var is_hov: bool = (cid == _hovered_card_id)
 
-		# Symmetrical gentle fan tilt (<= 3.5 deg), straightened cleanly when hovered/active.
-		var target_rot_deg: float = 0.0 if (is_active or is_hov) else (norm * MAX_FAN_DEG)
-		var arc_drop: float = absf(norm) * 5.0 * height_scale
+		# Straight tool dock in puzzle mode (0 deg); gentle <= 3.5 deg fan in roguelike deck mode.
+		var target_rot_deg: float = 0.0 if (_tool_dock_mode or is_active or is_hov) else (norm * MAX_FAN_DEG)
+		var arc_drop: float = 0.0 if _tool_dock_mode else (absf(norm) * 5.0 * height_scale)
 		var lift: float = 0.0
 		if is_active:
-			lift = minf(base_y, 18.0 * height_scale)
+			lift = minf(base_y, 14.0 * height_scale)
 		elif is_hov:
-			lift = minf(base_y, 10.0 * height_scale)
+			lift = minf(base_y, 8.0 * height_scale)
 
-		# Position accounts for visual scale around pivot_offset_ratio (0.5, 0.85) so card never exits bounds.
-		var target_scale_f: float = height_scale * (1.03 if (is_active or is_hov) else 1.0)
+		# Position accounts for visual scale around pivot_offset (center) so card never exits bounds.
+		var hover_boost: float = 1.03 if (is_active or is_hov) else 1.0
+		var target_scale_f: float = height_scale * hover_boost
 		var card_unscaled_w: float = CardView.CARD_WIDTH
 		var card_unscaled_h: float = CardView.CARD_HEIGHT
 		card.size = Vector2(card_unscaled_w, card_unscaled_h)
+		card.pivot_offset_ratio = Vector2(0.5, 0.5)
 		card.pivot_offset = Vector2(card_unscaled_w * 0.5, card_unscaled_h * 0.5)
-
 		var target_center_x: float = start_x + float(i) * step_x + card_w * 0.5
 		var target_center_y: float = base_y + arc_drop - lift + card_h * 0.5
 		# Clamp center strictly within CardHand rect so rotated/scaled card never triggers overflow.

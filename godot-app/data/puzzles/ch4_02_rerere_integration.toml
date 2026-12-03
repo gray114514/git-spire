@@ -1,0 +1,92 @@
+[meta]
+id = "ch4_02_rerere_integration"
+act = 4
+floor = 2
+kind = "normal"
+title = "4-2 · Junio Hamano 的冲突记忆（git rerere）"
+enemy_name = "集成主干 · 重复冲突既视感"
+enemy_dialogue = "Git 维护者 Junio Hamano 每天都要把上百条主题分支反复重建合并到集成测试分支，靠的就是 `rerere.enabled = true`（Reuse Recorded Resolution）！现在 `topic/ort` 连续改动了与 `main` 冲突的 `schema.ts`——用变基 + 冲突解决体验 Git 记住你的解法的威力！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "rebase",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    "rerere",
+]
+
+[tutorial]
+lesson_number = 20
+total_lessons = 25
+next_encounter_id = "ch4_03_reflog_time_machine"
+concept_badge = "CH4 · 20/25 // GIT RERERE"
+concept_title = "永远别把同一个冲突解两遍：Reuse Recorded Resolution"
+why_play_cards = "长周期特性分支在反复 rebase 或集成测试时，常常一次次撞上完全一样的冲突！一旦开启 `git config --global rerere.enabled true`，Git 会把每次冲突前后的指纹存入 `.git/rr-cache`。下次再遇到相同冲突块时，Git 会直接套用你上次的解决方案！"
+command_explained = "① 本关已预置 `rerere.enabled = true`；点击【变基 rebase】指向 `main`，撞上 `schema.ts` 冲突；② 打开左侧红色冲突文件解决并暂存（同时保留 `STRICT = true` 与 `AUDITED = true`），观察终端打印 `Recorded resolution for 'schema.ts'`；③ 点击自动出现的【继续变基】完成线性重放！"
+watch_for = "留意终端输出中的 `Recorded preimage` / `Recorded resolution` 字样——这意味着 `.git/rr-cache` 已永久记下本次冲突解法；哪怕未来撤销重试或重新变基，Git 都会自动瞬间套用！"
+
+[puzzle]
+chapter = 4
+order_in_chapter = 2
+next_case_id = "ch4_03_reflog_time_machine"
+par_steps = 2
+tool_mode = true
+open_source_origin = "Git 核心仓库 — Junio C Hamano 的 next/seen 每日集成流程 (2006)"
+real_world_story = "Git 首席维护者 Junio Hamano 每天需要把数十条处于评审期的主题分支重新合并进 `next` 和 `seen` 集成测试分支。为了不必每天重复手工解决同样的冲突，他推动并打磨了 `git rerere`，使其成为大型多分支团队维护长周期分支的秘密武器。"
+source_url = "https://git-scm.com/docs/git-rerere"
+branch_protections = [
+    "topic/ort 必须线性变基至 main 且工作区干净无冲突",
+    "schema.ts 必须同时保留 topic/ort 的 STRICT = true 与 main 的 AUDITED = true",
+]
+trap_rules = []
+concepts = ["git rerere", "rr-cache", "Integration Branches"]
+
+[repos.yours]
+init_script = '''
+git config rerere.enabled true
+write schema.ts "export const SCHEMA_VER = 1;\nexport const STRICT = false;\n"
+git add .
+git commit -m "chore: schema v1 baseline"
+git switch -c topic/ort
+write schema.ts "export const SCHEMA_VER = 2;\nexport const STRICT = false;\n"
+git add .
+git commit -m "feat(ort): bump schema version to 2"
+write schema.ts "export const SCHEMA_VER = 2;\nexport const STRICT = true;\n"
+git add .
+git commit -m "feat(ort): enable strict validation"
+git switch main
+write schema.ts "export const SCHEMA_VER = 1;\nexport const STRICT = false;\nexport const AUDITED = true;\n"
+git add .
+git commit -m "hotfix: mark schema audited on main"
+git switch topic/ort
+'''
+
+[[win_conditions]]
+label = "topic/ort 线性变基至 main 且工作区干净无冲突"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "topic/ort"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "schema.ts 保留特性分支的 STRICT = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "schema.ts"
+substring = "STRICT = true"
+
+[[win_conditions]]
+label = "schema.ts 保留主干的 AUDITED = true"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "schema.ts"
+substring = "AUDITED = true"

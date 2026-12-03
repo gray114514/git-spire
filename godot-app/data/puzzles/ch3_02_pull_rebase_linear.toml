@@ -1,0 +1,101 @@
+[meta]
+id = "ch3_02_pull_rebase_linear"
+act = 3
+floor = 2
+kind = "normal"
+title = "3-2 · 拒绝无意义菱形合并（pull --rebase）"
+enemy_name = "分支保护 · 强制线性历史"
+enemy_dialogue = "你和队友同时在 main 写下了各自的新文件（互不冲突），但仓库开启了 GitHub「Require linear history」分支保护！如果直接 `git pull` 会造出一颗丑陋的菱形合并节点——改用【线性拉取 pull --rebase】，把你的本地提交优雅叠放到 origin/main 顶端！"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "pull_rebase",
+    "pull_merge",
+    "fetch",
+    "rebase",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 13
+total_lessons = 25
+next_encounter_id = "ch3_03_force_with_lease_race"
+concept_badge = "CH3 · 13/25 // PULL --REBASE"
+concept_title = "为什么大厂团队普遍配置 pull.rebase = true？"
+why_play_cards = "当你本地写了 1 条尚未推送的小提交，同时远端 origin/main 前进了 1 步，普通的 `git pull`（默认 merge）会产生一条毫无信息量的 `Merge branch 'main' of origin` 菱形节点，把提交图搞成乱麻！`git pull --rebase` 则会把你未推送的本地提交重新嫁接到远端最新提交之上，历史笔直如尺。"
+command_explained = "git pull --rebase origin main —— 一步完成 fetch + 将本地 main 独有提交重放到 origin/main 之上（等价于先 fetch 再 rebase origin/main）。"
+watch_for = "可以试着先点【拉取合并 pull】观察它如何造出菱形合并节点导致线性规则不通过，再点免费撤销（Undo），换用【线性拉取 pull --rebase】看本地提交瞬间被搬到 origin/main 头顶成一条直线！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 2
+next_case_id = "ch3_03_force_with_lease_race"
+par_steps = 1
+tool_mode = true
+open_source_origin = "Git 2.27 pull.rebase 警告 & GitHub Require Linear History"
+real_world_story = "由于默认的 pull merge 制造了海量毫无意义的「fox-trot merge」污染开源历史，Git 2.27 开始在未配置策略时强制警告开发者明确选择 merge、rebase 或 ff-only。Rust、Chromium、GitHub 等大量仓库更直接启用了 Require Linear History 分支保护。"
+source_url = "https://git-scm.com/docs/git-pull"
+branch_protections = [
+    "GitHub 分支保护：Require linear history（禁止在 main 产生合并提交）",
+    "本地 main 必须成为 origin/main 的严格线性后代",
+]
+trap_rules = []
+concepts = ["git pull --rebase", "Linear History", "pull.rebase"]
+
+[repos.origin]
+init_script = '''
+write core.ts "export const ready = true;\n"
+git add .
+git commit -m "chore: init core"
+'''
+post_clone_script = '''
+write ci.yaml "run: npm test\n"
+git add .
+git commit -m "ci(teammate): add github actions workflow"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch main
+write docs.md "# Local API Guide\n"
+git add .
+git commit -m "docs: add local API guide"
+'''
+
+[[win_conditions]]
+label = "已拉取远端 origin/main 最新提交"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/remotes/origin/main"
+remote_repo = "origin"
+remote_ref = "refs/heads/main"
+
+[[win_conditions]]
+label = "main 严格线性派生自 origin/main（零合并节点）"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "main"
+ancestor = "refs/remotes/origin/main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "保留了本地 docs.md 改动"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "docs.md"
+substring = "Local API Guide"
+
+[[win_conditions]]
+label = "保留了队友的 ci.yaml 改动"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "ci.yaml"
+substring = "npm test"

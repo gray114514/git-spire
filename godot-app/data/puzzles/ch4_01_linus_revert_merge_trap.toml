@@ -1,0 +1,98 @@
+[meta]
+id = "ch4_01_linus_revert_merge_trap"
+act = 4
+floor = 1
+kind = "boss"
+title = "4-1 · Linus 名言：逆转合并的幽灵陷阱（Revert the Revert）"
+enemy_name = "开源史名案 · 代码无声蒸发"
+enemy_dialogue = "当年 Linux 内核邮件列表震撼世界的经典惨案！`feat/payment` 曾合入 `main`（M），因网关故障被 `git revert -m 1` 撤回（W）；现在开发者在 `feat/payment` 上修好了 Bug（C）。如果你天真地直接再 merge 一次 `feat/payment`，核心支付引擎 `engine.ts` 会零冲突、零警告地凭空蒸发！你能破解这个陷阱吗？"
+par_turns = 2
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "merge_no_ff",
+    "revert",
+    "revert_merge",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 19
+total_lessons = 25
+next_encounter_id = "ch4_02_rerere_integration"
+concept_badge = "CH4 · 19/25 // REVERT THE REVERT"
+concept_title = "Linus Torvalds (2008)：为什么 Revert 一个 Merge 后，无法直接再次 Merge？"
+why_play_cards = "当 `feat/payment` 曾被合入 `main`（提交 M），`git revert -m 1 M`（提交 W）只是在代码内容上做了一次「删除 engine.ts 与 gateway.ts」的新提交，却不会擦除历史图里「A、B 早已合入 main」的拓扑事实！\n之后你再执行 `git merge feat/payment`，三方合并会以 B 为共同祖先：W 删掉了 engine.ts，而 C 没动 engine.ts——于是 Git 判定「既然 main 主动删了它，我就顺从保留删除」——engine.ts 就这样悄无声息地蒸发了！"
+command_explained = "① 先大胆试一次【保留分叉合流】指向 `feat/payment`，亲眼看着 `engine.ts` 零报错消失并触发经典陷阱诊断！② 点免费撤销（Undo）；③ 用【安全逆转 git revert】点选 `main` 上的那条 `Revert \"Merge branch 'feat/payment'\"` 提交（逆转这次逆转，重新迎回 A 与 B！）；④ 再用【保留分叉合流】合并 `feat/payment`，完美同时获得核心引擎 A 与新修复 C！"
+watch_for = "看左侧文件列表：若直接 merge，只有 `gateway_fix.ts` 进来了，`engine.ts` 和 `gateway.ts` 彻底不见踪影；先对 W 执行「Revert the Revert」再 merge，三个文件齐整整全部归位！"
+
+[puzzle]
+chapter = 4
+order_in_chapter = 1
+next_case_id = "ch4_02_rerere_integration"
+par_steps = 2
+tool_mode = true
+open_source_origin = "Linux 内核 — Linus Torvalds《How to revert a faulty merge》(2008)"
+real_world_story = "2008 年 Linus Torvalds 专门为 Git 仓库写下著名的长文 `howto/revert-a-faulty-merge.txt`：撤销一条合并提交只撤销了数据，没有撤销合并历史。日后想重新合入该特性分支，必须先「Revert the Revert（逆转那条逆转提交）」，否则之前分支的所有代码都会在静默中被吞噬！"
+source_url = "https://github.com/git/git/blob/master/Documentation/howto/revert-a-faulty-merge.txt"
+branch_protections = [
+    "feat/payment 的最新修复必须合入 main",
+    "绝不允许核心模块 engine.ts 在再次合并中静默丢失",
+    "main 必须同时包含 engine.ts（core-v1）与 gateway_fix.ts（circuitBreaker）",
+]
+trap_rules = [
+    "revert_merge_vanished_code",
+]
+concepts = ["git revert -m 1", "Revert the Revert", "Merge-Base Semantics"]
+
+[repos.yours]
+init_script = '''
+write app.ts "export const service = \"payments\";\n"
+git add .
+git commit -m "chore: init payments service"
+git switch -c feat/payment
+write engine.ts "export const paymentEngine = \"core-v1\";\n"
+git add .
+git commit -m "feat(A): add core payment engine"
+write gateway.ts "export const gateway = \"v1-initial\";\n"
+git add .
+git commit -m "feat(B): add payment gateway"
+git switch main
+git merge --no-ff -m "Merge branch 'feat/payment'" feat/payment
+git revert -m 1 --no-edit HEAD
+git switch feat/payment
+write gateway_fix.ts "export const circuitBreaker = true;\n"
+git add .
+git commit -m "fix(C): add gateway circuit breaker"
+git switch main
+'''
+
+[[win_conditions]]
+label = "feat/payment 已重新合入 main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "feat/payment"
+descendant = "main"
+
+[[win_conditions]]
+label = "核心支付引擎 engine.ts 完好存在（未被静默吞噬！）"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "engine.ts"
+substring = "core-v1"
+
+[[win_conditions]]
+label = "最新修复 gateway_fix.ts 已合入 main"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "gateway_fix.ts"
+substring = "circuitBreaker = true"
+
+[[win_conditions]]
+label = "工作区干净且无冲突"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

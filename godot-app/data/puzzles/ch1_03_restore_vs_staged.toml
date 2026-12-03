@@ -1,0 +1,93 @@
+[meta]
+id = "ch1_03_restore_vs_staged"
+act = 1
+floor = 3
+kind = "normal"
+title = "1-3 · 精准撤回：restore vs restore --staged"
+enemy_name = "三区手术 · 双区误操作"
+enemy_dialogue = "现场一片混乱：工作区里的 config.ts 被改成了危险的 timeout = -999，暂存区里又误放了含密钥的 .env，只有 auth.ts 才是本次真正要提交的好代码！分清两个区域的撤回命令，只把 auth.ts 干净提交！"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "restore_wd",
+    "restore_staged",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 3
+total_lessons = 25
+next_encounter_id = "ch1_04_gitignore_trap"
+concept_badge = "CH1 · 03/25 // GIT RESTORE"
+concept_title = "撤销工作区改动 vs 撤出暂存区：一字之差天壤之别"
+why_play_cards = "Git 2.23 引入了更语义化的 git restore 来取代令人困惑的 git checkout / git reset 撤销用法：不带参数修改「工作区」，带 --staged 只撤回「暂存区」而不删硬盘文件。"
+command_explained = "① git restore config.ts —— 抛弃工作区错误改动，恢复为 HEAD 里的 timeout = 3000；② git restore --staged .env —— 仅把 .env 踢出暂存区，本地密钥文件保留在磁盘；③ git commit —— 仅提交干净的 auth.ts。"
+watch_for = "先选【回滚工作区】点左侧橙区的 config.ts，再选【撤出暂存】点青区的 .env（观察它移回工作区而非被删除），最后点击【固化快照】把 auth.ts 收入历史！"
+
+[puzzle]
+chapter = 1
+order_in_chapter = 3
+next_case_id = "ch1_04_gitignore_trap"
+par_steps = 3
+tool_mode = true
+open_source_origin = "Git 2.23 命令拆分 — Nguyễn Thái Ngọc Duy (2019)"
+real_world_story = "多年来无数新人被 git checkout 既能切分支又能丢弃文件修改的双重身份坑惨。2019 年 Git 2.23 社区正式将它拆分为专管分支的 git switch 与专管文件还原的 git restore，并用 --staged / --worktree 显式标明作用区域。"
+source_url = "https://git-scm.com/docs/git-restore"
+branch_protections = [
+    "禁止提交 .env 密钥文件进入历史",
+    "config.ts 必须恢复健康的 timeout = 3000",
+    "auth.ts 必须固化到 main 分支新提交中",
+]
+trap_rules = []
+concepts = ["git restore", "git restore --staged", "Staging Hygiene"]
+
+[repos.yours]
+init_script = '''
+write config.ts "export const timeout = 3000;\n"
+write auth.ts "export const authMode = \"basic\";\n"
+git add .
+git commit -m "chore: init config and auth"
+write config.ts "export const timeout = -999; // broken!\n"
+write auth.ts "export const authMode = \"oauth2-pkce\";\n"
+write .env "STRIPE_SECRET=sk_live_do_not_commit\n"
+git add auth.ts .env
+'''
+
+[[win_conditions]]
+label = "config.ts 已撤销错误改动并恢复 timeout = 3000"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "config.ts"
+substring = "timeout = 3000"
+
+[[win_conditions]]
+label = "config.ts 在工作区保持干净"
+[win_conditions.check]
+type = "file_clean"
+repo = "yours"
+path = "config.ts"
+
+[[win_conditions]]
+label = ".env 已撤出暂存区（未进入索引与提交）"
+[win_conditions.check]
+type = "file_not_in_index"
+repo = "yours"
+path = ".env"
+
+[[win_conditions]]
+label = "auth.ts 已干净提交到 main（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "auth.ts 处于已提交干净状态"
+[win_conditions.check]
+type = "file_clean"
+repo = "yours"
+path = "auth.ts"

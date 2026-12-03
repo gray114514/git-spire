@@ -18,6 +18,7 @@ const TWEEN_DURATION: float = 0.25
 const COL_BG_GRID := Color(1.0, 1.0, 1.0, 0.028)
 const COL_GRID_CROSS := Color(1.0, 1.0, 1.0, 0.10)
 const COL_RAIL_REMOTE := Color(1.0, 0.231, 0.306, 0.28)
+const COL_RAIL_UPSTREAM := Color(0.212, 0.761, 0.812, 0.34)
 const COL_RAIL_MAIN := Color(1.0, 1.0, 1.0, 0.11)
 const COL_RAIL_ACTIVE := Color(1.0, 1.0, 1.0, 0.16)
 const COL_RAIL_REFLOG := Color(1.0, 1.0, 1.0, 0.06)
@@ -26,16 +27,20 @@ const COL_EDGE_BASE := Color("4e5866")
 const COL_EDGE_MAIN := Color("cfd6e0")
 const COL_EDGE_ACTIVE := Color("eef2f6")
 const COL_EDGE_REMOTE := Color("ff3b4e")
+const COL_EDGE_UPSTREAM := Color("36c2cf")
+const COL_EDGE_MERGE_FAN := Color("9aa5b4")
 const COL_EDGE_GHOST := Color("363f4d")
 
 const COL_NODE_FILL := Color("12161d")
 const COL_NODE_OLD_FILL := Color("0d1015")
 const COL_NODE_REMOTE_FILL := Color("1c0d11")
+const COL_NODE_UPSTREAM_FILL := Color("0d1c22")
 const COL_NODE_HEAD_FILL := Color("eef2f6")
 const COL_NODE_GHOST_FILL := Color("0b0d10")
 
 const COL_TAG_BG := Color("181e27")
 const COL_TAG_REMOTE_BG := Color("ff3b4e")
+const COL_TAG_UPSTREAM_BG := Color("36c2cf")
 const COL_TAG_HEAD_BG := Color("ff5e1a")
 
 const COL_PREVIEW_FILL := Color("17110d")
@@ -47,6 +52,7 @@ var _commits: Array[Dictionary] = []
 var _commits_by_oid: Dictionary[String, Dictionary] = {}
 var _refs_by_oid: Dictionary[String, Array] = {}
 var _remote_oids: Dictionary[String, bool] = {}
+var _upstream_oids: Dictionary[String, bool] = {}
 var _lane_labels: Array[String] = []
 var _head_commit_oid: String = ""
 var _head_branch_name: String = ""
@@ -112,6 +118,7 @@ func apply_snapshot(snapshot: Dictionary) -> void:
 	_commits_by_oid.clear()
 	_refs_by_oid.clear()
 	_remote_oids.clear()
+	_upstream_oids.clear()
 	_lane_labels.clear()
 	_lane_y_logical.clear()
 
@@ -146,8 +153,12 @@ func apply_snapshot(snapshot: Dictionary) -> void:
 				var bucket: Array = _refs_by_oid[oid]
 				bucket.append(r)
 				var kind: String = str(r.get("kind", ""))
+				var short_name: String = str(r.get("short_name", ""))
 				if kind == "remote_branch":
-					_remote_oids[oid] = true
+					if short_name.begins_with("upstream/"):
+						_upstream_oids[oid] = true
+					else:
+						_remote_oids[oid] = true
 
 	var raw_commits: Variant = snapshot.get("commits", [])
 	var max_lane: int = maxi(0, _lane_labels.size() - 1)
@@ -749,6 +760,7 @@ func _draw_swimlanes(rect: Rect2, font: Font, font_size: int) -> void:
 		var ly: float = _lane_y_logical[i] if i < _lane_y_logical.size() else (130.0 + float(i) * 104.0)
 		var cy: float = _to_canvas(Vector2(0.0, ly)).y
 
+		var is_upstream: bool = label_text.begins_with("upstream/")
 		var is_remote: bool = label_text.begins_with("origin/")
 		var is_reflog: bool = label_text == "reflog"
 		var is_active: bool = (not _head_branch_name.is_empty() and label_text == _head_branch_name)
@@ -760,7 +772,13 @@ func _draw_swimlanes(rect: Rect2, font: Font, font_size: int) -> void:
 		var dash_len: float = 4.0
 		var gap_len: float = 4.0
 
-		if is_remote:
+		if is_upstream:
+			text_col = FuiThemeBuilder.ACCENT_SYSTEM
+			rail_col = COL_RAIL_UPSTREAM
+			dashed = true
+			dash_len = 5.0
+			gap_len = 4.0
+		elif is_remote:
 			text_col = FuiThemeBuilder.ACCENT_DANGER
 			rail_col = COL_RAIL_REMOTE
 			dashed = true
@@ -810,35 +828,43 @@ func _draw_edges() -> void:
 		var is_dangling: bool = bool(c.get("is_dangling", false))
 		var child_lane: int = int(c.get("lane", 0))
 		var child_lane_label: String = _lane_labels[child_lane] if (child_lane >= 0 and child_lane < _lane_labels.size()) else ""
-		var is_remote_lane: bool = child_lane_label.begins_with("origin/") or _remote_oids.has(oid)
+		var is_upstream_lane: bool = child_lane_label.begins_with("upstream/") or _upstream_oids.has(oid)
+		var is_remote_lane: bool = (not is_upstream_lane) and (child_lane_label.begins_with("origin/") or _remote_oids.has(oid))
 		var is_active_lane: bool = (not _head_branch_name.is_empty() and child_lane_label == _head_branch_name)
 
-		var edge_color: Color = COL_EDGE_MAIN
-		var edge_width: float = maxf(1.5, 2.3 * _content_scale)
-		var dashed: bool = false
+		var base_edge_color: Color = COL_EDGE_MAIN
+		var base_edge_width: float = maxf(1.5, 2.3 * _content_scale)
+		var base_dashed: bool = false
 		var dash_len: float = 6.0
 		var gap_len: float = 3.0
 
 		if is_dangling:
-			edge_color = COL_EDGE_GHOST
-			edge_width = maxf(1.2, 1.5 * _content_scale)
-			dashed = true
+			base_edge_color = COL_EDGE_GHOST
+			base_edge_width = maxf(1.2, 1.5 * _content_scale)
+			base_dashed = true
 			dash_len = 3.0
 			gap_len = 3.0
+		elif is_upstream_lane:
+			base_edge_color = COL_EDGE_UPSTREAM
+			base_dashed = true
+			dash_len = 6.0
+			gap_len = 3.0
 		elif is_remote_lane:
-			edge_color = COL_EDGE_REMOTE
-			dashed = true
+			base_edge_color = COL_EDGE_REMOTE
+			base_dashed = true
 			dash_len = 6.0
 			gap_len = 3.0
 		elif is_active_lane:
-			edge_color = COL_EDGE_ACTIVE
+			base_edge_color = COL_EDGE_ACTIVE
 		elif child_lane_label == "main" or child_lane_label == "master":
-			edge_color = COL_EDGE_MAIN
+			base_edge_color = COL_EDGE_MAIN
 		else:
-			edge_color = COL_EDGE_BASE
+			base_edge_color = COL_EDGE_BASE
 
-		for p_val: Variant in parents_val:
-			var parent_oid: String = str(p_val)
+		var parents_arr: Array = parents_val as Array
+		var total_parents: int = parents_arr.size()
+		for p_idx: int in range(total_parents):
+			var parent_oid: String = str(parents_arr[p_idx])
 			if not _commits_by_oid.has(parent_oid):
 				continue
 			var parent_dict: Dictionary = _commits_by_oid[parent_oid]
@@ -847,7 +873,26 @@ func _draw_edges() -> void:
 				Vector2(float(parent_dict.get("x", 0.0)), float(parent_dict.get("y", 0.0)))
 			)
 			var parent_pos: Vector2 = _to_canvas(parent_logical)
-			var pts: PackedVector2Array = _build_metro_polyline(parent_pos, child_pos)
+			var edge_color: Color = base_edge_color
+			var edge_width: float = base_edge_width
+			var dashed: bool = base_dashed
+			if total_parents >= 2 and p_idx >= 1 and not is_dangling:
+				var p_lane: int = int(parent_dict.get("lane", 0))
+				var p_label: String = _lane_labels[p_lane] if (p_lane >= 0 and p_lane < _lane_labels.size()) else ""
+				if p_label.begins_with("upstream/") or _upstream_oids.has(parent_oid):
+					edge_color = COL_EDGE_UPSTREAM
+					dashed = true
+				elif p_label.begins_with("origin/") or _remote_oids.has(parent_oid):
+					edge_color = COL_EDGE_REMOTE
+					dashed = true
+				elif total_parents >= 3:
+					edge_color = COL_EDGE_UPSTREAM if (p_idx % 2 == 1) else COL_EDGE_MERGE_FAN
+					edge_width = maxf(1.4, 2.0 * _content_scale)
+				else:
+					edge_color = COL_EDGE_MERGE_FAN
+					edge_width = maxf(1.4, 2.0 * _content_scale)
+
+			var pts: PackedVector2Array = _build_metro_polyline(parent_pos, child_pos, p_idx, total_parents)
 			if dashed:
 				_draw_dashed_polyline(pts, edge_color, edge_width, dash_len, gap_len)
 			else:
@@ -855,7 +900,14 @@ func _draw_edges() -> void:
 
 
 ## Builds a 45-degree chamfered orthogonal metro path from parent (left) to child (right).
-func _build_metro_polyline(from_pt: Vector2, to_pt: Vector2) -> PackedVector2Array:
+## For multi-parent merges (2, 3, 4+ parents such as Linux Octopus Merge), staggers each
+## incoming fan-in bend horizontally so diagonal tracks never overlap each other.
+func _build_metro_polyline(
+	from_pt: Vector2,
+	to_pt: Vector2,
+	parent_index: int = 0,
+	total_parents: int = 1
+) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var dy: float = to_pt.y - from_pt.y
 	if absf(dy) < 1.5:
@@ -864,19 +916,38 @@ func _build_metro_polyline(from_pt: Vector2, to_pt: Vector2) -> PackedVector2Arr
 		return pts
 
 	var dx: float = to_pt.x - from_pt.x
-	var chamfer: float = minf(absf(dy), maxf(12.0, absf(dx) * 0.45))
+	var abs_dx: float = absf(dx)
 	var dir_x: float = 1.0 if dx >= 0.0 else -1.0
-	var lead_in: float = maxf(12.0 * _content_scale, (absf(dx) - chamfer) * 0.35)
-	var bend_start_x: float = from_pt.x + dir_x * lead_in
+	var chamfer: float = minf(absf(dy), maxf(12.0 * _content_scale, abs_dx * 0.42))
+	var bend_start_x: float = from_pt.x + dir_x * maxf(12.0 * _content_scale, (abs_dx - chamfer) * 0.35)
 	var bend_end_x: float = bend_start_x + dir_x * chamfer
 
-	# Clamp bend_end_x so we never overshoot target horizontally.
-	if dir_x > 0.0 and bend_end_x > to_pt.x:
-		bend_end_x = to_pt.x
-		bend_start_x = maxf(from_pt.x, to_pt.x - chamfer)
-	elif dir_x < 0.0 and bend_end_x < to_pt.x:
-		bend_end_x = to_pt.x
-		bend_start_x = minf(from_pt.x, to_pt.x + chamfer)
+	if total_parents >= 2 and parent_index >= 1:
+		# Fan-in stagger: place each secondary parent's 45-degree chamfer cleanly separated near child.
+		var fan_chamfer: float = minf(absf(dy) * 0.85, maxf(14.0 * _content_scale, abs_dx * 0.32))
+		var rank: int = parent_index - 1
+		var tail_clearance: float = (18.0 + float(rank) * 14.0) * _content_scale
+		var target_end_x: float = to_pt.x - dir_x * minf(tail_clearance, maxf(8.0 * _content_scale, abs_dx * 0.45))
+		bend_end_x = target_end_x
+		bend_start_x = bend_end_x - dir_x * fan_chamfer
+		if dir_x > 0.0:
+			var min_start: float = from_pt.x + 10.0 * _content_scale
+			if bend_start_x < min_start:
+				bend_start_x = min_start
+				bend_end_x = minf(to_pt.x, bend_start_x + fan_chamfer)
+		else:
+			var max_start: float = from_pt.x - 10.0 * _content_scale
+			if bend_start_x > max_start:
+				bend_start_x = max_start
+				bend_end_x = maxf(to_pt.x, bend_start_x - fan_chamfer)
+	else:
+		# Clamp bend_end_x so we never overshoot target horizontally.
+		if dir_x > 0.0 and bend_end_x > to_pt.x:
+			bend_end_x = to_pt.x
+			bend_start_x = maxf(from_pt.x, to_pt.x - chamfer)
+		elif dir_x < 0.0 and bend_end_x < to_pt.x:
+			bend_end_x = to_pt.x
+			bend_start_x = minf(from_pt.x, to_pt.x + chamfer)
 
 	pts.append(from_pt)
 	pts.append(Vector2(bend_start_x, from_pt.y))
@@ -996,7 +1067,10 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 		var summary: String = str(c.get("summary", ""))
 		var is_dangling: bool = bool(c.get("is_dangling", false))
 		var is_head: bool = (oid == _head_commit_oid and not _head_commit_oid.is_empty())
+		var is_upstream: bool = _upstream_oids.has(oid)
 		var is_remote: bool = _remote_oids.has(oid)
+		var parents_val_node: Variant = c.get("parents", [])
+		var parent_count: int = (parents_val_node as Array).size() if parents_val_node is Array else 0
 		var is_hovered: bool = (oid == _hovered_oid)
 		var is_selected: bool = (oid == _selected_oid)
 
@@ -1025,6 +1099,13 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 			stroke_w = 1.5
 			oid_text_col = FuiThemeBuilder.TEXT_MUTED
 			summary_col = FuiThemeBuilder.TEXT_MUTED
+		elif is_upstream:
+			radius = 20.5 * _content_scale
+			fill_col = COL_NODE_UPSTREAM_FILL
+			stroke_col = FuiThemeBuilder.ACCENT_SYSTEM
+			stroke_w = 2.4
+			oid_text_col = Color("d8fbff")
+			summary_col = FuiThemeBuilder.TEXT_SECONDARY
 		elif is_remote:
 			radius = 20.5 * _content_scale
 			fill_col = COL_NODE_REMOTE_FILL
@@ -1060,6 +1141,10 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 			_draw_dashed_circle(center, radius, stroke_col, stroke_w, 16)
 		else:
 			draw_arc(center, radius, 0.0, TAU, 36, stroke_col, stroke_w, true)
+		if parent_count >= 3 and not is_dangling:
+			draw_arc(center, radius - 3.6 * _content_scale, 0.0, TAU, 32, FuiThemeBuilder.ACCENT_SYSTEM if not is_head else FuiThemeBuilder.ACCENT_ACTION, 1.4, true)
+		elif parent_count == 2 and not is_dangling:
+			draw_arc(center, radius - 3.6 * _content_scale, 0.0, TAU, 32, Color(stroke_col, 0.55), 1.1, true)
 
 		# Phase 3 Bisect rings & optical probe reticle (zero glow, crisp vector geometry)
 		var is_bisect_good: bool = _bisect_good_oids.has(oid)
@@ -1120,9 +1205,14 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 				var tag_border: Color = Color("6f7a8a")
 				var tag_text: Color = FuiThemeBuilder.TEXT_PRIMARY
 				if ref_kind == "remote_branch":
-					tag_bg = COL_TAG_REMOTE_BG
-					tag_border = COL_TAG_REMOTE_BG
-					tag_text = FuiThemeBuilder.BG_CANVAS
+					if ref_name.begins_with("upstream/"):
+						tag_bg = COL_TAG_UPSTREAM_BG
+						tag_border = COL_TAG_UPSTREAM_BG
+						tag_text = FuiThemeBuilder.BG_CANVAS
+					else:
+						tag_bg = COL_TAG_REMOTE_BG
+						tag_border = COL_TAG_REMOTE_BG
+						tag_text = FuiThemeBuilder.BG_CANVAS
 				elif ref_name == _head_branch_name and not _head_branch_name.is_empty():
 					tag_border = FuiThemeBuilder.TEXT_PRIMARY
 				elif ref_kind == "tag":

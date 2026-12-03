@@ -11,10 +11,11 @@ use git_spire_core::{
     BattleEngine, BattleStateView, BisectState, CardTargetPreview, ConflictFileData,
     ContentCatalog, FileDiffData, LayoutConfig, PtyExecOutput, PtyRunner, RebaseOp, RebasePlan,
     RepoSnapshot, RepoState, RunState, SandboxManager, SelectNodeOutcome, XRayGraph,
-    build_free_sandbox_encounter, build_rebase_plan, complete_input, compute_file_hunks,
-    enrich_free_sandbox_from_catalog, execute_interactive_rebase, generate_daily_encounter,
-    inspect_local_repo_readonly, load_workshop_encounter, parse_conflict_file, read_bisect_state,
-    read_repo_snapshot, read_xray_graph, scan_workshop_packs, stage_selected_hunks,
+    build_free_sandbox_encounter, build_puzzle_chapters_catalog, build_rebase_plan,
+    complete_input, compute_file_hunks, enrich_free_sandbox_from_catalog,
+    execute_interactive_rebase, generate_daily_encounter, inspect_local_repo_readonly,
+    load_workshop_encounter, parse_conflict_file, read_bisect_state, read_repo_snapshot,
+    read_xray_graph, record_puzzle_clear_atomic, scan_workshop_packs, stage_selected_hunks,
 };
 use godot::prelude::*;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
@@ -265,6 +266,9 @@ impl GitSpireBridge {
     fn workshop_packs_ready(packs_json: GString);
 
     #[signal]
+    fn puzzle_progress_changed(progress_json: GString);
+
+    #[signal]
     fn bridge_error(message: GString);
     /// Backward-compatible Phase 0 demo sandbox initializer (keeps `test_phase0_ui.gd` green).
     #[func]
@@ -363,6 +367,163 @@ impl GitSpireBridge {
         lesson_id: GString,
     ) -> GString {
         self.start_encounter(base_dir, data_dir, lesson_id, 20261203, false)
+    }
+
+    /// Starts a 4-Chapter Interactive Git & GitHub Puzzle Case from `data_dir/puzzles/{case_id}.toml`.
+    /// Enables persistent Tool Dock mode (`is_tool_dock_mode = true`), unlimited Undo/Reset,
+    /// step/star tracking, and real-time Classic Trap Diagnostics.
+    #[func]
+    pub fn start_puzzle_case(
+        &mut self,
+        base_dir: GString,
+        data_dir: GString,
+        case_id: GString,
+        pure_cli_mode: bool,
+    ) -> GString {
+        self.watcher = None;
+
+        let root_path = PathBuf::from(base_dir.to_string());
+        let data_path = PathBuf::from(data_dir.to_string());
+        let cid = case_id.to_string();
+
+        match BattleEngine::start_puzzle_case(&root_path, &data_path, &cid, pure_cli_mode) {
+            Ok(engine) => {
+                let sandbox_dir = engine.sandbox_dir().to_path_buf();
+                let repo_dir = engine.yours_dir().to_path_buf();
+                let initial_snap = engine.snapshot().clone();
+                let initial_state = engine.battle_state();
+
+                if let Ok(mut guard) = self.last_snapshot.lock() {
+                    *guard = Some(initial_snap.clone());
+                }
+
+                let shared_engine = Arc::new(Mutex::new(engine));
+                self.sandbox_root = Some(root_path);
+                self.sandbox_dir = Some(sandbox_dir);
+                self.repo_dir = Some(repo_dir.clone());
+                self.engine = Some(Arc::clone(&shared_engine));
+
+                if let Some(tx) = self.tx.clone() {
+                    let _ = tx.send(WorkerEvent::SnapshotReady(Ok(initial_snap)));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(initial_state)));
+                    self.watcher = start_debounced_watcher(
+                        repo_dir.clone(),
+                        Arc::clone(&shared_engine),
+                        tx,
+                    );
+                }
+
+                GString::from(&repo_dir.display().to_string())
+            }
+            Err(e) => {
+                self.emit_error(&format!("start_puzzle_case failed: {e}"));
+                GString::new()
+            }
+        }
+    }
+
+    /// Cleanly re-initializes the active encounter/puzzle sandbox from scratch on a background
+    /// thread, emitting fresh `snapshot_ready` + `battle_state_changed`.
+    #[func]
+    pub fn reset_current_encounter(&self) {
+        let (Some(engine_arc), Some(tx)) = (self.engine.clone(), self.tx.clone()) else {
+            return;
+        };
+        thread::spawn(move || match engine_arc.lock() {
+            Ok(mut engine) => match engine.reset_current_encounter() {
+                Ok((snap, state)) => {
+                    let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
+                }
+                Err(e) => {
+                    let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
+                }
+            },
+            Err(_) => {
+                let _ = tx.send(WorkerEvent::BridgeError("engine lock poisoned".to_string()));
+            }
+        });
+    }
+
+    /// Safely appends a rule line to `yours/.gitignore` on a background thread, automatically
+    /// evaluating the `gitignore_tracked_trap` diagnostic and emitting `command_finished`,
+    /// `snapshot_ready`, and `battle_state_changed`.
+    #[func]
+    pub fn append_gitignore_rule(&self, pattern: GString) {
+        let (Some(engine_arc), Some(tx)) = (self.engine.clone(), self.tx.clone()) else {
+            return;
+        };
+        let pat = pattern.to_string();
+        thread::spawn(move || match engine_arc.lock() {
+            Ok(mut engine) => match engine.append_gitignore_rule(&pat) {
+                Ok((cmd_out, snap, state)) => {
+                    let _ = tx.send(WorkerEvent::CommandFinished {
+                        result: Ok(cmd_out),
+                        auto_snapshot: false,
+                    });
+                    let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
+                }
+                Err(e) => {
+                    let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
+                }
+            },
+            Err(_) => {
+                let _ = tx.send(WorkerEvent::BridgeError("engine lock poisoned".to_string()));
+            }
+        });
+    }
+
+    /// Returns JSON catalog of all 4 chapters and 25 puzzle cases joined with persistent player
+    /// star/step progress from `save_dir/puzzle_progress_v1.json`.
+    #[func]
+    pub fn list_puzzle_chapters_json(
+        &mut self,
+        data_dir: GString,
+        save_dir: GString,
+    ) -> GString {
+        let data_path = PathBuf::from(data_dir.to_string());
+        let save_path = PathBuf::from(save_dir.to_string());
+        match build_puzzle_chapters_catalog(&data_path, &save_path) {
+            Ok(catalog) => {
+                let json = serde_json::to_string(&catalog).unwrap_or_else(|_| "{}".to_string());
+                GString::from(&json)
+            }
+            Err(e) => {
+                self.emit_error(&format!("list_puzzle_chapters_json failed: {e}"));
+                GString::from("{\"total_cases\":0,\"completed_cases\":0,\"total_stars\":0,\"max_stars\":0,\"chapters\":[]}")
+            }
+        }
+    }
+
+    /// Atomically saves a puzzle clear to `save_dir/puzzle_progress_v1.json` and emits
+    /// `puzzle_progress_changed(progress_json)`.
+    #[func]
+    pub fn record_puzzle_clear(
+        &mut self,
+        save_dir: GString,
+        case_id: GString,
+        steps: i32,
+        stars: i32,
+        pure_cli: bool,
+    ) {
+        let save_path = PathBuf::from(save_dir.to_string());
+        let cid = case_id.to_string();
+        let steps_u32 = steps.max(0) as u32;
+        let stars_u32 = stars.clamp(1, 3) as u32;
+        match record_puzzle_clear_atomic(&save_path, &cid, steps_u32, stars_u32, pure_cli) {
+            Ok(store) => {
+                if let Ok(json) = serde_json::to_string(&store) {
+                    self.base_mut().emit_signal(
+                        "puzzle_progress_changed",
+                        &[GString::from(&json).to_variant()],
+                    );
+                }
+            }
+            Err(e) => {
+                self.emit_error(&format!("record_puzzle_clear failed: {e}"));
+            }
+        }
     }
 
     /// Reads the current sandbox repository on a background thread (0 main-thread I/O).

@@ -1,0 +1,92 @@
+[meta]
+id = "ch2_05_ours_strategy_trap"
+act = 2
+floor = 5
+kind = "normal"
+title = "2-5 · 致命一字之差：-s ours vs -X ours"
+enemy_name = "经典陷阱 · 策略与选项混淆"
+enemy_dialogue = "旧架构分支 legacy-v1 已被废弃，我们要把它「逻辑归档」并入 main 历史（记录为父节点），但绝对不能把它的旧文件 legacy_only.ts 或任何旧代码混进 main！小心区分【-X ours】和【-s ours】！"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "merge_x_ours",
+    "merge_s_ours",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 10
+total_lessons = 25
+next_encounter_id = "ch2_06_linux_octopus_merge"
+concept_badge = "CH2 · 10/25 // -S OURS VS -X OURS"
+concept_title = "Git 史上最容易混用的两个参数：-s ours 与 -X ours"
+why_play_cards = "这两个参数长得几乎一模一样，效果却截然相反：\n• `-X ours`（策略选项）：仍然执行正常三方合并，仅在「冲突行」采用我方，但对方的非冲突修改与新增文件（legacy_only.ts）统统会被合进来！\n• `-s ours`（整棵树策略）：彻底无视对方所有文件改动，只把对方记录为父节点，完美保持当前分支目录树一字不变！"
+command_explained = "先大胆试试【我方优先合并 -X ours】踩一次经典坑，看 legacy_only.ts 如何悄悄潜入并触发陷阱诊断！再免费撤销（Undo），换用【纯历史合流 -s ours】指向 legacy-v1 一击通关！"
+watch_for = "用 `-X ours` 后，虽然 api.ts 留住了 main 版本，但左侧文件列表会突然冒出 legacy_only.ts 并触发陷阱警报；撤销后改用 `-s ours`，main 既把 legacy-v1 收编进父链，目录树又一尘不染！"
+
+[puzzle]
+chapter = 2
+order_in_chapter = 5
+next_case_id = "ch2_06_linux_octopus_merge"
+par_steps = 1
+tool_mode = true
+open_source_origin = "Git 官方文档经典警示 & Junio Hamano 邮件列表 (2008)"
+real_world_story = "Git 维护者 Junio Hamano 多次在邮件列表中强调：当你想宣告「另一条分支的历史已经过时、未来不再需要合并它」时，必须使用 `-s ours`；无数工程师误写了 `-X ours`，结果悄悄把对方分支里未冲突的旧文件全部带回了生产主干。"
+source_url = "https://git-scm.com/docs/merge-strategies"
+branch_protections = [
+    "必须将 legacy-v1 链接进 main 历史（legacy-v1 为 main 祖先）",
+    "绝对禁止将 legacy_only.ts 引入 main 工作区",
+    "api.ts 必须保持 main 的 v2-modern 实现",
+]
+trap_rules = [
+    "strategy_x_ours_vs_s_ours",
+]
+concepts = ["git merge -s ours", "git merge -X ours", "Merge Strategies"]
+
+[repos.yours]
+init_script = '''
+write api.ts "export const API_VER = \"v1-base\";\n"
+git add .
+git commit -m "chore: init api v1"
+git switch -c legacy-v1
+write api.ts "export const API_VER = \"v1-legacy-patched\";\n"
+write legacy_only.ts "export const deprecatedXmlAdapter = true;\n"
+git add .
+git commit -m "legacy: xml adapter and v1 patch"
+git switch main
+write api.ts "export const API_VER = \"v2-modern\";\n"
+git add .
+git commit -m "feat: rewrite api to v2-modern"
+'''
+
+[[win_conditions]]
+label = "legacy-v1 已作为历史父分支合入 main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "legacy-v1"
+descendant = "main"
+
+[[win_conditions]]
+label = "main 顶端为双父合并节点"
+[win_conditions.check]
+type = "commit_parent_count_at_least"
+repo = "yours"
+branch = "main"
+min_parents = 2
+
+[[win_conditions]]
+label = "未引入废弃文件 legacy_only.ts"
+[win_conditions.check]
+type = "file_not_exists"
+repo = "yours"
+path = "legacy_only.ts"
+
+[[win_conditions]]
+label = "api.ts 保持 main 的 v2-modern 实现"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "api.ts"
+substring = "v2-modern"

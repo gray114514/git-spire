@@ -1,0 +1,95 @@
+[meta]
+id = "ch3_06_stacked_pr_update_refs"
+act = 3
+floor = 6
+kind = "elite"
+title = "3-6 · 堆叠 PR 神器：Git 2.38 rebase --update-refs"
+enemy_name = "堆叠分支 · 指针断链陷阱"
+enemy_dialogue = "为了便于 Code Review，你把大需求拆成了三条首尾相连的堆叠 PR：`part-1 → part-2 → part-3`！如今 `main` 前进了一步。试试普通 `git rebase main` 与【堆叠同步 --update-refs】的区别，一步把 3 个分支指针全部带上新基线！"
+par_turns = 1
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "rebase",
+    "rebase_update_refs",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 17
+total_lessons = 25
+next_encounter_id = "ch3_07_github_squash_onto_trap"
+concept_badge = "CH3 · 17/25 // REBASE --UPDATE-REFS"
+concept_title = "Stacked PR 痛点终结者：--update-refs"
+why_play_cards = "大厂（Meta / Google / Stripe）极力推崇把大需求拆成小而美的「堆叠 PR（part-1 → part-2 → part-3）」。但在 Git 2.38 之前，一旦 `main` 更新，你对顶层 `part-3` 执行普通 `git rebase main` 时，只有 `part-3` 自己飞上去了，`part-1` 和 `part-2` 会孤零零滞留在旧提交上变成断链！\nGit 2.38 推出了 `--update-refs`：变基沿途自动把所有中间分支指针同步挪到对应的新提交上！"
+command_explained = "先大胆对 `main` 试一次普通【变基 rebase】，观察 `part-1` 和 `part-2` 滞留在旧轨道并触发陷阱诊断！再免费撤销（Undo），使用【堆叠同步 --update-refs】指向 `main`，一击连带迁移全部 3 条分支！"
+watch_for = "盯着中央 DAG 里的 `part-1`、`part-2`、`part-3` 三个标签！使用 `--update-refs` 后，整串三级火箭会在一瞬间整体平移到新 `main` 之上，彼此先后次序分毫不差！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 6
+next_case_id = "ch3_07_github_squash_onto_trap"
+par_steps = 1
+tool_mode = true
+open_source_origin = "Git 2.38 — Derrick Stolee (Microsoft / GitHub, 2022)"
+real_world_story = "2022 年 Git 2.38 由 Derrick Stolee 贡献了 `--update-refs`（支持全局开启 `git config --global rebase.updateRefs true`），彻底免去了堆叠 PR 开发者反复手动 `git branch -f` 逐个挪指针的繁琐噩梦，立刻被 Graphite、ghstack 等现代评审工具奉为底层基石。"
+source_url = "https://github.blog/open-source/git/highlights-from-git-2-38/#rebase-dependent-branches-with-update-refs"
+branch_protections = [
+    "main 必须成为 part-1 的祖先，part-1 成为 part-2 祖先，part-2 成为 part-3 祖先",
+    "严禁让 part-1 或 part-2 滞留在旧基线",
+]
+trap_rules = [
+    "update_refs_stranded",
+]
+concepts = ["git rebase --update-refs", "Stacked PRs", "rebase.updateRefs"]
+
+[repos.yours]
+init_script = '''
+write base.ts "export const base = \"v1\";\n"
+git add .
+git commit -m "chore: init stacked repo"
+git switch -c part-1
+write db.ts "export const schema = \"users_v1\";\n"
+git add .
+git commit -m "feat(part-1): add users schema"
+git switch -c part-2
+write api.ts "export const listUsers = () => [];\n"
+git add .
+git commit -m "feat(part-2): add users api"
+git switch -c part-3
+write ui.ts "export const UsersTable = true;\n"
+git add .
+git commit -m "feat(part-3): add users table ui"
+git switch main
+write readme.md "# Mainline updated\n"
+git add .
+git commit -m "docs: update mainline readme"
+git switch part-3
+'''
+
+[[win_conditions]]
+label = "part-1 已同步迁移至最新 main 之上"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "main"
+descendant = "part-1"
+
+[[win_conditions]]
+label = "part-2 紧接在 part-1 之上"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "part-1"
+descendant = "part-2"
+
+[[win_conditions]]
+label = "part-3 紧接在 part-2 之上且线性干净"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "part-3"
+ancestor = "part-2"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true

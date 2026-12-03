@@ -86,6 +86,8 @@ pub struct FileStatus {
     pub status: FileStatusKind,
     pub added: u32,
     pub removed: u32,
+    #[serde(default)]
+    pub ignored_rule: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

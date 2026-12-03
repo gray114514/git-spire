@@ -41,6 +41,7 @@ var is_dragging: bool = false
 var is_selected: bool = false
 var is_recommended: bool = false
 var locked_target_label: String = ""
+var is_tool_dock: bool = false
 var hand_slot_index: int = -1
 
 var _pointer_down: bool = false
@@ -60,7 +61,7 @@ var _hover_sheen_amount: float = 0.0
 func _ready() -> void:
 	custom_minimum_size = Vector2(CARD_WIDTH, CARD_HEIGHT)
 	size = Vector2(CARD_WIDTH, CARD_HEIGHT)
-	pivot_offset_ratio = Vector2(0.5, 0.85)
+	pivot_offset_ratio = Vector2(0.5, 0.5)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
 	clip_contents = false
@@ -94,6 +95,12 @@ func setup(data: Dictionary, available_ap: int = 3) -> void:
 		str(data.get("description", "")),
 	]
 	queue_redraw()
+
+
+func set_tool_dock_mode(enabled: bool) -> void:
+	if is_tool_dock != enabled:
+		is_tool_dock = enabled
+		queue_redraw()
 
 
 func set_available_ap(available_ap: int) -> void:
@@ -284,10 +291,13 @@ func _on_focus_exited() -> void:
 
 
 func _animate_hover(active: bool) -> void:
+	var target_lift: float = (-10.0 if is_tool_dock else -24.0) if active else 0.0
+	var target_scale: float = (1.0 if is_tool_dock else 1.06) if active else 1.0
+	var target_sheen: float = 1.0 if active else 0.0
 	if not is_inside_tree():
-		_hover_lift_y = -24.0 if active else 0.0
-		_visual_scale = 1.06 if active else 1.0
-		_set_hover_sheen(1.0 if active else 0.0)
+		_hover_lift_y = target_lift
+		_visual_scale = target_scale
+		_set_hover_sheen(target_sheen)
 		return
 	_kill_hover_tween()
 	var guard: Node = _get_frame_rate_guard()
@@ -295,19 +305,16 @@ func _animate_hover(active: bool) -> void:
 		guard.call("begin_activity", &"card_hover")
 		_hover_activity = true
 
-	var target_lift: float = -24.0 if active else 0.0
-	var target_scale: float = 1.06 if active else 1.0
-	var target_sheen: float = 1.0 if active else 0.0
 	var tw: Tween = create_tween().set_parallel(true)
 	_hover_tween = tw
 	tw.set_trans(Tween.TRANS_CUBIC)
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "_hover_lift_y", target_lift, 0.2)
 	tw.tween_property(self, "_visual_scale", target_scale, 0.2)
-	tw.tween_property(self, "scale", Vector2(target_scale, target_scale), 0.2)
+	if not is_tool_dock:
+		tw.tween_property(self, "scale", Vector2(target_scale, target_scale), 0.2)
 	tw.tween_method(_set_hover_sheen, _hover_sheen_amount, target_sheen, 0.2)
 	tw.finished.connect(_on_hover_tween_finished)
-
 
 func _set_hover_sheen(val: float) -> void:
 	_hover_sheen_amount = clampf(val, 0.0, 1.0)
@@ -466,7 +473,7 @@ func _draw() -> void:
 	draw_rect(cost_rect, cost_bg, true)
 	draw_rect(cost_rect, cost_border, false, 1.2)
 
-	var cost_str: String = "✕" if is_curse else str(ap_cost)
+	var cost_str: String = "✕" if is_curse else ("∞" if is_tool_dock else str(ap_cost))
 	_draw_centered_text(font, cost_rect.get_center() + Vector2(0.0, 5.0), cost_str, 14, cost_text_col)
 
 	# Title & Kind Subtitle
@@ -561,7 +568,9 @@ func _draw() -> void:
 func _build_subtitle() -> String:
 	var tags: Array[String] = []
 	tags.append(card_kind.to_upper())
-	if bool(card_data.get("retain", false)):
+	if is_tool_dock and not is_unplayable:
+		tags.append("TOOL")
+	elif bool(card_data.get("retain", false)):
 		tags.append("RETAIN")
 	elif bool(card_data.get("exhaust", false)):
 		tags.append("EXHAUST")
@@ -634,7 +643,7 @@ func _draw_schematic(r: Rect2, accent: Color, font: Font) -> void:
 			draw_polyline(PackedVector2Array([Vector2(cx - 32.0, cy + 3.0), Vector2(cx, cy + 15.0), Vector2(cx + 32.0, cy + 3.0)]), Color("6f7a8a"), 1.3)
 			draw_polyline(PackedVector2Array([Vector2(cx - 32.0, cy + 13.0), Vector2(cx, cy + 25.0), Vector2(cx + 32.0, cy + 13.0)]), Color("3c4654"), 1.3)
 			draw_line(Vector2(cx, cy - 29.0), Vector2(cx, cy - 11.0), FuiThemeBuilder.TEXT_PRIMARY, 1.4)
-		"rebase":
+		"rebase", "rebase_update_refs", "rebase_onto", "rebase_onto_stacked", "pull_rebase":
 			# Linear replay diagram with hexagonal cloned nodes
 			var y_top: float = r.position.y + 22.0
 			var y_bot: float = r.position.y + 54.0
@@ -666,7 +675,7 @@ func _draw_schematic(r: Rect2, accent: Color, font: Font) -> void:
 				Vector2(cx + 7.0, r.position.y + 40.0),
 				Vector2(cx - 4.0, r.end.y - 4.0),
 			]), FuiThemeBuilder.ACCENT_DANGER, 2.0, true)
-		"fetch":
+		"fetch", "fetch_upstream", "pull_merge":
 			# Remote cloud sync rail downward to local tracking ref
 			var x_l: float = r.position.x + 26.0
 			var x_r: float = r.end.x - 26.0
@@ -694,7 +703,7 @@ func _draw_schematic(r: Rect2, accent: Color, font: Font) -> void:
 			draw_circle(Vector2(cx - 10.0, cy - 16.0), 6.0, FuiThemeBuilder.ACCENT_ACTION)
 			_draw_dashed_line(Vector2(cx - 10.0, cy - 10.0), Vector2(cx + 22.0, cy + 10.0), FuiThemeBuilder.ACCENT_ACTION, 1.5)
 			_draw_mini_hex(Vector2(cx + 26.0, cy + 16.0), 7.0, FuiThemeBuilder.ACCENT_ACTION, true)
-		"merge":
+		"merge", "merge_ff", "merge_no_ff", "merge_squash", "merge_s_ours", "merge_x_ours":
 			# Two parallel branches converging into merge commit diamond
 			draw_polyline(PackedVector2Array([
 				Vector2(r.position.x + 18.0, cy - 16.0),
@@ -708,8 +717,26 @@ func _draw_schematic(r: Rect2, accent: Color, font: Font) -> void:
 				Vector2(cx + 20.0, cy),
 			]), FuiThemeBuilder.TEXT_PRIMARY, 1.5)
 			draw_circle(Vector2(cx + 20.0, cy), 7.0, accent)
-		"switch_branch":
-			# Branch rail pointer switch
+		"merge_octopus":
+			# 4-branch fan-in Octopus Merge diagram
+			for lane_off: float in [-22.0, -7.0, 8.0, 23.0]:
+				var col: Color = FuiThemeBuilder.ACCENT_SYSTEM if lane_off < 0.0 else FuiThemeBuilder.TEXT_PRIMARY
+				draw_polyline(PackedVector2Array([
+					Vector2(r.position.x + 16.0, cy + lane_off),
+					Vector2(cx - 4.0, cy + lane_off),
+					Vector2(cx + 22.0, cy),
+				]), col, 1.4)
+			draw_line(Vector2(cx + 22.0, cy), Vector2(r.end.x - 16.0, cy), accent, 1.8)
+			draw_circle(Vector2(cx + 22.0, cy), 7.5, accent)
+			draw_circle(Vector2(cx + 22.0, cy), 3.0, FuiThemeBuilder.BG_CANVAS)
+		"gitignore_add":
+			# Dashed filter shield blocking log/tmp files
+			draw_rect(Rect2(Vector2(r.position.x + 16.0, cy - 18.0), Vector2(44.0, 12.0)), Color("4e5866"), false, 1.2)
+			draw_rect(Rect2(Vector2(r.position.x + 16.0, cy + 6.0), Vector2(44.0, 12.0)), Color("4e5866"), false, 1.2)
+			_draw_dashed_line(Vector2(cx + 4.0, r.position.y + 8.0), Vector2(cx + 4.0, r.end.y - 8.0), accent, 1.8)
+			draw_arc(Vector2(cx + 34.0, cy), 14.0, 0.0, TAU, 20, accent, 1.6)
+			draw_line(Vector2(cx + 24.0, cy - 10.0), Vector2(cx + 44.0, cy + 10.0), accent, 1.6)
+		"switch_branch", "switch_create":
 			draw_line(Vector2(r.position.x + 18.0, cy - 14.0), Vector2(r.end.x - 18.0, cy - 14.0), Color("4e5866"), 1.4)
 			draw_line(Vector2(r.position.x + 18.0, cy + 14.0), Vector2(r.end.x - 18.0, cy + 14.0), accent, 1.6)
 			draw_circle(Vector2(cx - 16.0, cy - 14.0), 5.0, Color("5e6878"))

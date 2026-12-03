@@ -1,0 +1,86 @@
+[meta]
+id = "ch2_02_merge_no_ff"
+act = 2
+floor = 2
+kind = "normal"
+title = "2-2 · 保留分叉气泡（git merge --no-ff）"
+enemy_name = "合并策略 · 审计气泡"
+enemy_dialogue = "这次同样没有分叉，但团队审计规范要求：每一个 PR 合入 main 时都必须留下一颗显式的双父合并节点（Merge Bubble），方便日后用 `git log --first-parent` 一眼看清所有合入的功能包！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "merge_no_ff",
+    "merge_ff",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 7
+total_lessons = 25
+next_encounter_id = "ch2_03_merge_squash"
+concept_badge = "CH2 · 07/25 // MERGE --NO-FF"
+concept_title = "为什么有时反而要禁止 Fast-Forward？"
+why_play_cards = "对比上一关：如果用快进合并，feat/audit 分支删除后，你就再也看不出哪几条提交属于同一个功能 PR 了！--no-ff 强制创建一个拥有两个父节点的合并提交，把整组功能提交优雅地圈成一个「可回滚单元」。"
+command_explained = "① git switch main —— 切回主干；② git merge --no-ff --no-edit feat/audit —— 即使能快进也强行生成双父合并节点，保留完整的分支气泡结构。"
+watch_for = "先切到 main，再使用【保留分叉合流 --no-ff】指向 feat/audit。观察中央 DAG：即使两者原本在一条直线上，也会漂亮地鼓起一道「分支气泡」，顶部新节点亮出 2 条父连线！"
+
+[puzzle]
+chapter = 2
+order_in_chapter = 2
+next_case_id = "ch2_03_merge_squash"
+par_steps = 2
+tool_mode = true
+open_source_origin = "GitHub 默认 PR Merge Commit 策略 & nvie Git Flow (2010)"
+real_world_story = "Vincent Driessen 在经典的 Git Flow 文章以及 GitHub 的默认「Create a merge commit」按钮中，都采用 git merge --no-ff：这样主干的第一父链只记录「哪个特性分支在何时合入」，一旦出问题，可以精准针对那颗合并气泡追踪或回滚整个 PR。"
+source_url = "https://git-scm.com/docs/git-merge"
+branch_protections = [
+    "合入 feat/audit 时必须生成显式双父合并节点（parents >= 2）",
+    "feat/audit 必须成为 main 的祖先",
+]
+trap_rules = []
+concepts = ["git merge --no-ff", "Merge Bubble", "First-Parent Audit"]
+
+[repos.yours]
+init_script = '''
+write app.ts "export const audit = false;\n"
+git add .
+git commit -m "chore: baseline app"
+git switch -c feat/audit
+write audit.ts "export const auditLog = (event: string) => event;\n"
+git add .
+git commit -m "feat: add audit logger"
+write app.ts "export const audit = true;\n"
+git add .
+git commit -m "feat: wire audit hook"
+'''
+
+[[win_conditions]]
+label = "HEAD 位于 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "feat/audit 已合入 main 历史"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "feat/audit"
+descendant = "main"
+
+[[win_conditions]]
+label = "main 顶端为双父合并节点（parents >= 2）"
+[win_conditions.check]
+type = "commit_parent_count_at_least"
+repo = "yours"
+branch = "main"
+min_parents = 2
+
+[[win_conditions]]
+label = "工作区干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

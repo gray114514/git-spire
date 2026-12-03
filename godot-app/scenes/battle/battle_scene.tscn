@@ -207,12 +207,12 @@ theme_override_constants/separation = 1
 [node name="LeftIndexLabel" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/LeftHeaderVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "01 // WORKING TREE"
+text = "01 // 5-ZONE FILE WORKSPACE"
 
 [node name="LeftTitleLabel" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/LeftHeaderVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "三区文件矩阵"
+text = "文件五区实时状态"
 
 [node name="BranchStripPanel" type="PanelContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 unique_name_in_owner = true
@@ -235,48 +235,21 @@ clip_text = true
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "CLEAN"
+text = "全部已提交 ✓"
 horizontal_alignment = 2
 
-[node name="MatrixHeaderRow" type="HBoxContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="ColPath" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
+[node name="FileCounterStrip" type="HBoxContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 10
-text = "PATH"
+theme_override_constants/separation = 5
 
-[node name="ColWD" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
+[node name="MatrixLegendLabel" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-mouse_filter = 1
-tooltip_text = "WD = 工作区（磁盘上的当前修改）"
-theme_override_font_sizes/font_size = 10
-text = "WD"
-horizontal_alignment = 1
-
-[node name="ColIDX" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 0)
-layout_mode = 2
-mouse_filter = 1
-tooltip_text = "IDX = 暂存区（git add 后待提交的改动）"
-theme_override_font_sizes/font_size = 10
-text = "IDX"
-horizontal_alignment = 1
-
-[node name="ColHD" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(24, 0)
-layout_mode = 2
-mouse_filter = 1
-tooltip_text = "HD = 最新提交（HEAD 快照）"
-theme_override_font_sizes/font_size = 10
-text = "HD"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 9
+text = "工作区(橙) → git add → 暂存区(青) → commit → HEAD(灰)"
+autowrap_mode = 3
 
 [node name="MatrixHeaderRule" type="ColorRect" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 custom_minimum_size = Vector2(0, 1)
@@ -284,12 +257,6 @@ layout_mode = 2
 mouse_filter = 2
 color = Color(0.117647, 0.141176, 0.176471, 1)
 
-[node name="MatrixLegendLabel" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "WD(工作区) → add → IDX(暂存区) → commit → HD(提交)"
-autowrap_mode = 3
 [node name="FileMatrixScroll" type="ScrollContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -686,6 +653,97 @@ layout_mode = 2
 mouse_filter = 2
 color = Color(0.133333, 0.156863, 0.196078, 1)
 
+
+[node name="PuzzleOriginPanel" type="PanelContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PuzzleOriginVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/PuzzleOriginPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="PuzzleOriginHeaderLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/PuzzleOriginPanel/PuzzleOriginVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "OPEN-SOURCE CASE // 真实开源档案"
+
+[node name="PuzzleOriginValueLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/PuzzleOriginPanel/PuzzleOriginVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = ""
+autowrap_mode = 3
+
+[node name="BranchProtectionPanel" type="PanelContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BranchProtectionVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/BranchProtectionPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="BranchProtectionHeaderLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/BranchProtectionPanel/BranchProtectionVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "🔒 GITHUB 分支保护红线"
+
+[node name="BranchProtectionListVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/BranchProtectionPanel/BranchProtectionVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="TrapAlertPanel" type="PanelContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TrapAlertVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/TrapAlertPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="TrapAlertTitleLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/TrapAlertPanel/TrapAlertVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "⚠ 踩坑诊断"
+autowrap_mode = 3
+
+[node name="TrapAlertExplanationLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/TrapAlertPanel/TrapAlertVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = ""
+autowrap_mode = 3
+
+[node name="TrapAlertFixLabel" type="Label" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/TrapAlertPanel/TrapAlertVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = ""
+autowrap_mode = 3
+
+[node name="TrapUndoButton" type="Button" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox/TrapAlertPanel/TrapAlertVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "↺ 撤销这一步再试"
 [node name="AssertionsHeaderHBox" type="HBoxContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
 layout_mode = 2
 
@@ -728,48 +786,98 @@ theme_override_constants/separation = 12
 
 [node name="ApModulePanel" type="PanelContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(142, 0)
+custom_minimum_size = Vector2(146, 0)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="ApVBox" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel"]
+[node name="ApModuleStack" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="ApVBox" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 6
 
-[node name="ApHeaderLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+[node name="ApHeaderLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "ACTION PTS"
 
-[node name="ApValueLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+[node name="ApValueLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "3/3"
 
-[node name="ApBarsHBox" type="HBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+[node name="ApBarsHBox" type="HBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="ApSpacer" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+[node name="ApSpacer" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/ApVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="CliBadgeLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+[node name="CliBadgeLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "★ PURE CLI INTACT"
 
-[node name="PileSummaryLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApVBox"]
+[node name="PileSummaryLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/ApVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "牌库 5 · 弃牌 0"
+
+[node name="PuzzleTelemetryVBox" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 5
+
+[node name="PuzzleStepsHeaderLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/PuzzleTelemetryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "STEPS // PAR"
+
+[node name="PuzzleStepsValueLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/PuzzleTelemetryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "0 / PAR 2"
+
+[node name="PuzzleStarPreviewLabel" type="Label" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/PuzzleTelemetryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "★★★"
+
+[node name="PuzzleTelemetrySpacer" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/PuzzleTelemetryVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="PuzzleUndoButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/PuzzleTelemetryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "↺ 撤销一步"
+
+[node name="PuzzleResetLeftButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/ApModulePanel/ApModuleStack/PuzzleTelemetryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "↻ 重置本关"
 
 [node name="CenterDeckArea" type="Control" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
 unique_name_in_owner = true
@@ -798,7 +906,13 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("6_pty")
 
-[node name="EndTurnButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
+[node name="RightCockpitSlot" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox"]
+custom_minimum_size = Vector2(142, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="EndTurnButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/RightCockpitSlot"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(142, 0)
 layout_mode = 2
@@ -808,6 +922,33 @@ text = "END PHASE
 结束回合
 [ SPACE ] ▸"
 
+[node name="PuzzleActionsVBox" type="VBoxContainer" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/RightCockpitSlot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="PuzzleBriefingButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/RightCockpitSlot/PuzzleActionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+text = "📖 本关原理"
+
+[node name="PuzzleResetRightButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/RightCockpitSlot/PuzzleActionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+text = "↻ 重置本关"
+
+[node name="PuzzlePtyButton" type="Button" parent="RootVBox/BottomCockpitPanel/BottomCockpitHBox/RightCockpitSlot/PuzzleActionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+text = "终端 PTY"
 [node name="TerminalHairline" type="ColorRect" parent="RootVBox"]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
@@ -893,7 +1034,7 @@ size_flags_vertical = 3
 
 [node name="OutcomeBannerPanel" type="PanelContainer" parent="OutcomeOverlay/OutcomeCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(540, 248)
+custom_minimum_size = Vector2(620, 260)
 layout_mode = 2
 
 [node name="OutcomeVBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel"]
@@ -916,6 +1057,14 @@ text = "VICTORY // 事故已收口"
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="OutcomeStarsLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "★★★"
+horizontal_alignment = 1
+
 [node name="OutcomeStatsLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -932,10 +1081,63 @@ theme_override_font_sizes/font_size = 13
 text = "★ PURE CLI MASTER"
 horizontal_alignment = 1
 
-[node name="RestartEncounterButton" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+[node name="OutcomeCaseStoryPanel" type="PanelContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="OutcomeCaseStoryVBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeCaseStoryPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="OutcomeCaseHeaderLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeCaseStoryPanel/OutcomeCaseStoryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "开源真实案例档案"
+
+[node name="OutcomeCaseOriginLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeCaseStoryPanel/OutcomeCaseStoryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = ""
+autowrap_mode = 3
+
+[node name="OutcomeCaseBodyLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeCaseStoryPanel/OutcomeCaseStoryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = ""
+autowrap_mode = 3
+
+[node name="OutcomeCaseSourceLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeCaseStoryPanel/OutcomeCaseStoryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = ""
+clip_text = true
+
+[node name="OutcomeButtonsHBox" type="HBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 10
+
+[node name="OutcomeArchiveButton" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeButtonsHBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "返回章节目录"
+
+[node name="RestartEncounterButton" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox/OutcomeButtonsHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 13
 text = "重新挑战 ▸"

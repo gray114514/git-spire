@@ -1,0 +1,92 @@
+[meta]
+id = "ch4_05_worktree_hotfix"
+act = 4
+floor = 5
+kind = "elite"
+title = "4-5 · 零打断并发急诊（git worktree / stash）"
+enemy_name = "线上 P0 告警 · 脏工作区热修"
+enemy_dialogue = "你正在 `feat/redesign` 上把 `ui.ts` 改到一半（还没写完、不想草率提交），突然线上 `main` 爆发 P0 级 CORS 安全漏洞！必须在绝不丢失 `feat/redesign` 工作区草稿的前提下，从 `main` 拉出 `hotfix/cors` 并完成热修提交！"
+par_turns = 4
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "worktree_split",
+    "stash",
+    "stash_pop",
+    "switch_branch",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    "worktree_anchor",
+]
+
+[tutorial]
+lesson_number = 23
+total_lessons = 25
+next_encounter_id = "ch4_06_rebase_i_secret_purge"
+concept_badge = "CH4 · 23/25 // GIT WORKTREE"
+concept_title = "同时检出多条分支：git worktree 如何消灭切分支焦虑？"
+why_play_cards = "平时开发到一半要紧急修线上 Bug，传统做法要 `stash` → 切分支 → 停编译服务 → 修完再切回 `stash pop`，极易手忙脚乱！\nGit 2.5 引入的 `git worktree add ../hotfix -b hotfix/cors main` 可以在相邻目录挂载第二个平行工作目录（共享同一 `.git` 对象库），让你原目录的未提交改动纹丝不动！"
+command_explained = "两种优雅解法任选其一：\n• 方案 A（平行工作区）：在底部终端运行 `git worktree add ../hotfix -b hotfix/cors main`，在 `../hotfix` 修改并提交热修（本仓库 `feat/redesign` 草稿原封不动！）；\n• 方案 B（储物箱保护）：先【时空储物箱 git stash】保护草稿，切到 `main`，运行 `git switch -c hotfix/cors` 修复并提交，最后切回 `feat/redesign` 并【弹出储物箱】还原草稿！"
+watch_for = "验证关键点：不仅 `hotfix/cors` 要从 `main` 线性派生并推进热修提交，你原本正在开发的 `ui.ts` 里的 `carbon-orange` 草稿也必须毫发无损地保留下来！"
+
+[puzzle]
+chapter = 4
+order_in_chapter = 5
+next_case_id = "ch4_06_rebase_i_secret_purge"
+par_steps = 4
+tool_mode = true
+open_source_origin = "Git 2.5 Multi-Worktree — Nguyễn Thái Ngọc Duy (2015)"
+real_world_story = "大型单体仓库（如 Chromium、Linux、Kubernetes）每次切分支都会导致全量重新编译数十分钟。2015 年 Git 2.5 推出的 `git worktree` 让开发者能同时在多个目录并排检出不同分支，共享同一份对象库却互不干扰构建缓存与工作区状态。"
+source_url = "https://git-scm.com/docs/git-worktree"
+branch_protections = [
+    "基于 main 创建并推进 hotfix/cors 热修分支（>= 2 条提交）",
+    "绝不可丢失 feat/redesign 工作区里尚未提交的 ui.ts（carbon-orange）草稿",
+]
+trap_rules = []
+concepts = ["git worktree", "git stash", "Parallel Emergency Hotfix"]
+
+[repos.yours]
+init_script = '''
+write cors.ts "export const allowOrigin = \"*\";\n"
+write ui.ts "export const theme = \"legacy-gray\";\n"
+git add .
+git commit -m "chore: init web app"
+git switch -c feat/redesign
+write ui.ts "export const theme = \"carbon-orange\";\nexport const redesignDraft = true;\n"
+'''
+
+[[win_conditions]]
+label = "已创建 hotfix/cors 热修分支"
+[win_conditions.check]
+type = "branch_exists"
+repo = "yours"
+branch = "hotfix/cors"
+
+[[win_conditions]]
+label = "hotfix/cors 线性派生自 main"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "hotfix/cors"
+ancestor = "main"
+clean_worktree = false
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "hotfix/cors 已包含新的热修提交（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "hotfix/cors"
+min_commits = 2
+
+[[win_conditions]]
+label = "feat/redesign 未提交的 ui.ts 草稿完好保留（carbon-orange）"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "ui.ts"
+substring = "carbon-orange"

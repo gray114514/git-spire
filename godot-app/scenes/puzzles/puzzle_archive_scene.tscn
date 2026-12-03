@@ -1,0 +1,350 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/puzzles/puzzle_archive_scene.gd" id="1_archive"]
+
+[node name="PuzzleArchiveScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_archive")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0431373, 0.0509804, 0.0627451, 1)
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopBarPanel" type="PanelContainer" parent="RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TopBarHBox" type="HBoxContainer" parent="RootVBox/TopBarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TitleVBox" type="VBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="HeaderIndexLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "GIT SPIRE // 真实开源案例拓扑解谜档案"
+
+[node name="HeaderSubtitleLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "4 章 · 25 个真实 Git / GitHub 开源名场面（零随机抽牌 · 免费撤销 · 实时陷阱诊断）"
+clip_text = true
+
+[node name="ProgressBox" type="HBoxContainer" parent="RootVBox/TopBarPanel/TopBarHBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CompletedProgressLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/ProgressBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "已完成 0 / 25 关"
+
+[node name="StarsProgressLabel" type="Label" parent="RootVBox/TopBarPanel/TopBarHBox/ProgressBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "★ 0 / 75"
+
+[node name="BackToTitleButton" type="Button" parent="RootVBox/TopBarPanel/TopBarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 32)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ 返回主菜单 ]"
+
+[node name="TopHairline" type="ColorRect" parent="RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="LeftChapterColumn" type="MarginContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(316, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftChapterColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="ChaptersIndexLabel" type="Label" parent="RootVBox/MainHBox/LeftChapterColumn/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "01 // CHAPTER INDEX · 4 大篇章"
+
+[node name="ChapterListVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftChapterColumn/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="LeftDivider" type="ColorRect" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="CenterCasesColumn" type="MarginContainer" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="CenterVBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterCasesColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="ChapterHeaderVBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="SelectedChapterCodeLabel" type="Label" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox/ChapterHeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "02 // CHAPTER 01 CASES"
+
+[node name="SelectedChapterTitleLabel" type="Label" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox/ChapterHeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "第 1 章 · 三区、忽略与分支直觉"
+clip_text = true
+
+[node name="SelectedChapterSubtitleLabel" type="Label" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox/ChapterHeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Working Tree · Index · HEAD · .gitignore · Branch"
+clip_text = true
+
+[node name="CenterRule" type="ColorRect" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="CasesScroll" type="ScrollContainer" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CasesListVBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterCasesColumn/CenterVBox/CasesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="RightDivider" type="ColorRect" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(1, 1, 1, 0.12)
+
+[node name="RightDossierColumn" type="MarginContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(368, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="DossierIndexLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "03 // CASE DOSSIER · 案情简报"
+
+[node name="DossierScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="DossierContentVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DossierTitleLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 17
+text = "请选择一个案例"
+autowrap_mode = 3
+
+[node name="DossierMetaRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DossierParLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierMetaRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "PAR: 2 步"
+
+[node name="DossierBestLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierMetaRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "尚未通关"
+horizontal_alignment = 2
+
+[node name="DossierOriginPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DossierOriginVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierOriginPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="DossierOriginHeader" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierOriginPanel/DossierOriginVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "OPEN-SOURCE ORIGIN // 真实开源出处"
+
+[node name="DossierOriginBodyLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierOriginPanel/DossierOriginVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = ""
+autowrap_mode = 3
+
+[node name="DossierStoryPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DossierStoryVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierStoryPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="DossierStoryHeader" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierStoryPanel/DossierStoryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "CASE BRIEFING // 案情背景"
+
+[node name="DossierStoryBodyLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierStoryPanel/DossierStoryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = ""
+autowrap_mode = 3
+
+[node name="DossierProtectionsPanel" type="PanelContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DossierProtectionsVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierProtectionsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DossierProtectionsHeader" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierProtectionsPanel/DossierProtectionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "🔒 分支保护红线 & 核心概念"
+
+[node name="DossierProtectionsListVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox/DossierProtectionsPanel/DossierProtectionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="DossierConceptsLabel" type="Label" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox/DossierScroll/DossierContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = ""
+autowrap_mode = 3
+
+[node name="DossierFooterRule" type="ColorRect" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="PureCliCheckBox" type="CheckBox" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "纯 CLI 终端模式（仅敲真实 git 命令通关）"
+
+[node name="LaunchCaseButton" type="Button" parent="RootVBox/MainHBox/RightDossierColumn/RightVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "开始挑战 [ ENTER ] ▸"

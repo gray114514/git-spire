@@ -2,6 +2,36 @@
 
 All notable milestones in **Git Spire** are documented in this file.
 
+## [0.5.0] - Phase 4: 5-Zone File Workspace, Visual `.gitignore` Editor & 4-Chapter × 25-Case Open-Source Puzzle Archive
+
+### Added
+- **5-Zone Explicit File Workspace (`BattleScene`)**:
+  - Replaced flat `WD/IDX/HD` columns with split status counter pills (`冲突 N` / `未add N` / `已暂存 N` / `全部已提交 ✓`) and 5 color-coded physical buckets inside `FileMatrixRows`: Conflict (`#FF3B4E`), Unstaged Working Tree WD (`#FF5E1A`), Staged Index IDX (`#36C2CF`), Committed HEAD (neutral gray), and Ignored `.gitignore` (dashed gray with matched `ignored_rule`, e.g. `*.log`).
+  - Partially staged files (`staged_and_modified`) physically render in **both** the Orange Working Tree bucket and Cyan Staging Index bucket, with bucket-exact drag/click targeting for `restore_wd`, `restore_staged`, `rm_cached`, `add_patch`, and `blame_lens`.
+- **Visual `.gitignore` Rule Editor (`GitignoreModal`)**:
+  - Locked v3 FUI modal pushed via `ScreenStack` with current `.gitignore` rule listing, 6 quick-add chips (`*.log`, `*.tmp`, `.env`, `dist/`, `build/`, `*.o`), custom pattern input, live untracked-file match preview, and Signal Orange warning banner when matching an already-tracked file (`git rm --cached`).
+  - Wired to `[+ .gitignore]` header button, `gitignore_add` tool card, and live `GitSpireBridge.append_gitignore_rule`.
+- **4-Chapter × 25-Case Real-World Open-Source Puzzle Archive (`PuzzleArchiveScene` + `godot-app/data/puzzles/*.toml`)**:
+  - Promoted `拓扑解谜档案 · 4 章 25 关 (Git / GitHub 真实名场面) ▸` as #1 default-focused Signal Orange CTA on `TitleScene`, backed by atomic `puzzle_progress_v1.json` star/step persistence (`list_puzzle_chapters_json`, `start_puzzle_case`, `reset_current_encounter`, `record_puzzle_clear`).
+  - **Persistent Tool-Dock Mode (`is_tool_dock_mode`)**: Up to 10 persistent non-shuffled tools laid out side-by-side (`CardHand`), free `↺ 撤销一步` & `↻ 重置本关`, live `STEPS // PAR` `★★★` telemetry, GitHub Branch Protection rules, real-time **Classic Trap Diagnostic Card** (`TrapAlertPanel`), and victory **「开源真实案例档案」** dossier.
+  - **Multi-Remote & Octopus Merge DAG Polish (`DagCanvas`)**: Instrument Cyan (`#36C2CF`) styling for `upstream/*` rails/nodes/tags distinct from Crimson `origin/*` and staggered 45° fan-in edges for 2/3/4+ parent merges (Linux Kernel Octopus Merge).
+- **CI & Headless Verification**:
+  - Added `godot-app/tests/test_puzzle_workbench.gd` and expanded `.github/workflows/ci.yml` to run all 7 Godot headless test suites.
+
+### Verified Checks (Phase 4 Full Suite)
+- **Rust Workspace**: 39/39 unit & integration tests passing across `git-spire-core` & `git-spire-gdext` (including all 25 real-Git puzzle cases), 0 Clippy warnings.
+- **Godot 4.7.2 Static & Resource Checks**: `check_godot_project.py` (96 files checked, 0 errors, 0 warnings), `check_scripts_compile.gd` (39/39 scripts compiled, 0 broken), `check_audio_buses.gd` (0 unknown bus refs), `TitleScene` & `PuzzleArchiveScene` headless smoke runs (0 `SCRIPT ERROR` / `ERROR:`).
+- **Godot 4.7.2 Headless Live GDExtension Suites (504/504 assertions across 7 suites)**:
+  - `test_phase0_ui.gd`: 30 passed, 0 failed
+  - `test_phase1_vertical_slice.gd`: 72 passed, 0 failed
+  - `test_phase2_core_loop.gd`: 108 passed, 0 failed
+  - `test_phase3_modes.gd`: 77 passed, 0 failed
+  - `test_ftue_onboarding.gd`: 42 passed, 0 failed
+  - `test_tutorial_campaign.gd`: 70 passed, 0 failed
+  - `test_puzzle_workbench.gd`: 105 passed, 0 failed (including live `list_puzzle_chapters_json` returning 4 chapters / 25 cases, `start_puzzle_case("ch1_04_gitignore_trap")` + `append_gitignore_rule("*.log")` moving `debug.log` to Ignored with `ignored_rule == "*.log"`, live `gitignore_tracked_trap` alert on `.env`, `reset_current_encounter`, `start_puzzle_case("ch2_06_linux_octopus_merge")`, and `record_puzzle_clear` persistence)
+
+---
+
 ## [0.4.0] - Phase 3: Full 3-Act Campaign, Bisect Telemetry, Post-Campaign Modes & CI
 
 ### Added

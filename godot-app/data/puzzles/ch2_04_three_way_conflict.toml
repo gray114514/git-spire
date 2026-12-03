@@ -1,0 +1,95 @@
+[meta]
+id = "ch2_04_three_way_conflict"
+act = 2
+floor = 4
+kind = "normal"
+title = "2-4 · 三方合并冲突拆弹（3-Way Merge）"
+enemy_name = "冲突拆弹 · 限流阈值之争"
+enemy_dialogue = "main 和 feat/rate-limit 同时修改了 limit.ts 的同一行！执行【保留分叉合流】会触发真实的三方合并冲突——别怕，点击左侧红色的冲突文件打开三方调解器，保留双方逻辑并提交完成合并！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "merge_no_ff",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 9
+total_lessons = 25
+next_encounter_id = "ch2_05_ours_strategy_trap"
+concept_badge = "CH2 · 09/25 // 3-WAY CONFLICT"
+concept_title = "Git 为什么会报冲突？三方合并（Base / Ours / Theirs）"
+why_play_cards = "Git 合并不是盲目比对两个文件，而是找出两分支的共同祖先（Base），再同时对比 Ours（当前 main）和 Theirs（目标分支）。只有双方改了同一处且改动不同时，Git 才会暂停合并，把决定权交给你。"
+command_explained = "① 打出【保留分叉合流】指向 feat/rate-limit，触发冲突并暂停在 MERGING 状态；② 点击左侧红色【冲突区】的 limit.ts，在三方解决器中选择合并双方（Both）或编辑保留双方逻辑并标记已解决；③ 打出【固化快照】生成双父合并提交！"
+watch_for = "冲突爆发时左侧会出现鲜红的【Conflict 冲突区】与不可打出的冲突警报——这在真实开发里极其正常！解决并暂存后，红色区清空，【固化快照】即刻收尾合并！"
+
+[puzzle]
+chapter = 2
+order_in_chapter = 4
+next_case_id = "ch2_05_ours_strategy_trap"
+par_steps = 2
+tool_mode = true
+open_source_origin = "Git Merge-ORT 算法 — Elijah Newren (2021)"
+real_world_story = "当两条分支在同一文件同一区域做出不同修改，哪怕是最先进的 Git 默认合并引擎 ORT（Ostensibly Recursive's Twin）也拒绝替人类瞎猜业务意图。它会写入 `<<<<<<< HEAD` / `=======` / `>>>>>>>` 冲突标记并在 .git/index 里记录 Stage 1(Base)/2(Ours)/3(Theirs) 三个版本等待开发者裁决。"
+source_url = "https://git-scm.com/docs/git-merge#_how_conflicts_are_presented"
+branch_protections = [
+    "将 feat/rate-limit 合并进 main 且无残留冲突标记",
+    "同时保留 main 的 BURST_GUARD 与 feat/rate-limit 的 RATE_LIMIT = 500",
+]
+trap_rules = []
+concepts = ["3-Way Merge", "Conflict Resolution", "MERGING State"]
+
+[repos.yours]
+init_script = '''
+write limit.ts "export const RATE_LIMIT = 100;\n"
+git add .
+git commit -m "chore: init default rate limit"
+git switch -c feat/rate-limit
+write limit.ts "export const RATE_LIMIT = 500;\nexport const WINDOW_SEC = 60;\n"
+git add .
+git commit -m "feat: raise rate limit to 500 with sliding window"
+git switch main
+write limit.ts "export const RATE_LIMIT = 200;\nexport const BURST_GUARD = true;\n"
+git add .
+git commit -m "hotfix: enable burst guard on main"
+'''
+
+[[win_conditions]]
+label = "feat/rate-limit 已合入 main 且生成双父合并节点"
+[win_conditions.check]
+type = "commit_parent_count_at_least"
+repo = "yours"
+branch = "main"
+min_parents = 2
+
+[[win_conditions]]
+label = "feat/rate-limit 已成为 main 的祖先"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "feat/rate-limit"
+descendant = "main"
+
+[[win_conditions]]
+label = "limit.ts 保留主干的 BURST_GUARD"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "limit.ts"
+substring = "BURST_GUARD"
+
+[[win_conditions]]
+label = "limit.ts 保留特性分支的 WINDOW_SEC"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "limit.ts"
+substring = "WINDOW_SEC"
+
+[[win_conditions]]
+label = "工作区干净且无未解决冲突"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

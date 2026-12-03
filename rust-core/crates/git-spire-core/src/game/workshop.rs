@@ -93,6 +93,7 @@ pub fn build_free_sandbox_encounter() -> EncounterDef {
         RepoSetupDef {
             clone_from: None,
             init_script: origin_script,
+            post_clone_script: String::new(),
         },
     );
     repos.insert(
@@ -100,6 +101,7 @@ pub fn build_free_sandbox_encounter() -> EncounterDef {
         RepoSetupDef {
             clone_from: Some("origin".to_string()),
             init_script: yours_script,
+            post_clone_script: String::new(),
         },
     );
 
@@ -144,6 +146,7 @@ pub fn build_free_sandbox_encounter() -> EncounterDef {
             ],
         },
         tutorial: None,
+        puzzle: None,
         repos,
         enemy_turns: Vec::new(),
         win_conditions: Vec::new(),

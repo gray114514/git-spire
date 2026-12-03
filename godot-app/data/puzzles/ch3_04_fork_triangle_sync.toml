@@ -1,0 +1,113 @@
+[meta]
+id = "ch3_04_fork_triangle_sync"
+act = 3
+floor = 4
+kind = "elite"
+title = "3-4 · GitHub Fork 三角协作（upstream ↔ origin ↔ local）"
+enemy_name = "开源贡献 · 三仓三角同步"
+enemy_dialogue = "你 Fork 了一个热门开源项目准备提 PR！现在真正的三仓三角摆在眼前：官方上游 `upstream/main` 已经推进了 2 条新提交，你的云端 Fork `origin/main` 和本地 `main`、以及特性分支 `feat/pr` 全都落后了！按标准开源流程完成三角同步！"
+par_turns = 6
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "fetch_upstream",
+    "switch_branch",
+    "merge_ff",
+    "push_safe",
+    "rebase",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 15
+total_lessons = 25
+next_encounter_id = "ch3_05_k8s_cherry_pick_backport"
+concept_badge = "CH3 · 15/25 // FORK TRIANGLE"
+concept_title = "开源提 PR 必修课：upstream、origin、local 三角关系"
+why_play_cards = "参与任何 GitHub 开源项目都有三个仓库：\n• `upstream`：官方主仓（你只有只读权限，从它拉取最新进度）\n• `origin`：你账号下的 Fork 副本（你有推送权限，用来承接你的 PR 分支）\n• `local`（yours）：你电脑上的本地工作仓\n黄金原则：绝不在本地 `main` 写业务代码，让 `upstream/main → local main → origin/main` 永远保持干净的快进单向流！"
+command_explained = "① 【同步上游 git fetch upstream】拉取官方最新提交；② 【轨道跃迁】切到 `main`；③ 【快进合流】指向 `upstream/main`；④ 【常规推送 push】把同步后的 `main` 推回你的 `origin`；⑤ 切回 `feat/pr`；⑥ 【变基 rebase】指向 `upstream/main`！"
+watch_for = "留意中央 DAG 中同时出现 `upstream/main` 和 `origin/main` 两个不同颜色的远端标签！沿着三角路径依次推进，让 `local main`、`origin/main` 紧贴 `upstream/main`，并让 `feat/pr` 站在最新上游头顶！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 4
+next_case_id = "ch3_05_k8s_cherry_pick_backport"
+par_steps = 6
+tool_mode = true
+open_source_origin = "GitHub Triangular Workflow — 开源 Fork PR 标准范式"
+real_world_story = "Git 2.0+ 专门围绕「Triangular Workflow（三角工作流）」优化了 `remote.pushDefault` 等配置。从 React、Kubernetes 到 Godot，成千上万名开源贡献者每天都在 `upstream`（拉取上游）、`local`（本地开发变基）与 `origin`（推送 Fork 发 PR）之间循环流转。"
+source_url = "https://git-scm.com/docs/gitworkflows#_triangular_workflow"
+branch_protections = [
+    "本地 main 必须严格与 upstream/main 对齐",
+    "云端 Fork origin/main 必须同步推进至 upstream/main",
+    "PR 分支 feat/pr 必须线性变基至最新 upstream/main 之上",
+]
+trap_rules = []
+concepts = ["Fork Triangle", "git fetch upstream", "Triangular Workflow"]
+
+[repos.upstream]
+init_script = '''
+write engine.ts "export const coreVersion = \"1.0\";\n"
+git add .
+git commit -m "chore(upstream): v1.0 baseline"
+'''
+post_clone_script = '''
+write plugin_api.ts "export const pluginSdk = \"v2\";\n"
+git add .
+git commit -m "feat(upstream): add plugin sdk v2"
+write engine.ts "export const coreVersion = \"1.2\";\n"
+git add .
+git commit -m "chore(upstream): bump core to 1.2"
+'''
+
+[repos.origin]
+clone_from = "upstream"
+init_script = '''
+git switch main
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch -c feat/pr
+write my_contrib.ts "export const contributorFeature = \"dark-theme\";\n"
+git add .
+git commit -m "feat: add dark theme contribution"
+'''
+
+[[win_conditions]]
+label = "已拉取上游仓库最新提交（upstream/main）"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/remotes/upstream/main"
+remote_repo = "upstream"
+remote_ref = "refs/heads/main"
+
+[[win_conditions]]
+label = "本地 main 已快进对齐 upstream/main"
+[win_conditions.check]
+type = "ref_equals_ref"
+repo = "yours"
+ref_a = "refs/heads/main"
+ref_b = "refs/remotes/upstream/main"
+
+[[win_conditions]]
+label = "你的 Fork（origin/main）已同步推送至最新 upstream/main"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "origin"
+ref_name = "refs/heads/main"
+remote_repo = "upstream"
+remote_ref = "refs/heads/main"
+
+[[win_conditions]]
+label = "feat/pr 已线性变基至最新 upstream/main 之上"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat/pr"
+ancestor = "refs/remotes/upstream/main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true

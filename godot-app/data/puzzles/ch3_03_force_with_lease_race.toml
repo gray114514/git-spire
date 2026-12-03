@@ -1,0 +1,110 @@
+[meta]
+id = "ch3_03_force_with_lease_race"
+act = 3
+floor = 3
+kind = "elite"
+title = "3-3 · 强推血案：--force vs --force-with-lease"
+enemy_name = "多人协作 PR 竞态"
+enemy_dialogue = "你刚在本地重写了共享 PR 分支 feat/auth 的提交历史，准备推送上 GitHub！但你不知道的是：就在 30 秒前，队友刚往 origin/feat/auth 推送了一条救命的 `security audit fix`！试试两个强推按钮，亲眼见证谁在保护队友心血！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "push_force_danger",
+    "push_lease",
+    "fetch",
+    "rebase",
+]
+starting_relics = [
+    "reflog_watch",
+]
+
+[tutorial]
+lesson_number = 14
+total_lessons = 25
+next_encounter_id = "ch3_04_fork_triangle_sync"
+concept_badge = "CH3 · 14/25 // --FORCE-WITH-LEASE"
+concept_title = "为什么资深工程师永远禁用裸 --force？"
+why_play_cards = "变基或 amend 后历史发生分叉，普通 push 会被拒绝。很多人习惯顺手敲 `git push --force`，但它像一台蒙眼推土机——如果期间队友往同一 PR 分支推了新提交，会被你一秒蒸发！\n而 `git push --force-with-lease` 就像数据库乐观锁（CAS）：它先检查远端指针是否还等于你上次 fetch 时看到的值，若被人动过，立刻拒绝并保住队友代码！"
+command_explained = "① 先点【安全推送 --force-with-lease】，看它果断拒推并报 `stale info` 拯救队友提交（也可大胆试一次【暴力强推 --force】触发经典事故诊断再免费撤销！）；② 执行【同步远端 git fetch】拿到队友的 `origin/feat/auth`；③ 执行【变基 rebase】指向 `origin/feat/auth`；④ 再次【安全推送 --force-with-lease】无损上线！"
+watch_for = "重点体会安全锁的工作方式：fetch 之前 `--force-with-lease` 拒推是在救命！拉取并 rebase 融合队友的 `security audit fix` 后，再推送就能同时保住双方的改动！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 3
+next_case_id = "ch3_04_fork_triangle_sync"
+par_steps = 3
+tool_mode = true
+open_source_origin = "Git 1.8.5 --force-with-lease 乐观锁设计 — Junio Hamano (2013)"
+real_world_story = "2013 年 Git 1.8.5 专门引入 `--force-with-lease` 来终结团队协作中最惨烈的「强推覆盖队友 PR 提交」事故。它的核心思想源自并发编程的 Compare-And-Swap：只有当远端引用仍匹配你本地认知的期望哈希时，才允许更新远端历史。"
+source_url = "https://git-scm.com/docs/git-push#Documentation/git-push.txt---force-with-leaseltrefnamegt"
+branch_protections = [
+    "严禁覆盖抹除队友推送到 origin/feat/auth 的 security audit fix 提交",
+    "将你本地的 feat/auth 改动与队友提交整合后安全推送到 origin/feat/auth",
+]
+trap_rules = [
+    "force_push_overwrote_teammate",
+]
+concepts = ["git push --force-with-lease", "CAS Optimistic Lock", "Co-Authored PR"]
+
+[repos.origin]
+init_script = '''
+write auth.ts "export const auth = \"v1\";\n"
+git add .
+git commit -m "chore: init auth module"
+git switch -c feat/auth
+write oauth.ts "export const oauthProvider = \"github\";\n"
+git add .
+git commit -m "feat: initial oauth draft"
+git switch main
+write health.ts "export const healthCheck = true;\n"
+git add .
+git commit -m "chore: add health check endpoint"
+'''
+post_clone_script = '''
+git switch feat/auth
+write security_audit.ts "export const csrfTokenCheck = true;\n"
+git add .
+git commit -m "T1: security audit fix"
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch -c feat/auth origin/feat/auth
+git rebase main
+write pkce.ts "export const pkceRefresh = true;\n"
+git add .
+git commit -m "feat: oauth pkce with token refresh"
+'''
+
+[[win_conditions]]
+label = "远端 origin/feat/auth 完好保留队友的 security audit fix"
+[win_conditions.check]
+type = "remote_contains_message"
+repo = "origin"
+branch = "feat/auth"
+substring = "security audit fix"
+
+[[win_conditions]]
+label = "远端 origin/feat/auth 已包含你修订的 oauth pkce 提交"
+[win_conditions.check]
+type = "remote_contains_message"
+repo = "origin"
+branch = "feat/auth"
+substring = "oauth pkce"
+
+[[win_conditions]]
+label = "本地 feat/auth 与远端 origin/feat/auth 完全同步"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/heads/feat/auth"
+remote_repo = "origin"
+remote_ref = "refs/heads/feat/auth"
+
+[[win_conditions]]
+label = "工作区干净且无冲突"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

@@ -1,0 +1,94 @@
+[meta]
+id = "ch1_04_gitignore_trap"
+act = 1
+floor = 4
+kind = "normal"
+title = "1-4 · .gitignore 陷阱与 git rm --cached"
+enemy_name = "经典陷阱 · 已追踪密钥"
+enemy_dialogue = "工作区飘着未追踪的 debug.log 和 cache.tmp，同时还有一份早已被提交进历史追踪的 .env！试试把它们写进 .gitignore，看看为什么 .env 依然顽固地留在追踪清单里。"
+par_turns = 5
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "gitignore_add",
+    "rm_cached",
+    "add_all",
+    "commit",
+]
+starting_relics = [
+    ".gitignore",
+]
+
+[tutorial]
+lesson_number = 4
+total_lessons = 25
+next_encounter_id = "ch1_05_branch_parallel"
+concept_badge = "CH1 · 04/25 // .GITIGNORE TRAP"
+concept_title = "为什么写进了 .gitignore，文件还是被 Git 追踪？"
+why_play_cards = "这是 Git 新手遇到频率最高的问题之一：.gitignore 只会拦截「从未进入过索引的未追踪文件」，一旦某个文件（如 .env）已经被提交过，.gitignore 对它完全无效！"
+command_explained = "① 点击【写入 .gitignore】添加 *.log、*.tmp 和 .env；② 对已追踪的 .env 执行 git rm --cached .env（仅移出索引、不删本地硬盘文件）；③ git add .gitignore 并 git commit 固化清理。"
+watch_for = "在 .gitignore 编辑器里加入 .env 时，系统会弹出「经典陷阱诊断」提醒你 .env 仍在追踪索引中！随后用【剥离追踪】点选 .env，看它瞬间从绿色追踪区掉进灰色【已忽略 Ignored】区并亮出命中规则 `.env`！"
+
+[puzzle]
+chapter = 1
+order_in_chapter = 4
+next_case_id = "ch1_05_branch_parallel"
+par_steps = 5
+tool_mode = true
+open_source_origin = "StackOverflow 最高赞 Git 问答 Top 5 — .gitignore 不生效之谜"
+real_world_story = "无数开源项目曾因开发者先把 .env 或 IDE 配置推上 GitHub，事后补写 .gitignore 却发现该文件后续修改仍不断出现在 git status 中。Git 官方手册明确指出：必须先用 git rm --cached 将文件从 Index 移除，.gitignore 才会接管它。"
+source_url = "https://git-scm.com/docs/gitignore"
+branch_protections = [
+    "debug.log 与 cache.tmp 必须命中 .gitignore 进入灰色忽略区",
+    ".env 必须从 Git 追踪索引剥离（不可删本地文件）",
+    "清理后的 .gitignore 与剥离记录需提交并保持工作区干净",
+]
+trap_rules = [
+    "gitignore_tracked_trap",
+]
+concepts = [".gitignore", "git rm --cached", "git check-ignore"]
+
+[repos.yours]
+init_script = '''
+write app.ts "export const app = \"core\";\n"
+write .env "DB_PASSWORD=local_dev_only\n"
+git add .
+git commit -m "oops: init app with tracked .env"
+write debug.log "2026-12-03T08:00:00Z boot ok\n"
+write cache.tmp "compiled-bytecode-cache\n"
+'''
+
+[[win_conditions]]
+label = "debug.log 已被 .gitignore 规则忽略"
+[win_conditions.check]
+type = "file_ignored"
+repo = "yours"
+path = "debug.log"
+
+[[win_conditions]]
+label = "cache.tmp 已被 .gitignore 规则忽略"
+[win_conditions.check]
+type = "file_ignored"
+repo = "yours"
+path = "cache.tmp"
+
+[[win_conditions]]
+label = ".env 已从追踪索引中剥离"
+[win_conditions.check]
+type = "file_not_in_index"
+repo = "yours"
+path = ".env"
+
+[[win_conditions]]
+label = "清理记录已提交至 main（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区与暂存区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

@@ -1,0 +1,64 @@
+[meta]
+id = "ch1_02_git_commit"
+act = 1
+floor = 2
+kind = "normal"
+title = "1-2 · 固化不可变快照（git commit）"
+enemy_name = "三区导览 · 待打包暂存"
+enemy_dialogue = "feature.ts 已经在青色【暂存区】里准备就绪！执行【固化快照】，把它刻入 main 分支的不可变历史节点。"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 2
+total_lessons = 25
+next_encounter_id = "ch1_03_restore_vs_staged"
+concept_badge = "CH1 · 02/25 // GIT COMMIT"
+concept_title = "提交快照：暂存区 → HEAD 历史节点"
+why_play_cards = "暂存区里的改动只是「准备清单」，只有运行 git commit 才会真正生成一条带唯一 SHA 哈希的不可变 Commit 对象，并把 HEAD 与 main 向前推进一格。"
+command_explained = "git commit -m \"...\" —— 将当前暂存区完整树结构固化为新提交，完成后工作区与暂存区回到与 HEAD 一致的纯净状态。"
+watch_for = "打出【固化快照】后，看两点变化：① 中央 DAG 轨道上 main 与 HEAD 同步长出一个新节点；② 左侧 feature.ts 从青色【暂存区】转入绿色【已提交 HEAD】！"
+
+[puzzle]
+chapter = 1
+order_in_chapter = 2
+next_case_id = "ch1_03_restore_vs_staged"
+par_steps = 1
+tool_mode = true
+open_source_origin = "Git 对象模型 — 快照而非差异补丁 (2005)"
+real_world_story = "与 SVN / CVS 按文件保存文本差异不同，Git 的每一次 commit 都保存整个目录树的完整内容寻址快照（未变的文件仅复用原 Blob 指针）。这让分支切换、历史校验与离线工作都能在毫秒级完成。"
+source_url = "https://git-scm.com/docs/git-commit"
+branch_protections = [
+    "将已暂存的 feature.ts 固化到 main 历史",
+    "提交后工作区与暂存区保持完全干净",
+]
+trap_rules = []
+concepts = ["git commit", "HEAD", "Immutable Snapshot"]
+
+[repos.yours]
+init_script = '''
+write README.md "# Git Spire · Chapter 1\n"
+git add .
+git commit -m "chore: init workspace"
+write feature.ts "export const featureFlag = true;\n"
+git add feature.ts
+'''
+
+[[win_conditions]]
+label = "main 分支生成第 2 条提交快照"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区与暂存区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

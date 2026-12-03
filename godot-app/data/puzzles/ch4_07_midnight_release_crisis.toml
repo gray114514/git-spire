@@ -1,0 +1,172 @@
+[meta]
+id = "ch4_07_midnight_release_crisis"
+act = 4
+floor = 7
+kind = "boss"
+title = "4-7 · 终极试炼：凌晨三点多仓发版总危机"
+enemy_name = "终焉 Boss · 三仓并发发版事故"
+enemy_dialogue = "凌晨三点，全栈终极实战拉响警报！官方上游 `upstream/main` 刚推了紧急货币风控热修；你的 `feat/checkout` 与上游撞了 `checkout.ts`；废弃分支 `legacy/patch` 上藏着必须抢救的 `aes-256-gcm` 加密补丁（但绝不能把 `legacy_junk.ts` 一起合进来）！在不改写 `origin/main` 历史的前提下，在 `release-2.0` 汇合所有改动并刻印 `v2.0.0` 发布标签！"
+par_turns = 6
+max_hp = 90
+max_ap = 3
+starter_deck = [
+    "fetch_upstream",
+    "merge_ff",
+    "merge_no_ff",
+    "cherry_pick",
+    "commit",
+    "tag_release",
+    "switch_branch",
+    "push_safe",
+]
+starting_relics = [
+    ".gitignore",
+    "rerere",
+    "reflog_watch",
+]
+
+[tutorial]
+lesson_number = 25
+total_lessons = 25
+next_encounter_id = ""
+concept_badge = "CH4 · 25/25 // GRAND FINALE"
+concept_title = "全章大考：多仓同步 × 冲突调解 × 精准摘取 × 发布刻印"
+why_play_cards = "真实的生产发版危机从来不是单一命令的考试，而是把整套 Git 拓扑思维融会贯通：上游同步、双轨合并、三方冲突裁决、选择性补丁摘取、不可变里程碑标签，同时严守「绝不改写已发布公共历史」的铁律！"
+command_explained = "推荐通关路线（当前已在 `release-2.0`）：\n① 【同步上游 git fetch upstream】拉取官方热修；\n② 【快进合流】指向 `upstream/main` 将上游热修合入 `release-2.0`；\n③ 【保留分叉合流】指向 `feat/checkout`，打开冲突解决器同时保留 `auditGuard` 与 `taxEngine` 并【固化快照】；\n④ 【时空摘取 cherry-pick】只摘取 `legacy/patch` 上的 `fix: upgrade cipher to aes-256-gcm` 节点（避开 `legacy_junk.ts`！）；\n⑤ 【里程碑刻印】为最终发布节点打上 `v2.0.0` 标签！"
+watch_for = "全部 25 个真实开源拓扑谜题到此收官！点击每个阶段工具时盯紧中央多仓 DAG 与右侧通关检核清单，亲手把这场凌晨三点的三仓危机化险为夷！"
+
+[puzzle]
+chapter = 4
+order_in_chapter = 7
+next_case_id = ""
+par_steps = 6
+tool_mode = true
+open_source_origin = "Git Spire 综合实战 — 多仓发布工程全链路演练"
+real_world_story = "大型开源项目的重大版本发布（Major Release）往往在数小时内同时经历上游安全合入、特性分支冲突收敛、旧分支安全补丁回溯与最终签名打标。掌握了这 25 关背后的拓扑本质，现实工作中几乎没有任何 Git 事故能再令你手足无措。"
+source_url = "https://git-scm.com/docs/gitworkflows"
+branch_protections = [
+    "同步并合入 upstream/main 紧急风控热修",
+    "严禁改写 origin/main 公共历史（origin/main 须为 release-2.0 祖先）",
+    "解决 feat/checkout 冲突，同时保留 auditGuard 与 taxEngine",
+    "精准 cherry-pick aes-256-gcm 加密修复，严禁引入 legacy_junk.ts",
+    "为发版就绪的 release-2.0 打上 v2.0.0 里程碑标签",
+]
+trap_rules = []
+concepts = ["Multi-Repo Release", "3-Way Conflict", "Cherry-Pick Rescue", "Release Tag"]
+
+[repos.upstream]
+init_script = '''
+write .gitignore "*.log\n"
+write checkout.ts "export const currency = \"USD\";\n"
+write crypto.ts "export const cipher = \"sha1\";\n"
+write release.ts "export const channel = \"stable\";\n"
+git add .
+git commit -m "chore(upstream): init release 2.0 baseline"
+'''
+post_clone_script = '''
+write checkout.ts "export const currency = \"USD-STRICT\";\nexport const auditGuard = true;\n"
+git add checkout.ts
+git commit -m "hotfix(upstream): strict currency audit guard"
+'''
+
+[repos.origin]
+clone_from = "upstream"
+init_script = '''
+git switch main
+'''
+
+[repos.yours]
+clone_from = "origin"
+init_script = '''
+git switch -c legacy/patch
+write legacy_junk.ts "export const deprecatedNoise = true;\n"
+git add .
+git commit -m "chore(legacy): deprecated temporary noise"
+write crypto.ts "export const cipher = \"aes-256-gcm\";\n"
+git add .
+git commit -m "fix: upgrade cipher to aes-256-gcm"
+git switch main
+git switch -c feat/checkout
+write checkout.ts "export const currency = \"USD\";\nexport const taxEngine = \"v2\";\n"
+git add .
+git commit -m "feat(checkout): launch tax engine v2"
+git switch main
+git switch -c release-2.0
+'''
+
+[[win_conditions]]
+label = "已同步最新上游 upstream/main"
+[win_conditions.check]
+type = "ref_matches_remote"
+repo = "yours"
+ref_name = "refs/remotes/upstream/main"
+remote_repo = "upstream"
+remote_ref = "refs/heads/main"
+
+[[win_conditions]]
+label = "release-2.0 已合入上游热修 upstream/main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "refs/remotes/upstream/main"
+descendant = "release-2.0"
+
+[[win_conditions]]
+label = "未改写公共历史（origin/main 仍是 release-2.0 祖先）"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "refs/remotes/origin/main"
+descendant = "release-2.0"
+
+[[win_conditions]]
+label = "feat/checkout 已合入 release-2.0"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "feat/checkout"
+descendant = "release-2.0"
+
+[[win_conditions]]
+label = "checkout.ts 同时保留上游风控 auditGuard"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "checkout.ts"
+substring = "auditGuard"
+
+[[win_conditions]]
+label = "checkout.ts 同时保留特性分支 taxEngine"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "checkout.ts"
+substring = "taxEngine"
+
+[[win_conditions]]
+label = "已精准摘取 aes-256-gcm 加密修复"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "crypto.ts"
+substring = "aes-256-gcm"
+
+[[win_conditions]]
+label = "未混入废弃文件 legacy_junk.ts"
+[win_conditions.check]
+type = "file_not_exists"
+repo = "yours"
+path = "legacy_junk.ts"
+
+[[win_conditions]]
+label = "已刻印发布里程碑标签 v2.0.0"
+[win_conditions.check]
+type = "tag_exists"
+repo = "yours"
+tag = "v2.0.0"
+
+[[win_conditions]]
+label = "工作区干净且冲突已全部净化"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

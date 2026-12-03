@@ -18,16 +18,20 @@ signal bridge_error_received(message: String)
 signal bridge_bisect_ready(bisect: Dictionary)
 signal local_repo_updated(snapshot: Dictionary, xray: Dictionary)
 signal workshop_packs_updated(packs: Array)
+signal puzzle_progress_updated(progress: Dictionary)
 
 const TITLE_SCENE_PATH: String = "res://scenes/title/title_scene.tscn"
 const MAP_SCENE_PATH: String = "res://scenes/map/spire_map_scene.tscn"
 const BATTLE_SCENE_PATH: String = "res://scenes/battle/battle_scene.tscn"
 const LOCAL_REPO_SCENE_PATH: String = "res://scenes/inspector/local_repo_scene.tscn"
+const PUZZLE_ARCHIVE_SCENE_PATH: String = "res://scenes/puzzles/puzzle_archive_scene.tscn"
 
 var _bridge: Node = null
-var _managed_mode: String = "none" # "none" | "tutorial" | "campaign" | "quick_drill" | "daily" | "sandbox" | "workshop" | "practice"
+var _managed_mode: String = "none" # "none" | "tutorial" | "puzzle" | "campaign" | "quick_drill" | "daily" | "sandbox" | "workshop" | "practice"
 var active_mode: String = "none"
 var current_tutorial_id: String = ""
+var current_puzzle_case_id: String = ""
+var current_puzzle_pure_cli: bool = false
 var _cached_run_state: Dictionary = {}
 var _cached_snapshot: Dictionary = {}
 var _cached_battle_state: Dictionary = {}
@@ -61,6 +65,14 @@ func is_in_tutorial_mode() -> bool:
 
 func get_current_tutorial_id() -> String:
 	return current_tutorial_id
+
+
+func is_in_puzzle_mode() -> bool:
+	return _managed_mode == "puzzle"
+
+
+func get_current_puzzle_case_id() -> String:
+	return current_puzzle_case_id
 
 func get_bridge() -> Node:
 	return _bridge
@@ -151,6 +163,39 @@ func advance_tutorial_or_campaign(next_lesson_id: String) -> void:
 	else:
 		start_new_campaign(1, 0)
 
+
+
+func open_puzzle_archive() -> void:
+	_clear_modals()
+	_managed_mode = "none"
+	active_mode = "puzzle_archive"
+	current_tutorial_id = ""
+	_change_scene_deferred(PUZZLE_ARCHIVE_SCENE_PATH)
+
+
+func start_puzzle_case(case_id: String, pure_cli_mode: bool = false) -> void:
+	_managed_mode = "puzzle"
+	active_mode = "puzzle"
+	current_tutorial_id = ""
+	current_puzzle_case_id = case_id
+	current_puzzle_pure_cli = pure_cli_mode
+	_cached_snapshot.clear()
+	_cached_battle_state.clear()
+	_cached_bisect_state.clear()
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"start_puzzle_case"):
+		b.call("start_puzzle_case", get_sandbox_dir(), get_data_dir(), case_id, pure_cli_mode)
+	elif b != null and b.has_method(&"start_encounter"):
+		b.call("start_encounter", get_sandbox_dir(), get_data_dir(), case_id, 20261203, pure_cli_mode)
+	goto_battle()
+
+
+func advance_puzzle_case(next_case_id: String) -> void:
+	var trimmed: String = next_case_id.strip_edges()
+	if trimmed.is_empty():
+		open_puzzle_archive()
+	else:
+		start_puzzle_case(trimmed, current_puzzle_pure_cli)
 
 func continue_saved_run() -> bool:
 	var b: Node = ensure_bridge()
@@ -435,6 +480,8 @@ func _connect_bridge_signals(b: Node) -> void:
 		b.connect(&"local_repo_ready", _on_bridge_local_repo)
 	if b.has_signal(&"workshop_packs_ready"):
 		b.connect(&"workshop_packs_ready", _on_bridge_workshop_packs)
+	if b.has_signal(&"puzzle_progress_changed"):
+		b.connect(&"puzzle_progress_changed", _on_bridge_puzzle_progress)
 
 
 func _on_bridge_snapshot(json_str: String) -> void:
@@ -513,6 +560,12 @@ func _on_bridge_workshop_packs(packs_json: String) -> void:
 	if parsed is Array:
 		workshop_packs_updated.emit(parsed as Array)
 
+
+
+func _on_bridge_puzzle_progress(progress_json: String) -> void:
+	var parsed: Variant = JSON.parse_string(progress_json)
+	if parsed is Dictionary:
+		puzzle_progress_updated.emit(parsed as Dictionary)
 
 func _build_offline_run_state(act: int, seed_val: int) -> Dictionary:
 	return {

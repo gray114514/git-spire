@@ -48,6 +48,8 @@ pub struct CardDef {
     pub unplayable: bool,
     pub description: String,
     #[serde(default)]
+    pub ui_interceptor: String,
+    #[serde(default)]
     pub upgrade: Option<CardUpgradeDef>,
 }
 
@@ -138,6 +140,8 @@ pub struct RepoSetupDef {
     pub clone_from: Option<String>,
     #[serde(default)]
     pub init_script: String,
+    #[serde(default)]
+    pub post_clone_script: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -276,6 +280,49 @@ pub enum WinConditionCheck {
         repo: String,
         path: String,
     },
+    CommitParentCountAtLeast {
+        #[serde(default = "default_yours")]
+        repo: String,
+        #[serde(default = "default_main_branch")]
+        branch: String,
+        min_parents: u32,
+    },
+    RefEqualsRef {
+        #[serde(default = "default_yours")]
+        repo: String,
+        ref_a: String,
+        ref_b: String,
+    },
+    BranchIsAncestorOf {
+        #[serde(default = "default_yours")]
+        repo: String,
+        ancestor: String,
+        descendant: String,
+    },
+    FileIgnored {
+        #[serde(default = "default_yours")]
+        repo: String,
+        path: String,
+    },
+    FileNotExists {
+        #[serde(default = "default_yours")]
+        repo: String,
+        path: String,
+    },
+    RemoteContainsMessage {
+        #[serde(default = "default_origin")]
+        repo: String,
+        #[serde(default = "default_main_branch")]
+        branch: String,
+        substring: String,
+    },
+    CommitMessageNotInHistory {
+        #[serde(default = "default_yours")]
+        repo: String,
+        #[serde(default = "default_main_branch")]
+        branch: String,
+        substring: String,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -302,11 +349,65 @@ pub struct TutorialMeta {
     pub watch_for: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PuzzleMeta {
+    #[serde(default)]
+    pub chapter: u32,
+    #[serde(default)]
+    pub order_in_chapter: u32,
+    #[serde(default)]
+    pub next_case_id: String,
+    #[serde(default = "default_par_steps")]
+    pub par_steps: u32,
+    #[serde(default = "default_true")]
+    pub tool_mode: bool,
+    #[serde(default)]
+    pub open_source_origin: String,
+    #[serde(default)]
+    pub real_world_story: String,
+    #[serde(default)]
+    pub source_url: String,
+    #[serde(default)]
+    pub branch_protections: Vec<String>,
+    #[serde(default)]
+    pub trap_rules: Vec<String>,
+    #[serde(default)]
+    pub concepts: Vec<String>,
+}
+
+impl Default for PuzzleMeta {
+    fn default() -> Self {
+        Self {
+            chapter: 0,
+            order_in_chapter: 0,
+            next_case_id: String::new(),
+            par_steps: default_par_steps(),
+            tool_mode: true,
+            open_source_origin: String::new(),
+            real_world_story: String::new(),
+            source_url: String::new(),
+            branch_protections: Vec::new(),
+            trap_rules: Vec::new(),
+            concepts: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrapAlert {
+    pub id: String,
+    pub title: String,
+    pub explanation: String,
+    pub suggested_fix: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct EncounterDef {
     pub meta: EncounterMeta,
     #[serde(default)]
     pub tutorial: Option<TutorialMeta>,
+    #[serde(default)]
+    pub puzzle: Option<PuzzleMeta>,
     pub repos: BTreeMap<String, RepoSetupDef>,
     #[serde(default)]
     pub enemy_turns: Vec<EnemyTurnDef>,
@@ -410,6 +511,55 @@ impl ContentCatalog {
                 .map_err(|e| ContentError::Toml(path.display().to_string(), e))?;
             out.push(def);
         }
+        Ok(out)
+    }
+
+    /// Loads a single puzzle case TOML from `data_dir/puzzles/{case_id}.toml`.
+    pub fn load_puzzle_case(data_dir: &Path, case_id: &str) -> Result<EncounterDef, ContentError> {
+        let path = data_dir.join("puzzles").join(format!("{case_id}.toml"));
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| ContentError::Io(path.display().to_string(), e))?;
+        let def: EncounterDef = toml::from_str(&raw)
+            .map_err(|e| ContentError::Toml(path.display().to_string(), e))?;
+        Ok(def)
+    }
+
+    /// Scans `data_dir/puzzles/*.toml` sorted by `(chapter, order_in_chapter, id)`.
+    pub fn load_all_puzzles(data_dir: &Path) -> Result<Vec<EncounterDef>, ContentError> {
+        let puzzle_dir = data_dir.join("puzzles");
+        let mut paths = Vec::new();
+        if puzzle_dir.exists() {
+            let entries = fs::read_dir(&puzzle_dir)
+                .map_err(|e| ContentError::Io(puzzle_dir.display().to_string(), e))?;
+            for entry in entries {
+                let entry =
+                    entry.map_err(|e| ContentError::Io(puzzle_dir.display().to_string(), e))?;
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("toml") {
+                    paths.push(path);
+                }
+            }
+        }
+        paths.sort();
+        let mut out = Vec::with_capacity(paths.len());
+        for path in paths {
+            let raw = fs::read_to_string(&path)
+                .map_err(|e| ContentError::Io(path.display().to_string(), e))?;
+            let def: EncounterDef = toml::from_str(&raw)
+                .map_err(|e| ContentError::Toml(path.display().to_string(), e))?;
+            out.push(def);
+        }
+        out.sort_by(|a, b| {
+            let pa = a.puzzle.as_ref();
+            let pb = b.puzzle.as_ref();
+            let ca = pa.map(|p| p.chapter).unwrap_or(u32::MAX);
+            let cb = pb.map(|p| p.chapter).unwrap_or(u32::MAX);
+            let oa = pa.map(|p| p.order_in_chapter).unwrap_or(u32::MAX);
+            let ob = pb.map(|p| p.order_in_chapter).unwrap_or(u32::MAX);
+            ca.cmp(&cb)
+                .then_with(|| oa.cmp(&ob))
+                .then_with(|| a.meta.id.cmp(&b.meta.id))
+        });
         Ok(out)
     }
 
@@ -558,6 +708,14 @@ fn default_yours() -> String {
 
 fn default_main_ref() -> String {
     "refs/heads/main".to_string()
+}
+
+fn default_main_branch() -> String {
+    "main".to_string()
+}
+
+fn default_par_steps() -> u32 {
+    3
 }
 
 fn default_true() -> bool {

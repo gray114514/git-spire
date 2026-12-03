@@ -1,0 +1,81 @@
+[meta]
+id = "ch1_05_branch_parallel"
+act = 1
+floor = 5
+kind = "normal"
+title = "1-5 · 分支本质与平行开发（switch -c）"
+enemy_name = "主干守护 · 独立特性轨"
+enemy_dialogue = "main 是全团队共享的受保护主干，不要直接往上面提交实验补丁！先开辟一条 feat/patch 分支，再把工作区里的 patch.ts 暂存并提交到新轨道上。"
+par_turns = 3
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_create",
+    "add_all",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 5
+total_lessons = 25
+next_encounter_id = "ch2_01_merge_ff"
+concept_badge = "CH1 · 05/25 // GIT SWITCH -C"
+concept_title = "分支不是复制文件夹，只是 41 字节的轻量指针"
+why_play_cards = "Git 的分支只是一个指向某个 Commit SHA 的文本文件（.git/refs/heads/<name>）。开分支几乎零开销，这让「每个需求/修复独立开分支，保护 main 主干」成为现代开源协作的黄金准则。"
+command_explained = "① git switch -c feat/patch —— 原地新建 feat/patch 指针并将 HEAD 指向它（保留工作区未提交的 patch.ts）；② git add .；③ git commit 推进 feat/patch，而 main 稳稳停在原位。"
+watch_for = "连续打出【开辟支线】→【暂存变更】→【固化快照】，盯紧中央 DAG：你会看到 feat/patch 长出一颗新节点，而 main 仍牢牢停在初始基线！"
+
+[puzzle]
+chapter = 1
+order_in_chapter = 5
+next_case_id = "ch2_01_merge_ff"
+par_steps = 3
+tool_mode = true
+open_source_origin = "GitHub Flow — Scott Chacon (2011)"
+real_world_story = "Git 轻量分支催生了 GitHub Flow：任何新功能与修复都从 main 拉出独立分支开发，测试与 Code Review 通过后再合回主干。即便切分支时工作区已有新写的文件，只要不与目标分支冲突，Git 也会把它们安全带过去。"
+source_url = "https://git-scm.com/docs/git-switch"
+branch_protections = [
+    "禁止直接向 main 写入新提交（main 须保持 1 条基线提交）",
+    "在新分支 feat/patch 上完成 patch.ts 的提交",
+]
+trap_rules = []
+concepts = ["git switch -c", "Branch Pointer", "GitHub Flow"]
+
+[repos.yours]
+init_script = '''
+write core.ts "export const engine = \"v1.0\";\n"
+git add .
+git commit -m "chore: init main baseline"
+write patch.ts "export const hotfixPatch = true;\n"
+'''
+
+[[win_conditions]]
+label = "HEAD 位于新分支 feat/patch"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "feat/patch"
+
+[[win_conditions]]
+label = "main 保持原样未受污染（恰好 1 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 1
+max_commits = 1
+
+[[win_conditions]]
+label = "feat/patch 包含新提交（>= 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/patch"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

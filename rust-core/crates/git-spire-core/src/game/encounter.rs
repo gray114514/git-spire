@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::game::content::{EncounterDef, WinConditionCheck, WinConditionDef};
+use crate::git::reader::match_gitignore_rule_in_repo;
 use crate::git::sandbox::{SandboxError, SandboxManager};
 use crate::snapshot::{FileStatusKind, HeadMode, RepoSnapshot, RepoState};
 
@@ -25,7 +26,11 @@ pub struct AssertionResult {
 }
 
 /// Initializes all declarative repositories for an encounter inside an isolated sandbox.
-/// First initializes standalone repos (no `clone_from`), then initializes cloned repos.
+///
+/// Supports arbitrary multi-hop `clone_from` topologies (e.g. `upstream` -> `origin` -> `yours`),
+/// configures `receive.denyCurrentBranch = updateInstead` on non-`yours` repos so real `git push`
+/// / `--force-with-lease` / `--force` work cleanly, auto-wires `upstream` remote in `yours` when
+/// `[repos.upstream]` exists, and runs optional `post_clone_script` hooks after all clones finish.
 pub fn initialize_encounter_sandbox(
     manager: &SandboxManager,
     encounter: &EncounterDef,
@@ -33,24 +38,93 @@ pub fn initialize_encounter_sandbox(
 ) -> Result<(PathBuf, PathBuf), EncounterError> {
     let sandbox_dir = manager.create_encounter_sandbox(sandbox_name)?;
 
-    // Pass 1: base repos (e.g. `origin`).
-    for (repo_name, repo_def) in &encounter.repos {
-        if repo_def.clone_from.is_some() {
-            continue;
+    let mut initialized: HashSet<String> = HashSet::new();
+    let total = encounter.repos.len();
+
+    // Topological waves so `upstream` -> `origin` -> `yours` always initializes in dependency order.
+    while initialized.len() < total {
+        let mut ready: Vec<String> = encounter
+            .repos
+            .iter()
+            .filter(|(name, def)| {
+                !initialized.contains(name.as_str())
+                    && def
+                        .clone_from
+                        .as_deref()
+                        .is_none_or(|parent| initialized.contains(parent))
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+
+        if ready.is_empty() {
+            let remaining: Vec<String> = encounter
+                .repos
+                .keys()
+                .filter(|k| !initialized.contains(k.as_str()))
+                .cloned()
+                .collect();
+            return Err(EncounterError::Setup(format!(
+                "cyclic or unresolved clone_from dependency among repos: {remaining:?}"
+            )));
         }
-        let repo_dir = sandbox_dir.join(repo_name);
-        fs::create_dir_all(&repo_dir).map_err(|e| EncounterError::Setup(e.to_string()))?;
-        manager.run_isolated_git(&sandbox_dir, repo_name, &["init", "-b", "main"])?;
-        manager.run_script(&sandbox_dir, repo_name, &repo_def.init_script)?;
+        ready.sort();
+
+        for repo_name in ready {
+            let repo_def = &encounter.repos[&repo_name];
+            if let Some(clone_from) = &repo_def.clone_from {
+                manager.clone_local_repo(&sandbox_dir, clone_from, &repo_name)?;
+            } else {
+                let repo_dir = sandbox_dir.join(&repo_name);
+                fs::create_dir_all(&repo_dir)
+                    .map_err(|e| EncounterError::Setup(e.to_string()))?;
+                manager.run_isolated_git(&sandbox_dir, &repo_name, &["init", "-b", "main"])?;
+            }
+
+            // Enable pushing to checked-out branches on remote repos (`origin`, `upstream`, etc.).
+            if repo_name != "yours" {
+                manager.allow_push_to_checked_out_branch(&sandbox_dir, &repo_name)?;
+            }
+
+            // Auto-wire `upstream` remote in `yours` when `[repos.upstream]` exists so GitHub
+            // Fork Triangle (`upstream <-> origin <-> local`) works out of the box.
+            if repo_name == "yours"
+                && encounter.repos.contains_key("upstream")
+                && initialized.contains("upstream")
+            {
+                manager.wire_sibling_remote(&sandbox_dir, "yours", "upstream", "upstream")?;
+            }
+
+            if !repo_def.init_script.trim().is_empty() {
+                manager.run_script(&sandbox_dir, &repo_name, &repo_def.init_script)?;
+            }
+            initialized.insert(repo_name);
+        }
     }
 
-    // Pass 2: cloned repos (e.g. `yours` cloned from `origin`).
-    for (repo_name, repo_def) in &encounter.repos {
-        let Some(clone_from) = &repo_def.clone_from else {
-            continue;
-        };
-        manager.clone_local_repo(&sandbox_dir, clone_from, repo_name)?;
-        manager.run_script(&sandbox_dir, repo_name, &repo_def.init_script)?;
+    // Ensure `upstream` remote is wired in `yours` even if `upstream` initialized in the same wave.
+    if encounter.repos.contains_key("yours") && encounter.repos.contains_key("upstream") {
+        let has_upstream = manager
+            .run_isolated_git(&sandbox_dir, "yours", &["remote", "get-url", "upstream"])
+            .is_ok();
+        if !has_upstream {
+            manager.wire_sibling_remote(&sandbox_dir, "yours", "upstream", "upstream")?;
+        }
+    }
+
+    // Phase B: run optional `post_clone_script` hooks after ALL repos have been cloned/initialized,
+    // in deterministic order (`upstream` -> `origin` -> other remotes -> `yours`).
+    let mut post_order: Vec<&String> = encounter.repos.keys().collect();
+    post_order.sort_by_key(|name| match name.as_str() {
+        "upstream" => (0u8, name.as_str()),
+        "origin" => (1u8, name.as_str()),
+        "yours" => (3u8, name.as_str()),
+        _ => (2u8, name.as_str()),
+    });
+    for repo_name in post_order {
+        let script = &encounter.repos[repo_name].post_clone_script;
+        if !script.trim().is_empty() {
+            manager.run_script(&sandbox_dir, repo_name, script)?;
+        }
     }
 
     let yours_dir = sandbox_dir.join("yours");
@@ -357,6 +431,123 @@ fn evaluate_single_condition(
                     .any(|e| String::from_utf8_lossy(e.path(&index).as_ref()) == *path)
             }
         }
+        WinConditionCheck::CommitParentCountAtLeast {
+            repo,
+            branch,
+            min_parents,
+        } => {
+            let repo_path = sandbox_dir.join(repo);
+            let Ok(gix_repo) = gix::open(&repo_path) else {
+                return false;
+            };
+            let Some(tip_oid) = resolve_ref_oid(&repo_path, &normalize_branch_ref(branch))
+                .or_else(|| resolve_ref_oid(&repo_path, branch))
+            else {
+                return false;
+            };
+            // Walk first-parent spine so e.g. a 4-parent octopus merge followed by another merge
+            // commit still satisfies `min_parents = 4`.
+            let mut current = Some(tip_oid);
+            let mut guard = 0usize;
+            while let Some(oid) = current {
+                if guard >= 256 {
+                    break;
+                }
+                let Ok(commit) = gix_repo.find_commit(oid) else {
+                    break;
+                };
+                let parents: Vec<ObjectId> = commit.parent_ids().map(|p| p.detach()).collect();
+                if parents.len() as u32 >= *min_parents {
+                    return true;
+                }
+                current = parents.first().copied();
+                guard += 1;
+            }
+            false
+        }
+        WinConditionCheck::RefEqualsRef { repo, ref_a, ref_b } => {
+            let repo_path = sandbox_dir.join(repo);
+            let Some(oid_a) = resolve_ref_oid(&repo_path, ref_a) else {
+                return false;
+            };
+            let Some(oid_b) = resolve_ref_oid(&repo_path, ref_b) else {
+                return false;
+            };
+            oid_a == oid_b
+        }
+        WinConditionCheck::BranchIsAncestorOf {
+            repo,
+            ancestor,
+            descendant,
+        } => {
+            let repo_path = sandbox_dir.join(repo);
+            let Ok(gix_repo) = gix::open(&repo_path) else {
+                return false;
+            };
+            let Some(anc_oid) = resolve_ref_oid(&repo_path, ancestor)
+                .or_else(|| resolve_ref_oid(&repo_path, &normalize_branch_ref(ancestor)))
+            else {
+                return false;
+            };
+            let Some(desc_oid) = resolve_ref_oid(&repo_path, descendant)
+                .or_else(|| resolve_ref_oid(&repo_path, &normalize_branch_ref(descendant)))
+            else {
+                return false;
+            };
+            is_ancestor(&gix_repo, anc_oid, desc_oid)
+        }
+        WinConditionCheck::FileIgnored { repo, path } => {
+            if repo == "yours" {
+                if let Some(f) = yours_snapshot.files.iter().find(|f| f.path == *path) {
+                    return f.status == FileStatusKind::Ignored;
+                }
+                // If file does not exist in workdir/index/head, fall back to checking rule match
+                // only when file exists on disk; otherwise untracked/missing is not ignored.
+                false
+            } else {
+                let repo_path = sandbox_dir.join(repo);
+                let file_exists = repo_path.join(path).exists();
+                if !file_exists {
+                    return false;
+                }
+                let in_index = gix::open(&repo_path)
+                    .ok()
+                    .and_then(|r| r.index_or_empty().ok())
+                    .is_some_and(|idx| {
+                        idx.entries()
+                            .iter()
+                            .any(|e| String::from_utf8_lossy(e.path(&idx).as_ref()) == *path)
+                    });
+                !in_index && match_gitignore_rule_in_repo(&repo_path, path).is_some()
+            }
+        }
+        WinConditionCheck::FileNotExists { repo, path } => {
+            let full = sandbox_dir.join(repo).join(path);
+            !full.exists()
+        }
+        WinConditionCheck::RemoteContainsMessage {
+            repo,
+            branch,
+            substring,
+        } => {
+            let repo_path = sandbox_dir.join(repo);
+            history_contains_message(&repo_path, branch, substring)
+        }
+        WinConditionCheck::CommitMessageNotInHistory {
+            repo,
+            branch,
+            substring,
+        } => {
+            let repo_path = sandbox_dir.join(repo);
+            // Require the branch to exist before claiming no matching message is in its history.
+            if resolve_ref_oid(&repo_path, branch)
+                .or_else(|| resolve_ref_oid(&repo_path, &normalize_branch_ref(branch)))
+                .is_none()
+            {
+                return false;
+            }
+            !history_contains_message(&repo_path, branch, substring)
+        }
     }
 }
 
@@ -371,6 +562,12 @@ pub fn is_worktree_clean(snapshot: &RepoSnapshot) -> bool {
 
 pub fn resolve_ref_oid(repo_path: &Path, ref_or_rev: &str) -> Option<ObjectId> {
     let repo = gix::open(repo_path).ok()?;
+    if ref_or_rev == "HEAD"
+        && let Ok(head) = repo.head()
+        && let Some(id) = head.id()
+    {
+        return Some(id.detach());
+    }
     if let Ok(mut reference) = repo.find_reference(ref_or_rev)
         && let Ok(peeled) = reference.peel_to_id()
     {
@@ -530,6 +727,46 @@ fn count_first_parent_commits(repo: &gix::Repository, tip_oid: ObjectId) -> usiz
         current = commit.parent_ids().next().map(|p| p.detach());
     }
     count
+}
+
+/// Checks whether ANY commit reachable from `branch` (full DAG BFS) in `repo_path` has a commit
+/// message containing `substring`.
+pub fn history_contains_message(repo_path: &Path, branch: &str, substring: &str) -> bool {
+    let Ok(gix_repo) = gix::open(repo_path) else {
+        return false;
+    };
+    let Some(tip_oid) = resolve_ref_oid(repo_path, &normalize_branch_ref(branch))
+        .or_else(|| resolve_ref_oid(repo_path, branch))
+    else {
+        return false;
+    };
+
+    let mut visited = HashSet::new();
+    let mut queue = VecDeque::new();
+    visited.insert(tip_oid);
+    queue.push_back(tip_oid);
+
+    let mut guard = 0usize;
+    while let Some(oid) = queue.pop_front() {
+        if guard >= 2048 {
+            break;
+        }
+        guard += 1;
+        let Ok(commit) = gix_repo.find_commit(oid) else {
+            continue;
+        };
+        let msg = String::from_utf8_lossy(commit.message_raw_sloppy().as_ref());
+        if msg.contains(substring) {
+            return true;
+        }
+        for parent in commit.parent_ids() {
+            let p = parent.detach();
+            if visited.insert(p) {
+                queue.push_back(p);
+            }
+        }
+    }
+    false
 }
 
 fn count_stash_entries(repo_path: &Path) -> usize {

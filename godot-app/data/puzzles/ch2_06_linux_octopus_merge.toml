@@ -1,0 +1,121 @@
+[meta]
+id = "ch2_06_linux_octopus_merge"
+act = 2
+floor = 6
+kind = "boss"
+title = "2-6 · Linux 内核章鱼合并（Octopus Merge）"
+enemy_name = "内核集成 · 克苏鲁多轨合流"
+enemy_dialogue = "四条子系统分支正等待合入 main：topic-audio、topic-net、topic-fs 彼此完全无冲突，唯独 topic-conflict 和 main 撞了 driver.ts！用【章鱼多轨合并】一口气把 3 条无冲突分支合成一颗壮观的 4 父节点提交，再单独处理冲突分支！"
+par_turns = 3
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "merge_octopus",
+    "merge_no_ff",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 11
+total_lessons = 25
+next_encounter_id = "ch3_01_fetch_vs_pull"
+concept_badge = "CH2 · 11/25 // OCTOPUS MERGE"
+concept_title = "多于 2 个父节点的提交：Linux 内核的章鱼合并！"
+why_play_cards = "Git 的合并提交并不限制只能有 2 个父节点！当你同时传入多个分支名 `git merge b1 b2 b3`，Git 会自动切换为 octopus（章鱼）策略，生成一颗拥有 N+1 条触手（父指针）的单体合并节点！但章鱼合并有一条铁律：遇到任何需要人工介入的冲突都会立即拒绝执行。"
+command_explained = "① 执行【章鱼多轨合并】（`git merge --no-edit topic-audio topic-net topic-fs`）将 3 条无冲突支线一次凝结成 4 父节点章鱼提交；② 再用【保留分叉合流】合并 topic-conflict，打开冲突解决器保留双方驱动代码并【固化快照】！"
+watch_for = "如果你在终端里尝试把 4 条分支（含 topic-conflict）全丢给章鱼合并，Git 会立刻报错退回并触发章鱼冲突诊断！按「先章鱼收编 3 条纯净支线 → 再单挑冲突支线」两步走，在中央 DAG 欣赏罕见的 4 触手多父提交吧！"
+
+[puzzle]
+chapter = 2
+order_in_chapter = 6
+next_case_id = "ch3_01_fetch_vs_pull"
+par_steps = 3
+tool_mode = true
+open_source_origin = "Linux 内核 — Mark Brown / Linus Torvalds「克苏鲁合并」(2014)"
+real_world_story = "2014 年 Linux 内核音频子系统维护者 Mark Brown 一次性用 Octopus Merge 合并了 66 条互不冲突的驱动分支，Linus 看到这颗长着 66 条触手的提交后打趣称它不是章鱼合并而是「克苏鲁合并（Cthulhu Merge）」。Linux 社区至今仍用它清晰汇总大批无冲突子系统分支。"
+source_url = "https://git-scm.com/docs/merge-strategies"
+branch_protections = [
+    "单次章鱼合并不得包含存在冲突的分支（须先合并 3 条无冲突分支产生 4 父节点）",
+    "所有 4 条特性分支（topic-audio / topic-net / topic-fs / topic-conflict）最终必须全部合入 main",
+]
+trap_rules = [
+    "octopus_with_conflict",
+]
+concepts = ["Octopus Merge", "Multi-Parent Commit", "Subsystem Integration"]
+
+[repos.yours]
+init_script = '''
+write driver.ts "export const driverCore = \"v1\";\n"
+git add .
+git commit -m "chore: linux kernel subsystem base"
+git switch -c topic-audio
+write audio.ts "export const alsaDsp = true;\n"
+git add .
+git commit -m "sound: add alsa dsp driver"
+git switch main
+git switch -c topic-net
+write net.ts "export const tcpBbr = true;\n"
+git add .
+git commit -m "net: enable tcp bbr congestion control"
+git switch main
+git switch -c topic-fs
+write fs.ts "export const ext4FastCommit = true;\n"
+git add .
+git commit -m "fs: enable ext4 fast commit"
+git switch main
+git switch -c topic-conflict
+write driver.ts "export const driverCore = \"v2-irq-threaded\";\nexport const irqMode = \"threaded\";\n"
+git add .
+git commit -m "driver: threaded irq handler"
+git switch main
+write driver.ts "export const driverCore = \"v2-dma-safe\";\nexport const dmaGuard = true;\n"
+git add .
+git commit -m "main: dma memory guard"
+'''
+
+[[win_conditions]]
+label = "topic-audio 已合入 main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "topic-audio"
+descendant = "main"
+
+[[win_conditions]]
+label = "topic-net 已合入 main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "topic-net"
+descendant = "main"
+
+[[win_conditions]]
+label = "topic-fs 已合入 main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "topic-fs"
+descendant = "main"
+
+[[win_conditions]]
+label = "topic-conflict 已合入 main"
+[win_conditions.check]
+type = "branch_is_ancestor_of"
+repo = "yours"
+ancestor = "topic-conflict"
+descendant = "main"
+
+[[win_conditions]]
+label = "main 历史中存在 4 父节点的章鱼合并提交"
+[win_conditions.check]
+type = "commit_parent_count_at_least"
+repo = "yours"
+branch = "main"
+min_parents = 4
+
+[[win_conditions]]
+label = "工作区干净且冲突已全部解决"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

@@ -1,0 +1,107 @@
+[meta]
+id = "ch3_07_github_squash_onto_trap"
+act = 3
+floor = 7
+kind = "boss"
+title = "3-7 · GitHub Squash + 堆叠分支地狱（rebase --onto）"
+enemy_name = "GitHub 经典惨案 · 幽灵重复冲突"
+enemy_dialogue = "GitHub 上最著名的冲突陷阱来了：`feat-A` 刚刚通过「Squash and Merge」合进 `main`（变成了一颗全新哈希的压缩提交 `S`），而你的 `feat-B` 是从旧的 `feat-A` 拉出来的！如果直接 `git rebase main`，Git 会傻傻重放旧 `feat-A` 并跟你自己冲突——用【精准切段 --onto】一刀手术零冲突过关！"
+par_turns = 1
+max_hp = 85
+max_ap = 3
+starter_deck = [
+    "rebase",
+    "rebase_onto_stacked",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 18
+total_lessons = 25
+next_encounter_id = "ch4_01_linus_revert_merge_trap"
+concept_badge = "CH3 · 18/25 // REBASE --ONTO"
+concept_title = "为什么 Squash Merge 后，子分支直接 rebase main 会自己撞自己？"
+why_play_cards = "因为 Squash Merge 把 `feat-A` 的 `A1 + A2` 揉成了 1 颗全新 SHA 的 `S`（且没有任何父指针指向 `feat-A`）。当你站在 `feat-B` 直接执行 `git rebase main` 时，Git 认不出 `A1` 和 `A2` 已经合入，于是把它们再次往 `S` 上重放——立刻爆出毫无意义的「自我冲突」！\n三参数 `git rebase --onto <新基底> <旧起点(不含)> <待迁移分支>` 直接告诉 Git：跳过 `feat-A` 及其之前，只把 `(feat-A..feat-B]` 这一段精准移植到 `main`！"
+command_explained = "先试一次普通【变基 rebase】指向 `main`，亲眼见证 `A1` 与 `S` 撞出冲突并触发「Squash 堆叠重复冲突」诊断！然后免费撤销（Undo），点击【精准切段 --onto】（`git rebase --onto main feat-A feat-B`），0 冲突一秒完成移植！"
+watch_for = "看清三个参数的含义：`--onto main`（新家）、`feat-A`（丢弃旧父段边界）、`feat-B`（要切出来的目标分支）。完成后 `feat-B` 上只保留 B1、B2 两条干净提交，稳稳立在 `main` 的 Squash 提交 `S` 之上！"
+
+[puzzle]
+chapter = 3
+order_in_chapter = 7
+next_case_id = "ch4_01_linus_revert_merge_trap"
+par_steps = 1
+tool_mode = true
+open_source_origin = "GitHub Squash & Merge + Stacked Branches 高频实战事故"
+real_world_story = "在无数采用 GitHub Squash & Merge 的工程团队里，这是每周都会上演的噩梦：PR #1 合并后，基于它开发的 PR #2 突然满屏「跟自己昨天写的代码冲突」。学会 `git rebase --onto main feat-A feat-B`，是区分中级与高级 Git 使用者的分水岭。"
+source_url = "https://git-scm.com/docs/git-rebase#_mode_of_operation"
+branch_protections = [
+    "feat-B 必须线性移植到最新 main 之上且工作区零冲突",
+    "feat-B 历史中不得重新引入或冲突残留旧 feat-A 碎片提交（总计恰好 4 条提交：base + Squash + B1 + B2）",
+]
+trap_rules = [
+    "squash_stacked_conflict",
+]
+concepts = ["git rebase --onto", "Squash & Stacked Trap", "Three-Argument Rebase"]
+
+[repos.yours]
+init_script = '''
+write router.ts "export const routes = [\"/\"];\n"
+git add .
+git commit -m "chore: init router"
+git switch -c feat-A
+write router.ts "export const routes = [\"/\", \"/v1\"];\nexport const aStep = 1;\n"
+git add .
+git commit -m "feat(A1): draft v1 route"
+write router.ts "export const routes = [\"/\", \"/v1\", \"/health\"];\nexport const aStep = 2;\nexport const aDone = true;\n"
+git add .
+git commit -m "feat(A2): finalize v1 and health route"
+git switch -c feat-B
+write billing_route.ts "export const billingRoute = \"/billing\";\n"
+git add .
+git commit -m "feat(B1): add billing route"
+write billing_route.ts "export const billingRoute = \"/billing\";\nexport const invoiceRoute = \"/invoice\";\n"
+git add .
+git commit -m "feat(B2): add invoice route"
+git switch main
+git merge --squash feat-A
+write router.ts "export const routes = [\"/\", \"/v1\", \"/health\"];\nexport const aStep = 2;\nexport const aDone = true;\nexport const squashedInPr = \"#101\";\n"
+git add .
+git commit -m "feat: add v1 and health routes (#101)"
+git switch feat-B
+'''
+
+[[win_conditions]]
+label = "feat-B 已线性移植至最新 main 之上且无冲突"
+[win_conditions.check]
+type = "is_linear_descendant"
+repo = "yours"
+branch = "feat-B"
+ancestor = "main"
+clean_worktree = true
+no_conflicts = true
+no_in_progress_op = true
+
+[[win_conditions]]
+label = "feat-B 精简为恰好 4 条提交（base + Squash S + B1 + B2）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat-B"
+min_commits = 4
+max_commits = 4
+
+[[win_conditions]]
+label = "完整保留 feat-B 的 invoiceRoute 与主干的 squashedInPr"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "billing_route.ts"
+substring = "invoiceRoute"
+
+[[win_conditions]]
+label = "router.ts 保留主干 Squash 合并后的 #101 变更"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "router.ts"
+substring = "#101"

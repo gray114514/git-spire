@@ -1,0 +1,219 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/workbench/gitignore_modal.gd" id="1_gi"]
+
+[node name="GitignoreModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_gi")
+
+[node name="BackdropRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0196078, 0.0235294, 0.0313726, 0.78)
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalFrame" type="PanelContainer" parent="CenterBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterBox/ModalFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="HeaderPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderHBox" type="HBoxContainer" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderTextVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="HeaderIndexLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/HeaderTextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "WORKBENCH // .GITIGNORE RULE EDITOR"
+
+[node name="HeaderTitleLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderHBox/HeaderTextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ".gitignore 忽略规则编辑器"
+
+[node name="CloseButton" type="Button" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 30)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "[ ESC ] 关闭"
+
+[node name="HeaderRule" type="ColorRect" parent="CenterBox/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="BodyMargin" type="MarginContainer" parent="CenterBox/ModalFrame/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 14
+
+[node name="BodyVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="CurrentRulesHeader" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "01 // 当前 .gitignore 规则列表"
+
+[node name="CurrentRulesPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CurrentRulesScroll" type="ScrollContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/CurrentRulesPanel"]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+
+[node name="CurrentRulesVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/CurrentRulesPanel/CurrentRulesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="QuickChipsHeader" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "02 // 一键快捷忽略规则"
+
+[node name="QuickChipsHBox" type="HBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="CustomInputHeader" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "03 // 自定义匹配模式"
+
+[node name="InputRowHBox" type="HBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="PatternLineEdit" type="LineEdit" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/InputRowHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+placeholder_text = "输入忽略规则，例如 *.log、dist/、.env、build/ 或 *.tmp"
+caret_blink = false
+
+[node name="SubmitRuleButton" type="Button" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/InputRowHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(146, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "写入规则 ▸"
+
+[node name="TrackedWarningPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TrackedWarningLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/TrackedWarningPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "⚠ 注意：该文件已被追踪！写入 .gitignore 后仍需打出【剥离追踪 git rm --cached】解除追踪！"
+autowrap_mode = 3
+
+[node name="PreviewPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PreviewVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="PreviewHeaderLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewPanel/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "04 // 实时生效预览 · 写入后将移入【已忽略 · .gitignore】分区"
+
+[node name="PreviewBodyLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/PreviewPanel/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "输入或点选上方快捷规则，即时预览受影响的未追踪文件。"
+autowrap_mode = 3
+
+[node name="FooterRule" type="ColorRect" parent="CenterBox/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="FooterPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FooterHBox" type="HBoxContainer" parent="CenterBox/ModalFrame/RootVBox/FooterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FooterHintLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "提示：.gitignore 仅作用于未追踪(Untracked)文件；已进入索引/HEAD 的文件需配合 git rm --cached"
+clip_text = true

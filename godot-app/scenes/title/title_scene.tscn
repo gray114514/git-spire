@@ -30,20 +30,20 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 64
-theme_override_constants/margin_top = 24
+theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 64
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_bottom = 16
 
 [node name="RootVBox" type="VBoxContainer" parent="RootMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="TopSpacer" type="Control" parent="RootMargin/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-size_flags_stretch_ratio = 0.45
+size_flags_stretch_ratio = 0.25
 mouse_filter = 2
 [node name="ContentHBox" type="HBoxContainer" parent="RootMargin/RootVBox"]
 layout_mode = 2
@@ -51,75 +51,73 @@ size_flags_horizontal = 3
 
 [node name="MainCardPanel" type="PanelContainer" parent="RootMargin/RootVBox/ContentHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(580, 0)
+custom_minimum_size = Vector2(610, 0)
 layout_mode = 2
 
 [node name="CardVBox" type="VBoxContainer" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 7
 
 [node name="SystemIndexLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "GIT SPIRE // REAL GIT DECKBUILDER · 3-ACT EDITION"
+text = "GIT SPIRE // INTERACTIVE GIT & GITHUB TOPOLOGY PUZZLE ENGINE"
 
 [node name="TitleLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 34
 text = "GIT SPIRE"
 
 [node name="SubtitleLabel" type="Label" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "真实本地 Git 沙盒驱动的爬塔构筑 Roguelike · 每次出牌都在真实改写提交拓扑"
+text = "真实本地 Git / GitHub 多分支教学与拓扑解谜控制台 · 五区可视 + 真实开源事故档案"
 autowrap_mode = 3
-
 [node name="Rule1" type="ColorRect" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.145098, 0.172549, 0.211765, 1)
 
-[node name="TutorialButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+[node name="PuzzleArchiveButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "新手学院 · 从零认识 Git (6 课基础引导) ▸"
+text = "拓扑解谜档案 · 4 章 25 关 (Git / GitHub 真实名场面) ▸"
+
+[node name="TutorialButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "新手学院 (6 课入门) · 从零认识 Git ▸"
 
 [node name="NewCampaignButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "新战役 · 三幕爬塔 (ACT 1 → 3) ▸"
-[node name="ContinueButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "继续战役"
+text = "爬塔肉鸽模式 · 三幕战役 (ACT 1 → 3) ▸"
 
+[node name="ContinueButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "继续战役"
 [node name="ModesGrid" type="GridContainer" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
+theme_override_constants/v_separation = 6
 columns = 2
-
-[node name="DailyEmergencyButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/ModesGrid"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
-text = "每日生产急救室"
 
 [node name="FreeSandboxButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/ModesGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
@@ -127,20 +125,27 @@ text = "自由沙盒实验室"
 
 [node name="LocalRepoButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/ModesGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "本地仓库透视器 (只读)"
 
-[node name="WorkshopButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/ModesGrid"]
+[node name="DailyEmergencyButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/ModesGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "关卡工坊 / 全幕演练"
+text = "每日生产急救室"
 
+[node name="WorkshopButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox/ModesGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "关卡工坊"
 [node name="SeedRowHBox" type="HBoxContainer" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -161,7 +166,7 @@ caret_blink = false
 
 [node name="QuitButton" type="Button" parent="RootMargin/RootVBox/ContentHBox/MainCardPanel/CardVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "退出"

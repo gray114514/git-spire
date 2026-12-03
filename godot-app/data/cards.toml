@@ -611,3 +611,228 @@ name = "内核解剖+"
 cost = 0
 command_template = "git cat-file -p {target}"
 description = "0 AP 深入解剖任意底层 Git 对象及其父节点引用，辅助 X-Ray 考古与修复。"
+
+[[card]]
+id = "gitignore_add"
+name = "写入 .gitignore"
+kind = "skill"
+rarity = "common"
+cost = 0
+command_template = "git check-ignore"
+target_types = ["none"]
+preview_mode = "none"
+ui_interceptor = "gitignore_modal"
+retain = true
+exhaust = false
+unplayable = false
+description = "打开可视 .gitignore 规则编辑器，向仓库追加忽略模式并实时预览被忽略的文件与命中规则。"
+
+[[card]]
+id = "merge_ff"
+name = "快进合流"
+kind = "attack"
+rarity = "common"
+cost = 1
+command_template = "git merge --ff-only {target}"
+target_types = ["branch", "remote_branch"]
+preview_mode = "merge_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "仅在无分叉时将当前分支指针直接快进（Fast-Forward）至目标分支，绝不产生合并节点。"
+
+[[card]]
+id = "merge_no_ff"
+name = "保留分叉合流"
+kind = "attack"
+rarity = "uncommon"
+cost = 1
+command_template = "git merge --no-ff --no-edit {target}"
+target_types = ["branch", "remote_branch"]
+preview_mode = "merge_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "即使可快进也强制生成双父合并节点（Merge Bubble），完整保留特性分支开发脉络。"
+
+[[card]]
+id = "merge_s_ours"
+name = "纯历史合流 -s ours"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git merge -s ours --no-edit {target}"
+target_types = ["branch"]
+preview_mode = "merge_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "使用 ours 合并策略：将目标分支记录为父提交，但完全保留当前分支目录树，不引入对方任何文件与改动。"
+
+[[card]]
+id = "merge_x_ours"
+name = "我方优先合并 -X ours"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git merge -X ours --no-edit {target}"
+target_types = ["branch"]
+preview_mode = "merge_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "默认 ort 合并策略加 ours 冲突选项：冲突行采用我方版本，但对方非冲突改动与新增文件仍会被合入。"
+
+[[card]]
+id = "merge_octopus"
+name = "章鱼多轨合并"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git merge --no-edit {target}"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "一次性将所有无冲突特性分支合并为单个多父节点提交"
+
+[[card]]
+id = "fetch_upstream"
+name = "同步上游 upstream"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git fetch upstream"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "从开源上游仓库 upstream 拉取最新提交与分支指针，不修改本地分支与工作区。"
+
+[[card]]
+id = "pull_merge"
+name = "拉取合并 pull"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git pull --no-rebase --no-edit origin main"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "等价于 fetch + merge：拉取 origin/main 并以普通合并方式合入当前分支（分叉时会生成合并提交）。"
+
+[[card]]
+id = "pull_rebase"
+name = "线性拉取 pull --rebase"
+kind = "skill"
+rarity = "uncommon"
+cost = 1
+command_template = "git pull --rebase origin main"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "拉取 origin/main 并将本地尚未推送的提交线性重放到其顶端，满足 GitHub 线性历史策略。"
+
+[[card]]
+id = "push_safe"
+name = "常规推送 push"
+kind = "skill"
+rarity = "common"
+cost = 1
+command_template = "git push origin HEAD"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "将当前分支安全快进推送至远端 origin；若远端存在新提交则会拒绝推送，避免误覆盖队友代码。"
+
+[[card]]
+id = "push_force_danger"
+name = "暴力强推 --force"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git push --force origin HEAD"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "无条件用本地分支覆写远端 origin 历史——高危操作！若队友刚推送新提交将被直接抹除。"
+
+[[card]]
+id = "rebase_update_refs"
+name = "堆叠同步 --update-refs"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git rebase --update-refs {target}"
+target_types = ["branch", "remote_branch"]
+preview_mode = "rebase_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "Git 2.38+ 堆叠 PR 神器：变基顶端分支时自动同步推进沿途所有子分支指针，避免中间分支滞留旧基线。"
+
+[[card]]
+id = "rebase_onto_stacked"
+name = "精准切段 --onto"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git rebase --onto main feat-A feat-B"
+target_types = ["none"]
+preview_mode = "rebase_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "跳过已被 Squash Merge 的 feat-A 旧提交，仅将 feat-B 增量提交精准移植到 main 之上，零重复冲突。"
+
+[[card]]
+id = "revert_merge"
+name = "逆转合并 -m 1"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git revert -m 1 --no-edit {target}"
+target_types = ["commit"]
+preview_mode = "revert_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "以第一父节点（主干视角）为基准逆转指定的合并提交，安全回滚误合并但需警惕后续再次合并陷阱。"
+
+[[card]]
+id = "bisect_first_parent"
+name = "主干二分探针"
+kind = "skill"
+rarity = "uncommon"
+cost = 1
+command_template = "git bisect start --first-parent HEAD main~6"
+target_types = ["none"]
+preview_mode = "none"
+retain = false
+exhaust = false
+unplayable = false
+description = "仅沿 main 第一父链（PR 合并节点）折半排查回归，跳过支线未编译中间提交，极速锁定罪魁 PR。"
+
+[[card]]
+id = "rebase_i"
+name = "交互式变基 -i"
+kind = "attack"
+rarity = "rare"
+cost = 1
+command_template = "git rebase -i {target}"
+target_types = ["commit", "branch", "remote_branch"]
+preview_mode = "rebase_ghost"
+retain = false
+exhaust = false
+unplayable = false
+description = "打开可视化交互式变基编排器，自由重排、压缩（squash）或彻底丢弃（drop）尚未推送的敏感提交。"

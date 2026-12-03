@@ -68,14 +68,19 @@ func _test_title_scene_tutorial_primary_entry_and_layouts() -> bool:
 		await process_frame
 		await process_frame
 
+		_assert_true(title_ui.puzzle_archive_button != null, "TitleScene has PuzzleArchiveButton at %s" % str(vp_size))
 		_assert_true(title_ui.tutorial_button != null, "TitleScene has TutorialButton at %s" % str(vp_size))
-		_assert_eq(vp.gui_get_focus_owner(), title_ui.tutorial_button, "TitleScene defaults focus to TutorialButton at %s" % str(vp_size))
-		_assert_eq(_count_overflow(title_ui, vp_size), 0, "TitleScene zero overflow with TutorialButton at %s" % str(vp_size))
+		_assert_eq(vp.gui_get_focus_owner(), title_ui.puzzle_archive_button, "TitleScene defaults focus to PuzzleArchiveButton at %s" % str(vp_size))
+		_assert_eq(_count_overflow(title_ui, vp_size), 0, "TitleScene zero overflow with PuzzleArchiveButton + TutorialButton at %s" % str(vp_size))
 
 		if vp_size == TEST_SIZES[0]:
 			_title_tutorial_id = ""
 			title_ui.tutorial_requested.connect(func(lid: String) -> void: _title_tutorial_id = lid)
-			# Verify button order: TutorialButton is directly above NewCampaignButton.
+			# Verify button order: PuzzleArchiveButton -> TutorialButton -> NewCampaignButton.
+			_assert_true(
+				title_ui.puzzle_archive_button.get_index() < title_ui.tutorial_button.get_index(),
+				"PuzzleArchiveButton placed directly above TutorialButton"
+			)
 			_assert_true(
 				title_ui.tutorial_button.get_index() < title_ui.new_campaign_button.get_index(),
 				"TutorialButton placed above NewCampaignButton"
@@ -84,7 +89,6 @@ func _test_title_scene_tutorial_primary_entry_and_layouts() -> bool:
 				title_ui.tutorial_button.text.contains("新手学院"),
 				"TutorialButton displays 新手学院 copy"
 			)
-
 		vp.queue_free()
 		await process_frame
 	return true

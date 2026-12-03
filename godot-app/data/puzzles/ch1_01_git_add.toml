@@ -1,0 +1,55 @@
+[meta]
+id = "ch1_01_git_add"
+act = 1
+floor = 1
+kind = "normal"
+title = "1-1 · 暂存区初体验（git add）"
+enemy_name = "三区导览 · 未追踪文件"
+enemy_dialogue = "先看左侧五区文件面板！新建的 hello.ts 正安静地待在橙色【工作区 Working Tree】里。用【暂存变更】把它送入青色【暂存区 Index】，亲眼看看状态变化。"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_all",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 1
+total_lessons = 25
+next_encounter_id = "ch1_02_git_commit"
+concept_badge = "CH1 · 01/25 // GIT ADD"
+concept_title = "工作区 vs 暂存区：为什么不能一步到位？"
+why_play_cards = "Git 最核心的独创设计就是「暂存区（Staging Index）」——它就像结账前的购物篮，让你把要提交的改动精准装篮，再统一打包成一次干净的提交。"
+command_explained = "git add . —— 扫描工作区全部新增与修改，将其最新内容快照写入暂存区（.git/index）。"
+watch_for = "点击下方工具栏【暂存变更】后，观察左侧面板：hello.ts 会立刻从橙色【工作区】跃迁到青色【暂存区】，右侧通关条件同步变绿！"
+
+[puzzle]
+chapter = 1
+order_in_chapter = 1
+next_case_id = "ch1_02_git_commit"
+par_steps = 1
+tool_mode = true
+open_source_origin = "Git 创世设计 — Linus Torvalds (2005)"
+real_world_story = "2005 年 4 月，Linus Torvalds 在十天内写就 Git 首个可用版本时，专门引入了 Index（dircache）作为工作目录与对象库之间的缓冲层。正是这个设计，让 Linux 内核开发者能把一次大改拆分成多个原子补丁分别提交，而不是把整个工作目录一股脑塞进同一条提交。"
+source_url = "https://git-scm.com/docs/git-add"
+branch_protections = [
+    "将新建的 hello.ts 放入暂存区（Index）",
+]
+trap_rules = []
+concepts = ["git add", "Working Tree", "Staging Index"]
+
+[repos.yours]
+init_script = '''
+write README.md "# Git Spire · Chapter 1\n"
+git add .
+git commit -m "chore: init workspace"
+write hello.ts "export const hello = \"git-spire\";\n"
+'''
+
+[[win_conditions]]
+label = "hello.ts 已进入青色暂存区 (Index)"
+[win_conditions.check]
+type = "file_staged"
+repo = "yours"
+path = "hello.ts"

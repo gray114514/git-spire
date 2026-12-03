@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gix::bstr::ByteSlice;
@@ -440,8 +440,8 @@ fn read_three_zone_files(
         all_paths.insert(p.clone(), ());
     }
 
-    // Optional .gitignore patterns (lightweight check for Phase 0; gix excludes wired in Phase 1).
-    let gitignore_patterns = read_simple_gitignore(repo.workdir());
+    // Parse root + nested `.gitignore` rules with full Git precedence (last matching rule wins).
+    let gitignore_matcher = GitignoreMatcher::from_workdir_files(&workdir_files);
 
     let mut statuses = Vec::with_capacity(all_paths.len());
     for path in all_paths.into_keys() {
@@ -465,10 +465,12 @@ fn read_three_zone_files(
         } else {
             false
         };
+        let mut ignored_rule = String::new();
         let status = if conflicted_paths.contains(&path) {
             FileStatusKind::Conflicted
         } else if !in_head && !in_index && in_workdir {
-            if is_ignored_simple(&path, &gitignore_patterns) {
+            if let Some(rule) = gitignore_matcher.matched_rule(&path) {
+                ignored_rule = rule.to_string();
                 FileStatusKind::Ignored
             } else {
                 FileStatusKind::Untracked
@@ -514,6 +516,7 @@ fn read_three_zone_files(
             status,
             added,
             removed,
+            ignored_rule,
         });
     }
 
@@ -620,32 +623,339 @@ fn walk_workdir(
     }
 }
 
-fn read_simple_gitignore(workdir: Option<&Path>) -> Vec<String> {
-    let Some(wd) = workdir else {
-        return Vec::new();
-    };
-    let Ok(content) = fs::read_to_string(wd.join(".gitignore")) else {
+#[derive(Debug, Clone)]
+struct GitignoreRule {
+    /// Directory prefix where the `.gitignore` file lives (`""` for root, `"sub"` for `sub/.gitignore`).
+    base_dir: String,
+    /// Original raw rule string as written in `.gitignore` (for telemetry `ignored_rule`).
+    raw: String,
+    /// Compiled pattern after removing leading `!`, leading `/`, and trailing `/`.
+    pattern: String,
+    negated: bool,
+    dir_only: bool,
+    anchored: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct GitignoreMatcher {
+    rules: Vec<GitignoreRule>,
+}
+
+impl GitignoreMatcher {
+    /// Builds a matcher from all `.gitignore` files already discovered in the working tree
+    /// (zero extra filesystem reads; root `.gitignore` precedes deeper nested `.gitignore` files).
+    pub(crate) fn from_workdir_files(workdir_files: &HashMap<String, Vec<u8>>) -> Self {
+        let mut gitignore_paths: Vec<&String> = workdir_files
+            .keys()
+            .filter(|p| *p == ".gitignore" || p.ends_with("/.gitignore"))
+            .collect();
+        // Root `.gitignore` (depth 0) comes before deeper `.gitignore` files so nested overrides win.
+        gitignore_paths.sort_by(|a, b| {
+            let da = a.matches('/').count();
+            let db = b.matches('/').count();
+            da.cmp(&db).then_with(|| a.cmp(b))
+        });
+
+        let mut rules = Vec::new();
+        for gi_path in gitignore_paths {
+            let base_dir = gi_path
+                .strip_suffix("/.gitignore")
+                .unwrap_or("")
+                .to_string();
+            if let Some(bytes) = workdir_files.get(gi_path) {
+                let text = String::from_utf8_lossy(bytes);
+                parse_gitignore_into(&base_dir, &text, &mut rules);
+            }
+        }
+        Self { rules }
+    }
+
+    /// Reads root + nested `.gitignore` rules directly from a repository workdir.
+    pub(crate) fn from_workdir_path(workdir: &Path) -> Self {
+        let mut files: Vec<(usize, String, PathBuf)> = Vec::new();
+        collect_gitignore_files(workdir, workdir, 0, &mut files);
+        files.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let mut rules = Vec::new();
+        for (_, base_dir, path) in files {
+            if let Ok(text) = fs::read_to_string(&path) {
+                parse_gitignore_into(&base_dir, &text, &mut rules);
+            }
+        }
+        Self { rules }
+    }
+
+    /// Returns the exact raw `.gitignore` rule pattern that ignores `path`, or `None` if not ignored.
+    /// Follows real Git semantics:
+    /// - Last matching rule wins (`!pattern` un-ignores a matched file).
+    /// - If a parent directory is ignored (and not re-included), files inside it are ignored
+    ///   under that directory rule (and cannot be re-included once the parent directory is excluded).
+    pub(crate) fn matched_rule(&self, path: &str) -> Option<&str> {
+        if self.rules.is_empty() {
+            return None;
+        }
+        let normalized = path.trim_start_matches('/');
+        // Never ignore `.gitignore` itself unless explicitly matched by a rule, matching Git.
+        let segments: Vec<&str> = normalized.split('/').collect();
+        if segments.is_empty() {
+            return None;
+        }
+
+        // 1. Check parent directories top-down: in real Git, if a parent directory is ignored,
+        // Git never descends into it, so files inside inherit that parent directory's ignore rule.
+        if segments.len() > 1 {
+            let mut prefix = String::new();
+            for seg in &segments[..segments.len() - 1] {
+                if !prefix.is_empty() {
+                    prefix.push('/');
+                }
+                prefix.push_str(seg);
+                if let Some(dir_rule) = self.eval_entry(&prefix, true) {
+                    return Some(dir_rule);
+                }
+            }
+        }
+
+        // 2. Evaluate the file path itself.
+        self.eval_entry(normalized, false)
+    }
+
+    fn eval_entry(&self, path: &str, is_dir: bool) -> Option<&str> {
+        let mut matched: Option<&str> = None;
+        for rule in &self.rules {
+            let rel_path = if rule.base_dir.is_empty() {
+                path
+            } else {
+                let Some(rest) = path
+                    .strip_prefix(&rule.base_dir)
+                    .and_then(|s| s.strip_prefix('/'))
+                else {
+                    continue;
+                };
+                rest
+            };
+            if rule.matches(rel_path, is_dir) {
+                if rule.negated {
+                    matched = None;
+                } else {
+                    matched = Some(rule.raw.as_str());
+                }
+            }
+        }
+        matched
+    }
+}
+
+impl GitignoreRule {
+    fn matches(&self, rel_path: &str, is_dir: bool) -> bool {
+        if self.dir_only && !is_dir {
+            return false;
+        }
+        if self.pattern.is_empty() {
+            return false;
+        }
+        if self.anchored {
+            glob_match_path(&self.pattern, rel_path)
+        } else {
+            // Unanchored pattern without inner `/` matches basename at any depth (e.g. `*.log`, `.env`, `dist`).
+            let basename = rel_path.rsplit('/').next().unwrap_or(rel_path);
+            glob_match_segment(&self.pattern, basename)
+        }
+    }
+}
+
+fn parse_gitignore_into(base_dir: &str, content: &str, out: &mut Vec<GitignoreRule>) {
+    for raw_line in content.lines() {
+        let trimmed_end = raw_line.trim_end_matches(['\r', ' ', '\t']);
+        if trimmed_end.is_empty() || trimmed_end.starts_with('#') {
+            continue;
+        }
+        let raw = trimmed_end.to_string();
+        let mut pat = trimmed_end;
+        let mut negated = false;
+        if let Some(rest) = pat.strip_prefix('!') {
+            negated = true;
+            pat = rest;
+        } else if pat.starts_with(r"\#") || pat.starts_with(r"\!") {
+            // Escaped literal leading `#` or `!`
+            pat = &pat[1..];
+        }
+
+        let dir_only = pat.ends_with('/');
+        if dir_only {
+            pat = pat.trim_end_matches('/');
+        }
+        if pat.is_empty() {
+            continue;
+        }
+
+        let had_leading_slash = pat.starts_with('/');
+        if had_leading_slash {
+            pat = pat.trim_start_matches('/');
+        }
+        let anchored = had_leading_slash || pat.contains('/');
+
+        out.push(GitignoreRule {
+            base_dir: base_dir.to_string(),
+            raw,
+            pattern: pat.to_string(),
+            negated,
+            dir_only,
+            anchored,
+        });
+    }
+}
+
+/// Matches a path-level gitignore glob supporting `**`, `*`, `?`, and `[...]` across `/` segments.
+fn glob_match_path(pattern: &str, path: &str) -> bool {
+    let pat_segs: Vec<&str> = pattern.split('/').collect();
+    let path_segs: Vec<&str> = path.split('/').collect();
+    glob_match_segments(&pat_segs, &path_segs)
+}
+
+fn glob_match_segments(pat: &[&str], path: &[&str]) -> bool {
+    if pat.is_empty() {
+        return path.is_empty();
+    }
+    if pat[0] == "**" {
+        // `**` matches 0 or more full path segments.
+        if glob_match_segments(&pat[1..], path) {
+            return true;
+        }
+        if !path.is_empty() {
+            return glob_match_segments(pat, &path[1..]);
+        }
+        return false;
+    }
+    if path.is_empty() {
+        return false;
+    }
+    glob_match_segment(pat[0], path[0]) && glob_match_segments(&pat[1..], &path[1..])
+}
+
+/// Matches a single path segment (no `/`) supporting `*`, `?`, and simple character classes `[abc]`.
+fn glob_match_segment(pattern: &str, text: &str) -> bool {
+    let p: Vec<char> = pattern.chars().collect();
+    let t: Vec<char> = text.chars().collect();
+    let (mut pi, mut ti) = (0usize, 0usize);
+    let mut star_pi: Option<usize> = None;
+    let mut star_ti: usize = 0;
+
+    while ti < t.len() {
+        if pi < p.len() && p[pi] == '*' {
+            star_pi = Some(pi);
+            star_ti = ti;
+            pi += 1;
+        } else if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
+            pi += 1;
+            ti += 1;
+        } else if pi < p.len() && p[pi] == '['
+            && let Some((matched, next_pi)) = match_char_class(&p[pi..], t[ti])
+        {
+            if matched {
+                pi += next_pi;
+                ti += 1;
+            } else if let Some(sp) = star_pi {
+                pi = sp + 1;
+                star_ti += 1;
+                ti = star_ti;
+            } else {
+                return false;
+            }
+        } else if let Some(sp) = star_pi {
+            pi = sp + 1;
+            star_ti += 1;
+            ti = star_ti;
+        } else {
+            return false;
+        }
+    }
+
+    while pi < p.len() && p[pi] == '*' {
+        pi += 1;
+    }
+    pi == p.len()
+}
+
+fn match_char_class(slice: &[char], ch: char) -> Option<(bool, usize)> {
+    // `slice[0]` is '['. Find closing ']'.
+    let mut idx = 1usize;
+    if idx >= slice.len() {
+        return None;
+    }
+    let negate = matches!(slice[idx], '!' | '^');
+    if negate {
+        idx += 1;
+    }
+    let mut found = false;
+    let start = idx;
+    while idx < slice.len() {
+        if slice[idx] == ']' && idx > start {
+            return Some((if negate { !found } else { found }, idx + 1));
+        }
+        if idx + 2 < slice.len() && slice[idx + 1] == '-' && slice[idx + 2] != ']' {
+            if ch >= slice[idx] && ch <= slice[idx + 2] {
+                found = true;
+            }
+            idx += 3;
+        } else {
+            if slice[idx] == ch {
+                found = true;
+            }
+            idx += 1;
+        }
+    }
+    None
+}
+
+/// Reads all active non-comment rule lines from `repo_dir/.gitignore` in file order.
+pub fn read_gitignore_rules(repo_dir: &Path) -> Vec<String> {
+    let Ok(content) = fs::read_to_string(repo_dir.join(".gitignore")) else {
         return Vec::new();
     };
     content
         .lines()
-        .map(str::trim)
+        .map(|l| l.trim_end_matches('\r').trim())
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(ToOwned::to_owned)
         .collect()
 }
 
-fn is_ignored_simple(path: &str, patterns: &[String]) -> bool {
-    for pat in patterns {
-        if let Some(ext) = pat.strip_prefix("*.") {
-            if path.ends_with(&format!(".{ext}")) {
-                return true;
-            }
-        } else if pat == path || path.starts_with(&format!("{}/", pat.trim_end_matches('/'))) {
-            return true;
+/// Evaluates whether `rel_path` matches any active `.gitignore` rule in `repo_dir`, returning
+/// the matched rule string (used by both win conditions and live `.gitignore` trap diagnostics).
+pub fn match_gitignore_rule_in_repo(repo_dir: &Path, rel_path: &str) -> Option<String> {
+    let matcher = GitignoreMatcher::from_workdir_path(repo_dir);
+    matcher.matched_rule(rel_path).map(ToOwned::to_owned)
+}
+
+fn collect_gitignore_files(
+    root: &Path,
+    dir: &Path,
+    depth: usize,
+    out: &mut Vec<(usize, String, PathBuf)>,
+) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name == ".git" {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_dir() {
+            collect_gitignore_files(root, &path, depth + 1, out);
+        } else if ft.is_file() && name == ".gitignore" {
+            let base_dir = dir
+                .strip_prefix(root)
+                .ok()
+                .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default();
+            out.push((depth, base_dir, path));
         }
     }
-    false
 }
 
 /// Computes lightweight pure-Rust line diff statistics (`added`, `removed`) without spawning Git.

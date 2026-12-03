@@ -98,6 +98,7 @@ fn build_diverged_hotfix_ghost(
         RepoSetupDef {
             clone_from: None,
             init_script: origin_script,
+            post_clone_script: String::new(),
         },
     );
     repos.insert(
@@ -105,6 +106,7 @@ fn build_diverged_hotfix_ghost(
         RepoSetupDef {
             clone_from: Some("origin".to_string()),
             init_script: yours_script,
+            post_clone_script: String::new(),
         },
     );
 
@@ -199,6 +201,7 @@ fn build_diverged_hotfix_ghost(
             ],
         },
         tutorial: None,
+        puzzle: None,
         repos,
         enemy_turns,
         win_conditions,
@@ -243,6 +246,7 @@ fn build_detached_leaked_secret(
         RepoSetupDef {
             clone_from: None,
             init_script: yours_script,
+            post_clone_script: String::new(),
         },
     );
 
@@ -334,6 +338,7 @@ fn build_detached_leaked_secret(
             ],
         },
         tutorial: None,
+        puzzle: None,
         repos,
         enemy_turns,
         win_conditions,
@@ -413,6 +418,7 @@ fn build_regression_hunt_tag(
         RepoSetupDef {
             clone_from: None,
             init_script: script,
+            post_clone_script: String::new(),
         },
     );
 
@@ -503,6 +509,7 @@ fn build_regression_hunt_tag(
             ],
         },
         tutorial: None,
+        puzzle: None,
         repos,
         enemy_turns,
         win_conditions,

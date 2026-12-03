@@ -1,0 +1,81 @@
+[meta]
+id = "ch2_01_merge_ff"
+act = 2
+floor = 1
+kind = "normal"
+title = "2-1 · 快进合流（git merge --ff-only）"
+enemy_name = "合并策略 · 零分叉快进"
+enemy_dialogue = "feat/metrics 领先 main 两条干净提交，且 main 期间没有任何新改动。先切回 main，再用【快进合流 --ff-only】把 main 指针丝滑滑到 feat/metrics 顶端！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_branch",
+    "merge_ff",
+    "merge_no_ff",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 6
+total_lessons = 25
+next_encounter_id = "ch2_02_merge_no_ff"
+concept_badge = "CH2 · 06/25 // MERGE --FF-ONLY"
+concept_title = "什么是 Fast-Forward（快进合并）？"
+why_play_cards = "当目标分支是当前分支的直接后代（没有发生分叉）时，Git 根本不需要新建合并节点，只需把 main 指针直接往前挪到 feat/metrics 指向的同一个 Commit SHA 即可，历史呈一条绝对笔直的直线。"
+command_explained = "① git switch main —— 切回要接收改动的主干；② git merge --ff-only feat/metrics —— 仅在严格可快进时移动指针，杜绝产生多余的合并气泡。"
+watch_for = "先选【轨道跃迁】点 main，再用【快进合流】点 feat/metrics！观察中央 DAG：main 与 feat/metrics 会重叠在同一个提交节点上，没有任何额外的合并提交产生！"
+
+[puzzle]
+chapter = 2
+order_in_chapter = 1
+next_case_id = "ch2_02_merge_no_ff"
+par_steps = 2
+tool_mode = true
+open_source_origin = "Git 默认合并机制 — Fast-Forward Merge"
+real_world_story = "追求极致线性历史的开源仓库（如 Rust / LLVM 部分子项目）常用 --ff-only 作为安全护栏：只要主干在开发期间无人推进，合入就是零开销指针滑动；一旦主干有新提交导致分叉，--ff-only 会果断报错提醒开发者先同步变基。"
+source_url = "https://git-scm.com/docs/git-merge"
+branch_protections = [
+    "main 必须严格快进至 feat/metrics（零额外合并提交，总计恰好 3 条提交）",
+    "HEAD 须位于 main 且工作区干净",
+]
+trap_rules = []
+concepts = ["git merge --ff-only", "Fast-Forward", "Linear History"]
+
+[repos.yours]
+init_script = '''
+write app.ts "export const metrics = false;\n"
+git add .
+git commit -m "chore: baseline app"
+git switch -c feat/metrics
+write metrics.ts "export const collectLatency = true;\n"
+git add .
+git commit -m "feat: add latency collector"
+write app.ts "export const metrics = true;\n"
+git add .
+git commit -m "feat: enable metrics endpoint"
+'''
+
+[[win_conditions]]
+label = "HEAD 已切回 main 分支"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "main"
+
+[[win_conditions]]
+label = "main 指针与 feat/metrics 完全重合（真·快进合并）"
+[win_conditions.check]
+type = "ref_equals_ref"
+repo = "yours"
+ref_a = "refs/heads/main"
+ref_b = "refs/heads/feat/metrics"
+
+[[win_conditions]]
+label = "main 保持严格线性 3 条提交（未产生多余合并节点）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 3
+max_commits = 3
