@@ -1,0 +1,192 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/workbench/tutorial_briefing_modal.gd" id="1_brief"]
+
+[node name="TutorialBriefingModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_brief")
+
+[node name="BackdropRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0196078, 0.0235294, 0.0313726, 0.78)
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalFrame" type="PanelContainer" parent="CenterBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterBox/ModalFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="HeaderPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderTopHBox" type="HBoxContainer" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ConceptBadgeLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderVBox/HeaderTopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "LESSON 01/06 // GIT ADD"
+
+[node name="AcademyTagLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderVBox/HeaderTopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "新手学院 · INTERACTIVE BRIEFING"
+horizontal_alignment = 2
+
+[node name="ConceptTitleLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/HeaderPanel/HeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "什么是「暂存区」与 git add？"
+autowrap_mode = 3
+
+[node name="HeaderRule" type="ColorRect" parent="CenterBox/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="BodyMargin" type="MarginContainer" parent="CenterBox/ModalFrame/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="BodyVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="WhyCardPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WhyVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/WhyCardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WhyHeaderLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/WhyCardPanel/WhyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "01 // 为什么要出这张牌"
+
+[node name="WhyBodyLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/WhyCardPanel/WhyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "打出 1 张卡牌 = 执行 1 条真实 Git 命令。"
+autowrap_mode = 3
+
+[node name="CommandCardPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CommandVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/CommandCardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CommandHeaderLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/CommandCardPanel/CommandVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "02 // 本课命令是干嘛的"
+
+[node name="CommandBodyLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/CommandCardPanel/CommandVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "git add . —— 把工作区(WD)里的改动放进暂存区(IDX)。"
+autowrap_mode = 3
+
+[node name="WatchCardPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WatchVBox" type="VBoxContainer" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/WatchCardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WatchHeaderLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/WatchCardPanel/WatchVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "03 // 出牌后看这里"
+
+[node name="WatchBodyLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/BodyMargin/BodyVBox/WatchCardPanel/WatchVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "出牌后盯着左侧文件矩阵的变化。"
+autowrap_mode = 3
+
+[node name="FooterRule" type="ColorRect" parent="CenterBox/ModalFrame/RootVBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.145098, 0.172549, 0.211765, 1)
+
+[node name="FooterPanel" type="PanelContainer" parent="CenterBox/ModalFrame/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FooterHBox" type="HBoxContainer" parent="CenterBox/ModalFrame/RootVBox/FooterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HintLabel" type="Label" parent="CenterBox/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
+text = "随时可点击上方 [ 📖 本课讲解 ] 重新查看本页概念"
+clip_text = true
+
+[node name="StartLessonButton" type="Button" parent="CenterBox/ModalFrame/RootVBox/FooterPanel/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(264, 42)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 14
+text = "我知道了，开始动手 [ ENTER ] ▸"

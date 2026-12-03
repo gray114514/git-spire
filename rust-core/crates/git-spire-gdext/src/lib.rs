@@ -353,6 +353,18 @@ impl GitSpireBridge {
         }
     }
 
+    /// Convenience entrypoint for Act 0 beginner tutorial lessons (`tut_01_git_add`..`tut_06_first_combat`).
+    /// Delegates directly to `start_encounter` with a deterministic tutorial seed and card mode enabled.
+    #[func]
+    pub fn start_tutorial_lesson(
+        &mut self,
+        base_dir: GString,
+        data_dir: GString,
+        lesson_id: GString,
+    ) -> GString {
+        self.start_encounter(base_dir, data_dir, lesson_id, 20261203, false)
+    }
+
     /// Reads the current sandbox repository on a background thread (0 main-thread I/O).
     #[func]
     pub fn request_snapshot(&self) {

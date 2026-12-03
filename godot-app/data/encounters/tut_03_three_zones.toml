@@ -1,0 +1,49 @@
+[meta]
+id = "tut_03_three_zones"
+act = 0
+floor = 3
+kind = "normal"
+title = "第 3 课 · 三区黄金循环"
+enemy_name = "训练木桩 · 完整提交流程"
+enemy_dialogue = "这次工作区同时有修改过的文件 (M) 和新建的文件 (?)。按顺序先暂存、再提交，体验完整的两步黄金循环！"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_all",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 3
+total_lessons = 6
+next_encounter_id = "tut_04_git_restore"
+concept_badge = "LESSON 03/06 // WD -> IDX -> HD"
+concept_title = "Git 三区流转：工作区 → 暂存区 → 历史"
+why_play_cards = "为什么 Git 要分「工作区(WD)」和「暂存区(IDX)」两步？因为平时写代码会改很多文件，暂存区让你先挑好本次要存盘的内容，再统一提交到历史(HD)。"
+command_explained = "先打出【暂存变更 git add .】把改动收入暂存区，再打出【固化快照 git commit】把暂存区正式写入提交历史。"
+watch_for = "如果跳过 add 直接点 commit 会因为暂存区为空而失败；按先 add 后 commit 的顺序打出两张牌，观察左侧状态清空、中央历史图前进！"
+
+[repos.yours]
+init_script = '''
+write app.ts "export const version = 1;\n"
+git add .
+git commit -m "chore: init v1"
+write app.ts "export const version = 2;\n"
+write notes.md "# v2 notes\n"
+'''
+
+[[win_conditions]]
+label = "将改动打包为 main 分支第 2 条提交"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区与暂存区全部干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

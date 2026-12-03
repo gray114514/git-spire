@@ -1,0 +1,40 @@
+[meta]
+id = "tut_01_git_add"
+act = 0
+floor = 1
+kind = "normal"
+title = "第 1 课 · 暂存区与 git add"
+enemy_name = "训练木桩 · 未追踪文件"
+enemy_dialogue = "别紧张！我不会攻击你。先试试打出手里唯一的卡牌，看看左侧的 hello.ts 会发生什么变化。"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "add_all",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 1
+total_lessons = 6
+next_encounter_id = "tut_02_git_commit"
+concept_badge = "LESSON 01/06 // GIT ADD"
+concept_title = "什么是「暂存区」与 git add？"
+why_play_cards = "在本游戏中，打出 1 张卡牌 = 在真实 Git 仓库里执行 1 条命令。你不是靠数值砍死敌人，而是用命令把仓库状态修到满足右侧全部【击破条件】就能立刻获胜！"
+command_explained = "git add . —— 把左侧工作区(WD)里的改动放进暂存区(IDX)，相当于把文件放进「待打包的购物篮」，告诉 Git 接下来要记录它。"
+watch_for = "点击或拖出【暂存变更】后，盯着左侧文件列表：hello.ts 会从 WD(?) 变成 IDX(+)，右侧条件瞬间打勾通关！"
+
+[repos.yours]
+init_script = '''
+write README.md "# Git Spire Tutorial 01\n"
+git add .
+git commit -m "chore: init repo"
+write hello.ts "export const hello = \"world\";\n"
+'''
+
+[[win_conditions]]
+label = "将 hello.ts 放入暂存区 (IDX +)"
+[win_conditions.check]
+type = "file_staged"
+repo = "yours"
+path = "hello.ts"

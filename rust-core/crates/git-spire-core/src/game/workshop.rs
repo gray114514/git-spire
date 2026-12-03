@@ -143,6 +143,7 @@ pub fn build_free_sandbox_encounter() -> EncounterDef {
                 "autostash_belt".to_string(),
             ],
         },
+        tutorial: None,
         repos,
         enemy_turns: Vec::new(),
         win_conditions: Vec::new(),

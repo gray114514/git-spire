@@ -284,9 +284,29 @@ pub struct WinConditionDef {
     pub check: WinConditionCheck,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct TutorialMeta {
+    pub lesson_number: u32,
+    pub total_lessons: u32,
+    #[serde(default)]
+    pub next_encounter_id: String,
+    #[serde(default)]
+    pub concept_badge: String,
+    #[serde(default)]
+    pub concept_title: String,
+    #[serde(default)]
+    pub why_play_cards: String,
+    #[serde(default)]
+    pub command_explained: String,
+    #[serde(default)]
+    pub watch_for: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct EncounterDef {
     pub meta: EncounterMeta,
+    #[serde(default)]
+    pub tutorial: Option<TutorialMeta>,
     pub repos: BTreeMap<String, RepoSetupDef>,
     #[serde(default)]
     pub enemy_turns: Vec<EnemyTurnDef>,

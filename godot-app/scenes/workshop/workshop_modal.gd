@@ -23,6 +23,7 @@ const COL_HEADER_BG := Color("11151b")
 @onready var close_button: Button = %CloseButton
 @onready var filter_bar_panel: PanelContainer = %FilterBarPanel
 @onready var filter_all_button: Button = %FilterAllButton
+@onready var filter_tutorial_button: Button = %FilterTutorialButton
 @onready var filter_act1_button: Button = %FilterAct1Button
 @onready var filter_act2_button: Button = %FilterAct2Button
 @onready var filter_act3_button: Button = %FilterAct3Button
@@ -36,7 +37,7 @@ const COL_HEADER_BG := Color("11151b")
 
 var _builtin_encounters: Array[Dictionary] = []
 var _workshop_packs: Array[Dictionary] = []
-var _active_filter: String = "all" # "all" | "act1" | "act2" | "act3" | "workshop"
+var _active_filter: String = "all" # "all" | "tutorial" | "act1" | "act2" | "act3" | "workshop"
 var _selected_kind: String = "" # "builtin" | "workshop"
 var _selected_id: String = ""
 var _selected_path: String = ""
@@ -84,12 +85,12 @@ func on_escape_pressed() -> bool:
 func set_filter(filter_name: String) -> void:
 	_active_filter = filter_name
 	filter_all_button.set_pressed_no_signal(filter_name == "all")
+	filter_tutorial_button.set_pressed_no_signal(filter_name == "tutorial")
 	filter_act1_button.set_pressed_no_signal(filter_name == "act1")
 	filter_act2_button.set_pressed_no_signal(filter_name == "act2")
 	filter_act3_button.set_pressed_no_signal(filter_name == "act3")
 	filter_workshop_button.set_pressed_no_signal(filter_name == "workshop")
 	_rebuild_list()
-
 
 func load_catalog_data(encounters: Array, packs: Array) -> void:
 	_builtin_encounters.clear()
@@ -121,7 +122,21 @@ func reload_catalog() -> void:
 
 	if loaded_builtin.is_empty():
 		loaded_builtin = _scan_builtin_encounters_fallback()
-
+	else:
+		# Merge any Act 0 tutorial encounters if the bridge catalog only returned Acts 1-3.
+		var has_tutorial: bool = false
+		for item: Variant in loaded_builtin:
+			if item is Dictionary and int((item as Dictionary).get("act", 1)) == 0:
+				has_tutorial = true
+				break
+		if not has_tutorial:
+			var fallback_all: Array = _scan_builtin_encounters_fallback()
+			var tuts: Array = []
+			for fb: Variant in fallback_all:
+				if fb is Dictionary and int((fb as Dictionary).get("act", 1)) == 0:
+					tuts.append(fb)
+			if not tuts.is_empty():
+				loaded_builtin = tuts + loaded_builtin
 	if bridge != null and bridge.has_method(&"scan_workshop_packs"):
 		var raw_packs: String = str(bridge.call("scan_workshop_packs", _workshop_dir))
 		var parsed_packs: Variant = JSON.parse_string(raw_packs)
@@ -163,6 +178,11 @@ func launch_selected() -> void:
 			return
 	else:
 		encounter_launch_requested.emit(_selected_id, cli_mode)
+		var is_tutorial_entry: bool = _selected_id.begins_with("tut_")
+		if is_tutorial_entry and director != null and director.has_method(&"start_tutorial_lesson"):
+			_close_modal()
+			director.call("start_tutorial_lesson", _selected_id)
+			return
 		if director != null and director.has_method(&"start_practice_encounter"):
 			var seed_val: int = int(Time.get_unix_time_from_system()) & 0x7FFFFFFF
 			_close_modal()
@@ -180,6 +200,7 @@ func _connect_signals() -> void:
 	close_button.pressed.connect(_close_modal)
 	launch_button.pressed.connect(_on_launch_pressed)
 	filter_all_button.pressed.connect(set_filter.bind("all"))
+	filter_tutorial_button.pressed.connect(set_filter.bind("tutorial"))
 	filter_act1_button.pressed.connect(set_filter.bind("act1"))
 	filter_act2_button.pressed.connect(set_filter.bind("act2"))
 	filter_act3_button.pressed.connect(set_filter.bind("act3"))
@@ -209,13 +230,14 @@ func _rebuild_list() -> void:
 	if _active_filter != "workshop":
 		for enc: Dictionary in _builtin_encounters:
 			var act_num: int = int(enc.get("act", 1))
+			if _active_filter == "tutorial" and act_num != 0:
+				continue
 			if _active_filter == "act1" and act_num != 1:
 				continue
 			if _active_filter == "act2" and act_num != 2:
 				continue
 			if _active_filter == "act3" and act_num != 3:
 				continue
-
 			var eid: String = str(enc.get("id", ""))
 			if first_id.is_empty():
 				first_kind = "builtin"
@@ -294,8 +316,10 @@ func _create_builtin_row(enc: Dictionary) -> PanelContainer:
 	var enemy_name: String = str(enc.get("enemy_name", ""))
 	var par_turns: int = int(enc.get("par_turns", 4))
 
-	var accent: Color = FuiThemeBuilder.ACCENT_DANGER if kind == "BOSS" else (
-		FuiThemeBuilder.ACCENT_ACTION if kind == "ELITE" else FuiThemeBuilder.ACCENT_SYSTEM
+	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM if act_num == 0 else (
+		FuiThemeBuilder.ACCENT_DANGER if kind == "BOSS" else (
+			FuiThemeBuilder.ACCENT_ACTION if kind == "ELITE" else FuiThemeBuilder.ACCENT_SYSTEM
+		)
 	)
 
 	var panel := PanelContainer.new()
@@ -311,7 +335,7 @@ func _create_builtin_row(enc: Dictionary) -> PanelContainer:
 
 	var tag_lbl := Label.new()
 	tag_lbl.custom_minimum_size = Vector2(98, 0)
-	tag_lbl.text = "ACT.%d // %s" % [act_num, kind]
+	tag_lbl.text = "TUTORIAL // %s" % kind if act_num == 0 else ("ACT.%d // %s" % [act_num, kind])
 	tag_lbl.add_theme_font_size_override("font_size", 10)
 	tag_lbl.add_theme_color_override("font_color", accent)
 	hbox.add_child(tag_lbl)
@@ -568,7 +592,7 @@ func _apply_fui_styling() -> void:
 	launch_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
 	launch_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
-	for btn: Button in [filter_all_button, filter_act1_button, filter_act2_button, filter_act3_button, filter_workshop_button]:
+	for btn: Button in [filter_all_button, filter_tutorial_button, filter_act1_button, filter_act2_button, filter_act3_button, filter_workshop_button]:
 		btn.add_theme_stylebox_override("pressed", FuiThemeBuilder.make_box(Color("121e24"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 8, 4))
 		btn.add_theme_color_override("font_pressed_color", FuiThemeBuilder.ACCENT_SYSTEM)
 

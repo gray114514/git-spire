@@ -25,7 +25,9 @@ const BATTLE_SCENE_PATH: String = "res://scenes/battle/battle_scene.tscn"
 const LOCAL_REPO_SCENE_PATH: String = "res://scenes/inspector/local_repo_scene.tscn"
 
 var _bridge: Node = null
-var _managed_mode: String = "none" # "none" | "campaign" | "quick_drill" | "daily" | "sandbox" | "workshop" | "practice"
+var _managed_mode: String = "none" # "none" | "tutorial" | "campaign" | "quick_drill" | "daily" | "sandbox" | "workshop" | "practice"
+var active_mode: String = "none"
+var current_tutorial_id: String = ""
 var _cached_run_state: Dictionary = {}
 var _cached_snapshot: Dictionary = {}
 var _cached_battle_state: Dictionary = {}
@@ -52,6 +54,13 @@ func is_battle_managed() -> bool:
 func is_in_campaign_run() -> bool:
 	return _managed_mode == "campaign"
 
+
+func is_in_tutorial_mode() -> bool:
+	return _managed_mode == "tutorial"
+
+
+func get_current_tutorial_id() -> String:
+	return current_tutorial_id
 
 func get_bridge() -> Node:
 	return _bridge
@@ -101,6 +110,8 @@ func has_saved_run() -> bool:
 
 func start_new_run(act: int = 1, seed_val: int = 0) -> void:
 	_managed_mode = "campaign"
+	active_mode = "campaign"
+	current_tutorial_id = ""
 	_cached_snapshot.clear()
 	_cached_battle_state.clear()
 	var effective_seed: int = seed_val if seed_val > 0 else int(Time.get_unix_time_from_system()) & 0x7FFFFFFF
@@ -114,6 +125,33 @@ func start_new_run(act: int = 1, seed_val: int = 0) -> void:
 	goto_map()
 
 
+func start_new_campaign(act: int = 1, seed_val: int = 0) -> void:
+	start_new_run(act, seed_val)
+
+
+func start_tutorial_lesson(lesson_id: String = "tut_01_git_add") -> void:
+	_managed_mode = "tutorial"
+	active_mode = "tutorial"
+	current_tutorial_id = lesson_id
+	_cached_snapshot.clear()
+	_cached_battle_state.clear()
+	_cached_bisect_state.clear()
+	var b: Node = ensure_bridge()
+	if b != null and b.has_method(&"start_tutorial_lesson"):
+		b.call("start_tutorial_lesson", get_sandbox_dir(), get_data_dir(), lesson_id)
+	elif b != null and b.has_method(&"start_encounter"):
+		b.call("start_encounter", get_sandbox_dir(), get_data_dir(), lesson_id, 20261203, false)
+	goto_battle()
+
+
+func advance_tutorial_or_campaign(next_lesson_id: String) -> void:
+	var trimmed: String = next_lesson_id.strip_edges()
+	if not trimmed.is_empty():
+		start_tutorial_lesson(trimmed)
+	else:
+		start_new_campaign(1, 0)
+
+
 func continue_saved_run() -> bool:
 	var b: Node = ensure_bridge()
 	if b != null and b.has_method(&"load_run"):
@@ -121,6 +159,8 @@ func continue_saved_run() -> bool:
 		if not ok:
 			return false
 		_managed_mode = "campaign"
+		active_mode = "campaign"
+		current_tutorial_id = ""
 		_sync_run_state_from_getter()
 		var phase: String = str(_cached_run_state.get("phase", "map")).to_lower()
 		if phase == "battle":
@@ -133,6 +173,8 @@ func continue_saved_run() -> bool:
 
 func start_quick_drill(encounter_id: String = "act2_hotfix_beast", seed_val: int = 20261202) -> void:
 	_managed_mode = "quick_drill"
+	active_mode = "quick_drill"
+	current_tutorial_id = ""
 	_cached_snapshot.clear()
 	_cached_battle_state.clear()
 	var b: Node = ensure_bridge()
@@ -144,6 +186,8 @@ func start_quick_drill(encounter_id: String = "act2_hotfix_beast", seed_val: int
 
 func start_practice_encounter(encounter_id: String, seed_val: int = 20261203, pure_cli_mode: bool = false) -> void:
 	_managed_mode = "practice"
+	active_mode = "practice"
+	current_tutorial_id = ""
 	_cached_snapshot.clear()
 	_cached_battle_state.clear()
 	_cached_bisect_state.clear()
@@ -155,6 +199,8 @@ func start_practice_encounter(encounter_id: String, seed_val: int = 20261203, pu
 
 func start_daily_emergency(date_seed: int = 0, pure_cli_mode: bool = false) -> void:
 	_managed_mode = "daily"
+	active_mode = "daily"
+	current_tutorial_id = ""
 	_cached_snapshot.clear()
 	_cached_battle_state.clear()
 	_cached_bisect_state.clear()
@@ -169,6 +215,8 @@ func start_daily_emergency(date_seed: int = 0, pure_cli_mode: bool = false) -> v
 
 func start_free_sandbox() -> void:
 	_managed_mode = "sandbox"
+	active_mode = "sandbox"
+	current_tutorial_id = ""
 	_cached_snapshot.clear()
 	_cached_battle_state.clear()
 	_cached_bisect_state.clear()
@@ -183,6 +231,8 @@ func start_free_sandbox() -> void:
 func open_local_repo_inspector() -> void:
 	_clear_modals()
 	_managed_mode = "none"
+	active_mode = "none"
+	current_tutorial_id = ""
 	_change_scene_deferred(LOCAL_REPO_SCENE_PATH)
 
 
@@ -195,6 +245,8 @@ func inspect_local_repo_readonly(repo_path: String, max_commits: int = 40) -> bo
 
 func start_workshop_encounter(encounter_toml_path: String, seed_val: int = 20261203, pure_cli_mode: bool = false) -> void:
 	_managed_mode = "workshop"
+	active_mode = "workshop"
+	current_tutorial_id = ""
 	_cached_snapshot.clear()
 	_cached_battle_state.clear()
 	_cached_bisect_state.clear()
@@ -306,6 +358,8 @@ func advance_to_next_act() -> void:
 func goto_title() -> void:
 	_clear_modals()
 	_managed_mode = "none"
+	active_mode = "none"
+	current_tutorial_id = ""
 	_change_scene_deferred(TITLE_SCENE_PATH)
 
 

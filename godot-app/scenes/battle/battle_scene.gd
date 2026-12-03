@@ -11,6 +11,7 @@ const CONFLICT_MODAL_SCENE: PackedScene = preload("res://scenes/workbench/confli
 const HUNK_STAGER_SCENE: PackedScene = preload("res://scenes/workbench/hunk_stager_modal.tscn")
 const REBASE_EDITOR_SCENE: PackedScene = preload("res://scenes/workbench/rebase_editor_modal.tscn")
 const XRAY_OVERLAY_SCENE: PackedScene = preload("res://scenes/xray/xray_overlay.tscn")
+const TUTORIAL_BRIEFING_SCENE: PackedScene = preload("res://scenes/workbench/tutorial_briefing_modal.tscn")
 const GLITCH_SHADER: Shader = preload("res://shaders/conflict_glitch.gdshader")
 const DEFAULT_ENCOUNTER_ID: String = "act2_hotfix_beast"
 const DEFAULT_SEED: int = 20261202
@@ -59,6 +60,7 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var mission_guide_bar: PanelContainer = %MissionGuideBar
 @onready var mission_headline_label: Label = %MissionHeadlineLabel
 @onready var mission_detail_label: Label = %MissionDetailLabel
+@onready var tutorial_briefing_button: Button = %TutorialBriefingButton
 @onready var mission_guide_toggle_button: Button = %MissionGuideToggleButton
 @onready var mission_cheat_sheet_panel: PanelContainer = %MissionCheatSheetPanel
 @onready var action_toast_panel: PanelContainer = %ActionToastPanel
@@ -144,6 +146,10 @@ var _active_conflict_modal: ConflictResolverModal = null
 var _active_hunk_modal: HunkStagerModal = null
 var _active_rebase_modal: RebaseEditorModal = null
 var _active_xray_overlay: XRayOverlay = null
+var _active_tutorial_briefing: TutorialBriefingModal = null
+var _last_briefed_lesson_key: String = ""
+var _current_tutorial_meta: Dictionary = {}
+var skip_auto_briefing: bool = false
 var _pending_hunk_ap_cost: int = 1
 var _pending_rebase_ap_cost: int = 2
 var _first_conflicted_path: String = ""
@@ -357,6 +363,7 @@ func _connect_ui_signals() -> void:
 	bisect_bad_button.pressed.connect(_dispatch_git_command.bind("git bisect bad"))
 	bisect_reset_button.pressed.connect(_dispatch_git_command.bind("git bisect reset"))
 	mission_guide_toggle_button.toggled.connect(_on_mission_guide_toggled)
+	tutorial_briefing_button.pressed.connect(_on_tutorial_briefing_pressed)
 	toggle_pty_button.pressed.connect(_on_toggle_pty_pressed)
 	pty_drawer.collapse_requested.connect(_set_pty_expanded.bind(false))
 	pty_drawer.macro_requested.connect(_on_pty_macro_requested)
@@ -608,11 +615,21 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var max_hp: int = maxi(1, int(state.get("max_hp", 80)))
 	_build_stability_gauge(hp, max_hp)
 
+	var tutorial_val: Variant = state.get("tutorial", null)
+	var is_tutorial: bool = (tutorial_val is Dictionary and not (tutorial_val as Dictionary).is_empty())
+	_current_tutorial_meta = (tutorial_val as Dictionary).duplicate(true) if is_tutorial else {}
+	tutorial_briefing_button.visible = is_tutorial
+
 	var act_num: int = int(state.get("act", 2))
 	var floor_num: int = int(state.get("floor", 6))
 	var turn_num: int = int(state.get("turn", 1))
 	var par_turns: int = int(state.get("par_turns", 4))
-	run_meta_code.text = "ACT.%02d // FL.%02d // TURN.%02d/%02d" % [act_num, floor_num, turn_num, par_turns]
+	if is_tutorial:
+		var lesson_no: int = int(_current_tutorial_meta.get("lesson_number", 1))
+		var total_lessons: int = maxi(1, int(_current_tutorial_meta.get("total_lessons", 6)))
+		run_meta_code.text = "ACADEMY // LESSON %02d/%02d // TURN.%02d" % [lesson_no, total_lessons, turn_num]
+	else:
+		run_meta_code.text = "ACT.%02d // FL.%02d // TURN.%02d/%02d" % [act_num, floor_num, turn_num, par_turns]
 	var enc_title: String = str(state.get("title", "分叉巨兽 · 凌晨热修事故"))
 	run_meta_title.text = enc_title
 	boss_title_label.text = enc_title
@@ -620,15 +637,16 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	var enemy_name: String = str(state.get("enemy_name", "AI 队友 origin"))
 	var enemy_subtitle: String = str(state.get("enemy_subtitle", "")).strip_edges()
 	if enemy_subtitle.is_empty():
-		enemy_subtitle = _infer_enemy_subtitle(act_num)
+		enemy_subtitle = "新手学院交互教具" if is_tutorial else _infer_enemy_subtitle(act_num)
 	var enemy_dialogue: String = str(state.get("enemy_dialogue", ""))
 	boss_sub_label.text = "%s // %s" % [enemy_name, enemy_subtitle]
 	if not enemy_dialogue.is_empty():
 		boss_comms_label.text = "“%s”" % enemy_dialogue
 
-	# Next adversary intent
+	# Next adversary intent (calm cyan training header when next_intent is absent)
 	var next_intent_val: Variant = state.get("next_intent", null)
-	if next_intent_val is Dictionary:
+	var has_intent: bool = (next_intent_val is Dictionary and not (next_intent_val as Dictionary).is_empty())
+	if has_intent:
 		var intent: Dictionary = next_intent_val as Dictionary
 		var intent_title: String = str(intent.get("title", "待机"))
 		var intent_desc: String = str(intent.get("desc", ""))
@@ -637,16 +655,23 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 		var target_label: String = str(intent.get("target_label", "")).strip_edges()
 		if target_label.is_empty():
 			target_label = _infer_intent_target_label(act_num)
+		_apply_intent_panel_style(false)
 		intent_title_label.text = "NEXT INTENT (T%d) // %s" % [intent_turn, intent_title]
 		intent_damage_label.text = ("-%d" % dmg) if dmg > 0 else "0"
 		intent_body_label.text = intent_desc
 		intent_target_label.text = target_label if target_label.begins_with("TARGET:") else ("TARGET: %s" % target_label)
+	elif is_tutorial:
+		_apply_intent_panel_style(true)
+		intent_title_label.text = "训练模式 · 本课无敌方扣血"
+		intent_damage_label.text = "0"
+		intent_body_label.text = "放心尝试每个操作，观察左侧三区与中央轨道变化"
+		intent_target_label.text = "MODE: 安全实操沙盒"
 	else:
+		_apply_intent_panel_style(true)
 		intent_title_label.text = "NEXT INTENT // 稳定监视"
 		intent_damage_label.text = "0"
 		intent_body_label.text = "本轮暂无新增干扰，完成右侧击破条件即可获胜。"
 		intent_target_label.text = "TARGET: ALL ASSERTIONS"
-	# Relics rail
 	var relics_val: Variant = state.get("relics", [])
 	if relics_val is Array:
 		_build_relic_rail_from_state(relics_val as Array)
@@ -704,10 +729,18 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 
 	# Reactive live MissionGuideBar & recommended card highlight
 	_refresh_mission_guidance()
+
 	# Outcome banner handling
 	var outcome: String = str(state.get("outcome", "ongoing")).to_lower()
 	_update_outcome_overlay(outcome, turn_num, hp, max_hp, pure_cli_intact)
 
+	# Auto-open v3 Concept Briefing overlay once per tutorial lesson arrival
+	if is_tutorial and outcome == "ongoing":
+		var lesson_key: String = "%s#%d" % [str(state.get("encounter_id", "")), int(_current_tutorial_meta.get("lesson_number", 0))]
+		if lesson_key != _last_briefed_lesson_key:
+			_last_briefed_lesson_key = lesson_key
+			if not skip_auto_briefing:
+				call_deferred(&"open_tutorial_briefing")
 
 func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 	_last_snapshot = snapshot
@@ -1642,23 +1675,38 @@ func _on_end_turn_pressed() -> void:
 func _on_restart_encounter_pressed() -> void:
 	_play_sfx(&"play_ui_click")
 	outcome_overlay.visible = false
+	var is_victory: bool = (str(_last_battle_state.get("outcome", "")).to_lower() == "victory")
 	var director: Node = _get_game_director()
+	var is_tutorial: bool = not _current_tutorial_meta.is_empty()
+
+	if is_tutorial and is_victory:
+		var next_id: String = str(_current_tutorial_meta.get("next_encounter_id", "")).strip_edges()
+		if director != null and director.has_method(&"advance_tutorial_or_campaign"):
+			director.call("advance_tutorial_or_campaign", next_id)
+			return
+		elif not next_id.is_empty() and is_phase1_bridge_active() and _bridge.has_method(&"start_encounter"):
+			var base_dir_tut: String = OS.get_user_data_dir().path_join("sandboxes")
+			var data_dir_tut: String = ProjectSettings.globalize_path("res://data")
+			_bridge.call("start_encounter", base_dir_tut, data_dir_tut, next_id, _current_seed, false)
+			return
+
 	if director != null and bool(director.call("is_in_campaign_run")):
-		var is_victory: bool = (str(_last_battle_state.get("outcome", "")).to_lower() == "victory")
 		var hp: int = int(_last_battle_state.get("hp", 0))
 		var pure_cli: bool = bool(_last_battle_state.get("pure_cli_intact", false))
 		director.call("complete_current_battle", is_victory, hp, pure_cli)
 		return
 
+	var enc_to_restart: String = str(_last_battle_state.get("encounter_id", DEFAULT_ENCOUNTER_ID)).strip_edges()
+	if enc_to_restart.is_empty():
+		enc_to_restart = DEFAULT_ENCOUNTER_ID
 	_current_seed += 1
 	if is_phase1_bridge_active() and _bridge.has_method(&"start_encounter"):
 		var base_dir: String = OS.get_user_data_dir().path_join("sandboxes")
 		var data_dir: String = ProjectSettings.globalize_path("res://data")
-		_bridge.call("start_encounter", base_dir, data_dir, DEFAULT_ENCOUNTER_ID, _current_seed, false)
+		_bridge.call("start_encounter", base_dir, data_dir, enc_to_restart, _current_seed, false)
 	else:
 		_load_fallback_demo_mode("Restarted fallback Act 2 demo encounter.")
 	_apply_initial_battle_focus()
-
 func _on_commit_selected(oid: String, short_oid: String) -> void:
 	if _pending_target_card != null and is_instance_valid(_pending_target_card) and _pending_target_card.requires_commit_target():
 		var chosen_card: CardView = _pending_target_card
@@ -1843,19 +1891,39 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 			_play_sfx(&"play_conflict_glitch")
 
 	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM if is_victory else FuiThemeBuilder.ACCENT_DANGER
-	outcome_index_label.text = "ENCOUNTER RESOLVED // VICTORY" if is_victory else "ENCOUNTER FAILED // REPOSITORY COLLAPSED"
-	outcome_index_label.add_theme_color_override("font_color", accent)
-	outcome_title_label.text = "事故已收口 · 全部击破条件已达成" if is_victory else "仓库稳定度归零 · 事故失控"
-	outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
-	outcome_stats_label.text = "用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp]
-	outcome_cli_badge.visible = is_victory and pure_cli_intact
-
+	var is_tutorial: bool = not _current_tutorial_meta.is_empty()
 	var director: Node = _get_game_director()
 	var in_campaign: bool = (director != null and bool(director.call("is_in_campaign_run")))
-	if in_campaign:
-		restart_encounter_button.text = "继续爬塔 · 领取奖励 ▸" if is_victory else "返回高塔结算 ▸"
+
+	if is_tutorial and is_victory:
+		var lesson_no: int = int(_current_tutorial_meta.get("lesson_number", 1))
+		var total_lessons: int = maxi(1, int(_current_tutorial_meta.get("total_lessons", 6)))
+		var next_id: String = str(_current_tutorial_meta.get("next_encounter_id", "")).strip_edges()
+		var takeaway: String = str(_current_tutorial_meta.get("command_explained", "")).strip_edges()
+		outcome_index_label.text = "✓ 第 %d/%d 课已完成 // LESSON COMPLETE" % [lesson_no, total_lessons]
+		outcome_index_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		outcome_title_label.text = "✓ 第 %d/%d 课掌握：%s" % [lesson_no, total_lessons, str(_current_tutorial_meta.get("concept_title", "核心概念"))]
+		outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+		outcome_stats_label.text = takeaway if not takeaway.is_empty() else ("用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp])
+		outcome_cli_badge.visible = false
+		if not next_id.is_empty():
+			restart_encounter_button.text = "进入下一课 (第 %d/%d 课) ▸" % [lesson_no + 1, total_lessons]
+		else:
+			restart_encounter_button.text = "毕业！开启第一幕正式战役 ▸"
 	else:
-		restart_encounter_button.text = "重新挑战 ▸"
+		outcome_index_label.text = "ENCOUNTER RESOLVED // VICTORY" if is_victory else "ENCOUNTER FAILED // REPOSITORY COLLAPSED"
+		outcome_index_label.add_theme_color_override("font_color", accent)
+		outcome_title_label.text = "事故已收口 · 全部击破条件已达成" if is_victory else "仓库稳定度归零 · 事故失控"
+		outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+		outcome_stats_label.text = "用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp]
+		outcome_cli_badge.visible = is_victory and pure_cli_intact
+
+		if in_campaign:
+			restart_encounter_button.text = "继续爬塔 · 领取奖励 ▸" if is_victory else "返回高塔结算 ▸"
+		elif is_tutorial:
+			restart_encounter_button.text = "重练本课 ▸"
+		else:
+			restart_encounter_button.text = "重新挑战 ▸"
 
 	var banner_sb: StyleBoxFlat = FuiThemeBuilder.make_box(FuiThemeBuilder.BG_BAR, accent, 1, 24, 20)
 	banner_sb.border_width_top = 4
@@ -1863,7 +1931,6 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 
 	outcome_overlay.visible = true
 	restart_encounter_button.grab_focus()
-
 # ==================== HELPERS & STYLING ====================
 
 func _resolve_ref_to_oid(ref_arg: String) -> String:
@@ -1985,6 +2052,12 @@ func _apply_fui_styling() -> void:
 	mission_guide_toggle_button.add_theme_stylebox_override("pressed", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_SYSTEM, Color.WHITE))
 	mission_guide_toggle_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 	mission_guide_toggle_button.add_theme_color_override("font_pressed_color", FuiThemeBuilder.BG_CANVAS)
+
+	var brief_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("19120e"), FuiThemeBuilder.ACCENT_ACTION, 1, 8, 3)
+	tutorial_briefing_button.add_theme_stylebox_override("normal", brief_sb)
+	tutorial_briefing_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION, Color.WHITE))
+	tutorial_briefing_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	tutorial_briefing_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
 
 	var cheat_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0b1016"), Color("22303e"), 1, 12, 7)
 	cheat_sb.border_width_left = 3
@@ -2667,6 +2740,63 @@ func _on_mission_guide_toggled(toggled_on: bool) -> void:
 	mission_guide_toggle_button.text = "[ ✕ 收起速览 ]" if toggled_on else "[ ? 玩法速览 ]"
 
 
+func open_tutorial_briefing() -> TutorialBriefingModal:
+	if _current_tutorial_meta.is_empty():
+		return null
+	if _active_tutorial_briefing != null and is_instance_valid(_active_tutorial_briefing):
+		_active_tutorial_briefing.load_tutorial_data(_current_tutorial_meta)
+		_active_tutorial_briefing.focus_default()
+		return _active_tutorial_briefing
+	var inst: Node = TUTORIAL_BRIEFING_SCENE.instantiate()
+	if not (inst is TutorialBriefingModal):
+		return null
+	var modal: TutorialBriefingModal = inst as TutorialBriefingModal
+	_active_tutorial_briefing = modal
+	modal.load_tutorial_data(_current_tutorial_meta)
+	modal.dismissed.connect(_on_tutorial_briefing_dismissed)
+	var stack: Node = _get_screen_stack()
+	if stack != null and stack.has_method(&"push_modal"):
+		stack.call("push_modal", modal, self)
+	else:
+		add_child(modal)
+	return modal
+
+
+func get_active_tutorial_briefing() -> TutorialBriefingModal:
+	return _active_tutorial_briefing if (_active_tutorial_briefing != null and is_instance_valid(_active_tutorial_briefing)) else null
+
+
+func _on_tutorial_briefing_pressed() -> void:
+	_play_sfx(&"play_ui_click")
+	open_tutorial_briefing()
+
+
+func _on_tutorial_briefing_dismissed() -> void:
+	_active_tutorial_briefing = null
+	_apply_initial_battle_focus()
+
+
+func _apply_intent_panel_style(calm_training: bool) -> void:
+	if calm_training:
+		var calm_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0e171d"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 10, 7)
+		calm_box.border_width_left = 4
+		intent_panel.add_theme_stylebox_override("panel", calm_box)
+		adversary_index_label.text = "03 // TRAINING LAB"
+		adversary_index_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		intent_title_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		intent_damage_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		intent_target_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
+	else:
+		var intent_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("160d10"), FuiThemeBuilder.ACCENT_DANGER, 1, 10, 7)
+		intent_box.border_width_left = 4
+		intent_panel.add_theme_stylebox_override("panel", intent_box)
+		adversary_index_label.text = "03 // REMOTE ADVERSARY"
+		adversary_index_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+		intent_title_label.add_theme_color_override("font_color", Color("ff7381"))
+		intent_damage_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_DANGER)
+		intent_target_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+
+
 func _announce_command_result_toast(out: Dictionary) -> void:
 	var cmd: String = str(out.get("command", "")).strip_edges()
 	var exit_code: int = int(out.get("exit_code", 0))
@@ -2993,7 +3123,102 @@ func _compute_fallback_guidance() -> Dictionary:
 	var dirty_wd: int = _count_dirty_wd_files_in_snapshot()
 	var staged_idx: int = _count_staged_files_in_snapshot()
 
-	if enc_id == "act1_01_first_snapshot":
+	if enc_id == "tut_01_git_add":
+		return {
+			"step_index": 1,
+			"total_steps": 1,
+			"headline": "第 1 课：点击下方【暂存变更 git add .】把 hello.ts 送进暂存区(IDX)",
+			"detail": "观察左侧矩阵：hello.ts 将从 WD(?) 亮起 IDX(+)，立即完成本课！",
+			"recommended_card_id": "add_all",
+			"highlight_zone": "wd",
+		}
+	elif enc_id == "tut_02_git_commit":
+		return {
+			"step_index": 1,
+			"total_steps": 1,
+			"headline": "第 2 课：点击下方【固化快照 git commit】打包暂存区(IDX)",
+			"detail": "feature.ts 已在暂存区就绪！点击卡牌即可在中央轨道生成新提交节点。",
+			"recommended_card_id": "commit",
+			"highlight_zone": "idx",
+		}
+	elif enc_id == "tut_03_three_zones":
+		if dirty_wd > 0:
+			return {
+				"step_index": 1,
+				"total_steps": 2,
+				"headline": "第 3 课 (1/2)：先用【暂存变更 git add .】把工作区(WD)改动放入暂存区(IDX)",
+				"detail": "点击或向上拖出【暂存变更】卡牌。",
+				"recommended_card_id": "add_all",
+				"highlight_zone": "wd",
+			}
+		if staged_idx > 0:
+			return {
+				"step_index": 2,
+				"total_steps": 2,
+				"headline": "第 3 课 (2/2)：再用【固化快照 git commit】写入提交历史(HD)",
+				"detail": "点击【固化快照】把暂存区变更永久记录成历史提交！",
+				"recommended_card_id": "commit",
+				"highlight_zone": "idx",
+			}
+	elif enc_id == "tut_04_git_restore":
+		return {
+			"step_index": 1,
+			"total_steps": 1,
+			"headline": "第 4 课：点选【回滚工作区 git restore】再点击左侧高亮的 config.ts",
+			"detail": "或者直接将【回滚工作区】卡牌拖到左侧 config.ts 行上松手，即可撤销错误修改。",
+			"recommended_card_id": "restore_wd",
+			"highlight_zone": "wd",
+		}
+	elif enc_id == "tut_05_git_branch":
+		var active_br: String = active_branch_label.text.strip_edges()
+		if active_br == "main":
+			return {
+				"step_index": 1,
+				"total_steps": 3,
+				"headline": "第 5 课 (1/3)：先打出【切换分支 git switch -c】开辟平行开发轨道",
+				"detail": "点击下方【切换分支】创建并切换到新分支，不直接污染 main。",
+				"recommended_card_id": "switch_create",
+				"highlight_zone": "dag",
+			}
+		if dirty_wd > 0:
+			return {
+				"step_index": 2,
+				"total_steps": 3,
+				"headline": "第 5 课 (2/3)：已进入新分支！用【暂存变更 git add .】暂存改动",
+				"detail": "点击【暂存变更】把工作区修改加入暂存区。",
+				"recommended_card_id": "add_all",
+				"highlight_zone": "wd",
+			}
+		if staged_idx > 0:
+			return {
+				"step_index": 3,
+				"total_steps": 3,
+				"headline": "第 5 课 (3/3)：打出【固化快照 git commit】在新分支泳道落下提交节点",
+				"detail": "观察中央提交图从 main 分叉出第二条泳道！",
+				"recommended_card_id": "commit",
+				"highlight_zone": "idx",
+			}
+	elif enc_id == "tut_06_first_combat":
+		if staged_idx > 0:
+			return {
+				"step_index": 2,
+				"total_steps": 2,
+				"headline": "第 6 课：打出【固化快照 git commit】提交已暂存的修复",
+				"detail": "完成后注意观察 AP 与右侧【击破条件】，尽量在敌方出手前收口！",
+				"recommended_card_id": "commit",
+				"highlight_zone": "idx",
+			}
+		if dirty_wd > 0:
+			return {
+				"step_index": 1,
+				"total_steps": 2,
+				"headline": "第 6 课：优先处理工作区改动（暂存有效修复 / 丢弃损坏文件）",
+				"detail": "观察右侧【击破条件】与左侧文件状态，合理分配行动点 AP。",
+				"recommended_card_id": "add_all",
+				"highlight_zone": "wd",
+			}
+
+	elif enc_id == "act1_01_first_snapshot":
 		if dirty_wd > 0:
 			return {
 				"step_index": 1,

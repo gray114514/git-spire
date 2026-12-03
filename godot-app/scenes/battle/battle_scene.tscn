@@ -442,6 +442,15 @@ theme_override_font_sizes/font_size = 10
 text = "点击下方高亮推荐卡牌或向上拖出执行。"
 autowrap_mode = 3
 
+[node name="TutorialBriefingButton" type="Button" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar/MissionGuideHBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(98, 26)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 10
+text = "[ 📖 本课讲解 ]"
+
 [node name="MissionGuideToggleButton" type="Button" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar/MissionGuideHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(96, 26)
@@ -884,7 +893,7 @@ size_flags_vertical = 3
 
 [node name="OutcomeBannerPanel" type="PanelContainer" parent="OutcomeOverlay/OutcomeCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(460, 236)
+custom_minimum_size = Vector2(540, 248)
 layout_mode = 2
 
 [node name="OutcomeVBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel"]
@@ -895,16 +904,17 @@ alignment = 1
 [node name="OutcomeIndexLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 11
 text = "ENCOUNTER COMPLETE"
 horizontal_alignment = 1
 
 [node name="OutcomeTitleLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 text = "VICTORY // 事故已收口"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="OutcomeStatsLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
 unique_name_in_owner = true
@@ -912,6 +922,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "回合数: 2  ·  剩余仓库稳定度: 80/80"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="OutcomeCliBadge" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
 unique_name_in_owner = true
@@ -923,7 +934,7 @@ horizontal_alignment = 1
 
 [node name="RestartEncounterButton" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeBannerPanel/OutcomeVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 38)
+custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 13

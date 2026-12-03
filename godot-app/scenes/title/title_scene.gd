@@ -2,12 +2,13 @@ class_name TitleScene
 extends Control
 
 ## Ultra-clean Swiss Tech FUI Entry Screen for Git Spire (Phase 3 Full Edition).
-## Provides: 新战役 (ACT 1 → 3), 继续战役, 每日生产急救室, 自由沙盒实验室,
-## 本地仓库透视器 (只读), 关卡工坊 / 全幕演练, optional deterministic seed input, and 退出.
+## Provides: 新手学院 (6 课基础引导), 新战役 (ACT 1 → 3), 继续战役, 每日生产急救室,
+## 自由沙盒实验室, 本地仓库透视器 (只读), 关卡工坊 / 全幕演练, optional seed input, and 退出.
 ## Zero idle `_process()` loops.
 
 const WORKSHOP_MODAL_SCENE: PackedScene = preload("res://scenes/workshop/workshop_modal.tscn")
 
+signal tutorial_requested(lesson_id: String)
 signal new_run_requested(act: int, seed_val: int)
 signal continue_run_requested()
 signal daily_emergency_requested(date_seed: int)
@@ -19,6 +20,7 @@ signal workshop_browser_requested()
 @onready var system_index_label: Label = %SystemIndexLabel
 @onready var title_label: Label = %TitleLabel
 @onready var subtitle_label: Label = %SubtitleLabel
+@onready var tutorial_button: Button = %TutorialButton
 @onready var new_campaign_button: Button = %NewCampaignButton
 @onready var continue_button: Button = %ContinueButton
 @onready var daily_emergency_button: Button = %DailyEmergencyButton
@@ -38,10 +40,11 @@ func _ready() -> void:
 	_connect_signals()
 	_refresh_save_availability()
 
-	new_campaign_button.grab_focus()
+	tutorial_button.grab_focus()
 
 
 func _connect_signals() -> void:
+	tutorial_button.pressed.connect(_on_tutorial_pressed)
 	new_campaign_button.pressed.connect(_on_new_campaign_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
 	daily_emergency_button.pressed.connect(_on_daily_emergency_pressed)
@@ -78,6 +81,14 @@ func _parse_seed_input() -> int:
 	if raw.is_valid_hex_number(false):
 		return absi(raw.hex_to_int())
 	return absi(raw.hash())
+
+
+func _on_tutorial_pressed() -> void:
+	_play_sfx(&"play_card_play")
+	tutorial_requested.emit("tut_01_git_add")
+	var director: Node = _get_game_director()
+	if director != null and director.has_method(&"start_tutorial_lesson"):
+		director.call("start_tutorial_lesson", "tut_01_git_add")
 
 
 func _on_new_campaign_pressed() -> void:
@@ -152,7 +163,7 @@ func _on_quit_pressed() -> void:
 		get_tree().quit(0)
 
 func _apply_fui_styling() -> void:
-	var card_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0d1014"), FuiThemeBuilder.BORDER_FOCUS, 1, 28, 22)
+	var card_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0d1014"), FuiThemeBuilder.BORDER_FOCUS, 1, 28, 18)
 	card_sb.border_width_top = 4
 	card_sb.border_color = FuiThemeBuilder.ACCENT_ACTION
 	main_card_panel.add_theme_stylebox_override("panel", card_sb)
@@ -161,13 +172,26 @@ func _apply_fui_styling() -> void:
 	subtitle_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 	status_footer_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
 
-	new_campaign_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION))
-	new_campaign_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("ff7338"), Color.WHITE))
-	new_campaign_button.add_theme_stylebox_override("focus", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION, Color.WHITE))
-	new_campaign_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
-	new_campaign_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
-	new_campaign_button.add_theme_color_override("font_focus_color", FuiThemeBuilder.BG_CANVAS)
+	tutorial_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION))
+	tutorial_button.add_theme_stylebox_override("hover", FuiThemeBuilder.make_accent_button_box(Color("ff7338"), Color.WHITE))
+	tutorial_button.add_theme_stylebox_override("focus", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_ACTION, Color.WHITE))
+	tutorial_button.add_theme_color_override("font_color", FuiThemeBuilder.BG_CANVAS)
+	tutorial_button.add_theme_color_override("font_hover_color", FuiThemeBuilder.BG_CANVAS)
+	tutorial_button.add_theme_color_override("font_focus_color", FuiThemeBuilder.BG_CANVAS)
 
+	var campaign_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("131a22"), FuiThemeBuilder.TEXT_PRIMARY, 1, 14, 8)
+	campaign_sb.border_width_left = 3
+	campaign_sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+	var campaign_hover_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("1a2430"), Color.WHITE, 1, 14, 8)
+	campaign_hover_sb.border_width_left = 3
+	campaign_hover_sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+	var campaign_focus_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("1a2430"), FuiThemeBuilder.ACCENT_SYSTEM, 2, 14, 8)
+	new_campaign_button.add_theme_stylebox_override("normal", campaign_sb)
+	new_campaign_button.add_theme_stylebox_override("hover", campaign_hover_sb)
+	new_campaign_button.add_theme_stylebox_override("focus", campaign_focus_sb)
+	new_campaign_button.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+	new_campaign_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	new_campaign_button.add_theme_color_override("font_focus_color", Color.WHITE)
 	continue_button.add_theme_stylebox_override("normal", FuiThemeBuilder.make_box(Color("111b20"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 14, 8))
 	continue_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
 

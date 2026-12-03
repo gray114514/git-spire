@@ -1,0 +1,48 @@
+[meta]
+id = "tut_04_git_restore"
+act = 0
+floor = 4
+kind = "normal"
+title = "第 4 课 · 后悔药与指定目标出牌"
+enemy_name = "训练木桩 · 改坏的配置"
+enemy_dialogue = "糟糕！config.ts 在工作区被改成了错误的 timeout = -999。用【回滚工作区】并选中左侧的 config.ts，一键还原！"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "restore_wd",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 4
+total_lessons = 6
+next_encounter_id = "tut_05_git_branch"
+concept_badge = "LESSON 04/06 // GIT RESTORE"
+concept_title = "什么是 git restore（后悔药）？如何选目标？"
+why_play_cards = "有些命令只作用在某一个文件上（比如只还原改坏的文件）。这类卡牌需要先指定目标文件才会执行。"
+command_explained = "git restore <文件> —— 丢弃指定文件在工作区(WD)里的未保存修改，立刻恢复成上一次提交(HEAD)里的干净内容。"
+watch_for = "出牌方式：先点击下方【回滚工作区】，再点击左侧高亮的 config.ts（或直接把牌拖到 config.ts 上）。看到 WD(M) 消失即刻通关！"
+
+[repos.yours]
+init_script = '''
+write config.ts "export const timeout = 3000;\n"
+git add .
+git commit -m "chore: init config"
+write config.ts "export const timeout = -999; // broken!\n"
+'''
+
+[[win_conditions]]
+label = "撤销 config.ts 的错误修改，恢复工作区干净"
+[win_conditions.check]
+type = "file_clean"
+repo = "yours"
+path = "config.ts"
+
+[[win_conditions]]
+label = "config.ts 恢复正确配置 timeout = 3000"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "config.ts"
+substring = "timeout = 3000"

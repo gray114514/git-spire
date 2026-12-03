@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::game::content::{CardDef, ContentCatalog, ContentError, EncounterDef};
+use crate::game::content::{CardDef, ContentCatalog, ContentError, EncounterDef, TutorialMeta};
 use crate::game::encounter::{
     AssertionResult, EncounterError, compute_rebase_replay_commits, evaluate_win_conditions,
     initialize_encounter_sandbox,
@@ -224,6 +224,7 @@ pub struct BattleStateView {
     pub enemy_dialogue: String,
     pub next_intent: Option<EnemyIntentView>,
     pub guidance: BattleGuidance,
+    pub tutorial: Option<TutorialMeta>,
     pub relics: Vec<RelicView>,
     pub hand: Vec<CardInstance>,
     pub draw_pile_count: usize,
@@ -310,6 +311,32 @@ impl DeckZones {
             discard_pile: Vec::new(),
             exhaust_pile: Vec::new(),
             rng,
+            next_instance_id: next_id,
+        })
+    }
+
+    /// Builds battle deck zones preserving exact authored `run_deck` order (used by Act 0
+    /// interactive tutorial lessons so Turn 1 deals cards left-to-right in pedagogical order).
+    pub fn from_ordered_run_deck(
+        run_deck: &[RunCardInstance],
+        catalog: &ContentCatalog,
+        seed: u64,
+    ) -> Result<Self, ContentError> {
+        let mut draw_pile = Vec::with_capacity(run_deck.len());
+        let mut next_id = 1u64;
+        // Reverse into `draw_pile` because `draw()` pops from the back, so `run_deck[0]` is drawn first.
+        for inst in run_deck.iter().rev() {
+            let def = catalog.card(&inst.card_id)?;
+            draw_pile.push(CardInstance::from_def(next_id, def, inst.upgraded));
+            next_id += 1;
+        }
+        Ok(Self {
+            draw_pile,
+            hand: Vec::new(),
+            limbo: Vec::new(),
+            discard_pile: Vec::new(),
+            exhaust_pile: Vec::new(),
+            rng: SplitMix64::new(seed),
             next_instance_id: next_id,
         })
     }
@@ -528,6 +555,15 @@ impl BattleEngine {
         )
     }
 
+    /// Convenience entrypoint for Act 0 beginner tutorial lessons (`tut_01_git_add`..`tut_06_first_combat`).
+    pub fn start_tutorial_lesson(
+        base_dir: &Path,
+        data_dir: &Path,
+        lesson_id: &str,
+    ) -> Result<Self, BattleError> {
+        Self::start_encounter(base_dir, data_dir, lesson_id, 20261203, false)
+    }
+
     /// Starts a playable encounter using a persistent roguelike run's deck (honoring upgraded `+`
     /// cards), relics, and current/max stability HP.
     #[allow(clippy::too_many_arguments)]
@@ -643,7 +679,11 @@ impl BattleEngine {
         let (sandbox_dir, yours_dir) =
             initialize_encounter_sandbox(&sandbox_manager, &encounter, &sandbox_name)?;
 
-        let mut zones = DeckZones::from_run_deck(deck, &catalog, seed)?;
+        let mut zones = if encounter.tutorial.is_some() {
+            DeckZones::from_ordered_run_deck(deck, &catalog, seed)?
+        } else {
+            DeckZones::from_run_deck(deck, &catalog, seed)?
+        };
         let starter_deck_size = deck.len();
         // Guarantee playable Turn-1 opening hands for Act 1 intro encounters regardless of seed.
         let guaranteed_intro_cards: &[&str] = match encounter.meta.id.as_str() {
@@ -680,7 +720,9 @@ impl BattleEngine {
             draw_count += 1;
             r.triggered_count += 1;
         }
-        if unlimited_ap {
+        if encounter.tutorial.is_some() {
+            draw_count = starter_deck_size.min(HAND_CAP);
+        } else if unlimited_ap {
             draw_count = draw_count.max(HAND_CAP);
         }
         zones.draw(draw_count);
@@ -784,6 +826,7 @@ impl BattleEngine {
             enemy_dialogue: self.enemy_dialogue.clone(),
             next_intent,
             guidance,
+            tutorial: self.encounter.tutorial.clone(),
             relics: self.relics.clone(),
             hand: self.zones.hand.clone(),
             draw_pile_count: self.zones.draw_pile.len(),
@@ -1487,6 +1530,12 @@ impl BattleEngine {
     }
 
     fn compute_enemy_subtitle(&self) -> String {
+        if self.encounter.meta.act == 0 && self.encounter.tutorial.is_some() {
+            if self.encounter.enemy_turns.is_empty() {
+                return "基础教学训练场 · 零惩罚练习".to_string();
+            }
+            return "实战演习 · 理解 AP 与回合意图".to_string();
+        }
         let has_remote = self
             .last_snapshot
             .refs
@@ -1533,6 +1582,24 @@ impl BattleEngine {
 
     fn compute_guidance(&self) -> BattleGuidance {
         if self.outcome == "victory" {
+            if let Some(tut) = &self.encounter.tutorial {
+                let detail = if tut.next_encounter_id.is_empty() {
+                    "全部 6 课基础引导已毕业！点击下方按钮开启第一幕爬塔战役".to_string()
+                } else {
+                    format!(
+                        "第 {}/{} 课已掌握！点击下方按钮进入下一课",
+                        tut.lesson_number, tut.total_lessons
+                    )
+                };
+                return BattleGuidance {
+                    step_index: 0,
+                    total_steps: 0,
+                    headline: format!("✓ 已掌握：{}", tut.concept_title),
+                    detail,
+                    recommended_card_id: String::new(),
+                    highlight_zone: String::new(),
+                };
+            }
             return BattleGuidance {
                 step_index: 0,
                 total_steps: 0,
@@ -1607,6 +1674,197 @@ impl BattleEngine {
             .count();
 
         match self.encounter.meta.id.as_str() {
+            "tut_01_git_add" => {
+                return BattleGuidance {
+                    step_index: 1,
+                    total_steps: 1,
+                    headline: "第 1 步 / 共 1 步：认识 git add .（放入暂存区）".to_string(),
+                    detail: "hello.ts 在工作区(WD ?)，点击底部唯一的卡牌【暂存变更 git add .】送进暂存区(IDX +)".to_string(),
+                    recommended_card_id: "add_all".to_string(),
+                    highlight_zone: "wd".to_string(),
+                };
+            }
+            "tut_02_git_commit" => {
+                return BattleGuidance {
+                    step_index: 1,
+                    total_steps: 1,
+                    headline: "第 1 步 / 共 1 步：认识 git commit（固化历史快照）".to_string(),
+                    detail: "feature.ts 已在暂存区(IDX +)就绪，点击【固化快照 git commit】生成永久提交节点".to_string(),
+                    recommended_card_id: "commit".to_string(),
+                    highlight_zone: "idx".to_string(),
+                };
+            }
+            "tut_03_three_zones" => {
+                if self.ap == 0 {
+                    return BattleGuidance {
+                        step_index: if staged_count > 0 { 2 } else { 1 },
+                        total_steps: 2,
+                        headline: "本回合行动点(AP)已用完".to_string(),
+                        detail: "点击右下角橙色【结束回合】(或按 Space) 回复 AP 并重抽手牌".to_string(),
+                        recommended_card_id: String::new(),
+                        highlight_zone: "end_turn".to_string(),
+                    };
+                }
+                if staged_count == 0 && dirty_wd_count > 0 {
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 2,
+                        headline: "第 1 步 / 共 2 步：先暂存工作区改动 (WD → IDX)".to_string(),
+                        detail: "app.ts 与 notes.md 还在工作区(WD)，先点击【暂存变更 git add .】把它们送进暂存区(IDX)".to_string(),
+                        recommended_card_id: "add_all".to_string(),
+                        highlight_zone: "wd".to_string(),
+                    };
+                }
+                if staged_count > 0 {
+                    return BattleGuidance {
+                        step_index: 2,
+                        total_steps: 2,
+                        headline: "第 2 步 / 共 2 步：把暂存区固化进提交历史 (IDX → HD)".to_string(),
+                        detail: "改动已进入暂存区(IDX +)！现在点击【固化快照 git commit】完成完整提交流程".to_string(),
+                        recommended_card_id: "commit".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+            }
+            "tut_04_git_restore" => {
+                return BattleGuidance {
+                    step_index: 1,
+                    total_steps: 1,
+                    headline: "第 1 步 / 共 1 步：用 git restore 撤销改坏的文件".to_string(),
+                    detail: "config.ts 被改坏了！点击【回滚工作区 git restore】，再点击左侧高亮的 config.ts 恢复干净版本".to_string(),
+                    recommended_card_id: "restore_wd".to_string(),
+                    highlight_zone: "wd".to_string(),
+                };
+            }
+            "tut_05_git_branch" => {
+                if self.ap == 0 {
+                    let step = if self.last_snapshot.head.target != "refs/heads/feat/patch" {
+                        1
+                    } else if staged_count > 0 {
+                        3
+                    } else {
+                        2
+                    };
+                    return BattleGuidance {
+                        step_index: step,
+                        total_steps: 3,
+                        headline: "本回合行动点(AP)已用完".to_string(),
+                        detail: "点击右下角橙色【结束回合】(或按 Space) 回复 AP 并继续".to_string(),
+                        recommended_card_id: String::new(),
+                        highlight_zone: "end_turn".to_string(),
+                    };
+                }
+                if self.last_snapshot.head.target != "refs/heads/feat/patch" {
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 3,
+                        headline: "第 1 步 / 共 3 步：先开辟平行分支 feat/patch".to_string(),
+                        detail: "先点击【开辟支线 git switch -c】建一条新分支 feat/patch，别直接污染 main 主干".to_string(),
+                        recommended_card_id: "switch_create".to_string(),
+                        highlight_zone: "dag".to_string(),
+                    };
+                }
+                if staged_count == 0 && dirty_wd_count > 0 {
+                    return BattleGuidance {
+                        step_index: 2,
+                        total_steps: 3,
+                        headline: "第 2 步 / 共 3 步：把 patch.ts 放入暂存区".to_string(),
+                        detail: "你已在 feat/patch 分支！点击【暂存变更 git add .】把 patch.ts 送入暂存区(IDX +)".to_string(),
+                        recommended_card_id: "add_all".to_string(),
+                        highlight_zone: "wd".to_string(),
+                    };
+                }
+                if staged_count > 0 {
+                    return BattleGuidance {
+                        step_index: 3,
+                        total_steps: 3,
+                        headline: "第 3 步 / 共 3 步：在 feat/patch 分支提交快照".to_string(),
+                        detail: "点击【固化快照 git commit】，观察中央 DAG 从 main 分叉出第二条分支轨道！".to_string(),
+                        recommended_card_id: "commit".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+            }
+            "tut_06_first_combat" => {
+                let broken_still_bad = self.last_snapshot.files.iter().any(|f| {
+                    f.path == "broken.ts"
+                        && matches!(
+                            f.status,
+                            FileStatusKind::Modified | FileStatusKind::StagedAndModified
+                        )
+                }) || std::fs::read_to_string(self.yours_dir.join("broken.ts"))
+                    .map(|c| c.contains("BROKEN"))
+                    .unwrap_or(false);
+                let feature_dirty = self.last_snapshot.files.iter().any(|f| {
+                    f.path == "feature.ts"
+                        && matches!(
+                            f.status,
+                            FileStatusKind::Untracked
+                                | FileStatusKind::Modified
+                                | FileStatusKind::StagedAndModified
+                        )
+                });
+                if self.ap == 0 {
+                    let step = if broken_still_bad {
+                        1
+                    } else if feature_dirty {
+                        2
+                    } else {
+                        3
+                    };
+                    return BattleGuidance {
+                        step_index: step,
+                        total_steps: 3,
+                        headline: "本回合行动点(AP)已用完".to_string(),
+                        detail: "点击右下角橙色【结束回合】(或按 Space) 回满 AP 并重抽手牌（本关仅扣 6 点稳定度）".to_string(),
+                        recommended_card_id: String::new(),
+                        highlight_zone: "end_turn".to_string(),
+                    };
+                }
+                if broken_still_bad {
+                    let broken_staged = self.last_snapshot.files.iter().any(|f| {
+                        f.path == "broken.ts" && f.status == FileStatusKind::Staged
+                    });
+                    if broken_staged {
+                        return BattleGuidance {
+                            step_index: 1,
+                            total_steps: 3,
+                            headline: "第 1 步 / 共 3 步：broken.ts 的坏代码被误暂存了".to_string(),
+                            detail: "点击顶部【↺ 撤销】回到上一步，先用【回滚工作区】点选 broken.ts 丢弃坏代码".to_string(),
+                            recommended_card_id: String::new(),
+                            highlight_zone: "wd".to_string(),
+                        };
+                    }
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 3,
+                        headline: "第 1 步 / 共 3 步：先丢弃 broken.ts 的坏代码".to_string(),
+                        detail: "先点【回滚工作区】再点左侧 broken.ts 丢弃坏代码（消耗 1 AP）".to_string(),
+                        recommended_card_id: "restore_wd".to_string(),
+                        highlight_zone: "wd".to_string(),
+                    };
+                }
+                if feature_dirty {
+                    return BattleGuidance {
+                        step_index: 2,
+                        total_steps: 3,
+                        headline: "第 2 步 / 共 3 步：暂存干净的新功能 feature.ts".to_string(),
+                        detail: "broken.ts 已复原！现在点击【暂存变更 git add .】把 feature.ts 放进暂存区(IDX +)".to_string(),
+                        recommended_card_id: "add_all".to_string(),
+                        highlight_zone: "wd".to_string(),
+                    };
+                }
+                if staged_count > 0 {
+                    return BattleGuidance {
+                        step_index: 3,
+                        total_steps: 3,
+                        headline: "第 3 步 / 共 3 步：提交快照拿下首胜".to_string(),
+                        detail: "最后点【固化快照】在本回合直接赢下战斗，躲过敌方 -6 伤害！".to_string(),
+                        recommended_card_id: "commit".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+            }
             "act1_01_first_snapshot" => {
                 if self.last_snapshot.head.target != "refs/heads/main" {
                     return BattleGuidance {
@@ -1789,6 +2047,9 @@ impl BattleEngine {
     }
 
     fn current_next_intent(&self) -> Option<EnemyIntentView> {
+        if self.encounter.meta.act == 0 && self.encounter.enemy_turns.is_empty() {
+            return None;
+        }
         let target_label = self.compute_intent_target_label();
         // Show the current turn's intent if not yet executed, else the next upcoming turn's intent.
         if let Some(cur) = self.encounter.enemy_turns.iter().find(|t| t.turn == self.turn) {

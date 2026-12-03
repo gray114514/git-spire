@@ -1,0 +1,70 @@
+[meta]
+id = "tut_06_first_combat"
+act = 0
+floor = 6
+kind = "normal"
+title = "第 6 课 · 首次实战演练"
+enemy_name = "毕业试炼 · 脏代码警报"
+enemy_dialogue = "最后一步毕业实战！左侧 broken.ts 被改坏了，feature.ts 则是好代码。先回滚坏文件，再提交好文件，赶在我出手前拿下胜利！"
+par_turns = 2
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "restore_wd",
+    "add_all",
+    "commit",
+    "add_all",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 6
+total_lessons = 6
+next_encounter_id = ""
+concept_badge = "LESSON 06/06 // COMBAT DRILL"
+concept_title = "实战规则：行动点 AP、敌方意图与结束回合"
+why_play_cards = "每回合你拥有 3 点行动点(AP)，打出卡牌会消耗对应 AP。右上角【敌方意图】只在你点击「结束回合」且尚未满足全部击破条件时才会扣血；提前达成全部条件就能无伤直通！"
+command_explained = "综合运用前面学过的三张牌：先用【回滚工作区】点选 broken.ts 还原坏代码，再用【暂存变更】+【固化快照】把 feature.ts 干净地提交到 main。"
+watch_for = "三张牌刚好消耗 3 点 AP！如果某回合 AP 用完，点击右下角「结束回合」可以回满 AP 并抽新牌继续操作（本关敌方意图仅扣 6 点稳定度，放心演练）。"
+
+[repos.yours]
+init_script = '''
+write server.ts "export const ok = true;\n"
+write broken.ts "export const stable = true;\n"
+git add .
+git commit -m "chore: init server"
+write broken.ts "BROKEN\n"
+write feature.ts "export const v2 = true;\n"
+'''
+
+[[enemy_turns]]
+turn = 1
+intent_title = "试炼警告 · 未清理脏代码"
+intent_desc = "若在结束回合前未满足全部击破条件，将造成 6 点稳定度损耗"
+dialogue = "趁我还没发起警告，先把 broken.ts 复原、再把 feature.ts 提交吧！"
+damage_if_unhandled = 6
+repo = "yours"
+script = ""
+
+[[win_conditions]]
+label = "撤销 broken.ts 的错误改动（恢复 stable = true）"
+[win_conditions.check]
+type = "file_contains"
+repo = "yours"
+path = "broken.ts"
+substring = "stable = true"
+
+[[win_conditions]]
+label = "将新功能 feature.ts 提交到 main（至少 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区与暂存区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

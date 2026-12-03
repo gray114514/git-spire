@@ -654,19 +654,20 @@ fn partition_encounters_for_act(
     }
 
     // Graceful fallback for Act 2 / Act 3 when full Act 2/3 encounter packs are not yet authored.
+    // Never pull Act 0 tutorial/sandbox encounters into Spire campaign maps.
     if normals.is_empty() {
         for enc in encounters {
-            if enc.meta.kind == "normal" {
+            if enc.meta.act >= 1 && enc.meta.kind == "normal" {
                 normals.push(enc);
             }
         }
         if normals.is_empty() {
-            normals.extend(encounters.iter());
+            normals.extend(encounters.iter().filter(|e| e.meta.act >= 1));
         }
     }
     if elites.is_empty() {
         for enc in encounters {
-            if enc.meta.kind == "elite" {
+            if enc.meta.act >= 1 && enc.meta.kind == "elite" {
                 elites.push(enc);
             }
         }
@@ -676,7 +677,7 @@ fn partition_encounters_for_act(
     }
     if bosses.is_empty() {
         for enc in encounters {
-            if enc.meta.kind == "boss" {
+            if enc.meta.act >= 1 && enc.meta.kind == "boss" {
                 bosses.push(enc);
             }
         }

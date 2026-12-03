@@ -114,6 +114,14 @@ button_pressed = true
 theme_override_font_sizes/font_size = 11
 text = "ALL"
 
+[node name="FilterTutorialButton" type="Button" parent="OuterMargin/ModalFrame/RootVBox/FilterBarPanel/FilterBarHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 28)
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 11
+text = "教程 (6)"
+
 [node name="FilterAct1Button" type="Button" parent="OuterMargin/ModalFrame/RootVBox/FilterBarPanel/FilterBarHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(82, 28)

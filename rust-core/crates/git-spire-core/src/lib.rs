@@ -6,7 +6,7 @@ pub mod terminal;
 pub use game::content::{
     CardDef, CardUpgradeDef, ContentCatalog, ContentError, EncounterDef, EncounterMeta,
     EncounterSummary, EnemyTurnDef, EventDef, EventOptionDef, RelicDef, RepoSetupDef,
-    WinConditionCheck, WinConditionDef,
+    TutorialMeta, WinConditionCheck, WinConditionDef,
 };
 pub use game::daily::generate_daily_encounter;
 pub use game::encounter::{

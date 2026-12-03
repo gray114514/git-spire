@@ -1,0 +1,56 @@
+[meta]
+id = "tut_05_git_branch"
+act = 0
+floor = 5
+kind = "normal"
+title = "第 5 课 · 分支与平行宇宙"
+enemy_name = "训练木桩 · 独立支线"
+enemy_dialogue = "开发新补丁前别直接往 main 主干乱提交！先用【开辟支线】建一条 feat/patch 平行轨道，再暂存并提交 patch.ts。"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "switch_create",
+    "add_all",
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 5
+total_lessons = 6
+next_encounter_id = "tut_06_first_combat"
+concept_badge = "LESSON 05/06 // GIT SWITCH -C"
+concept_title = "什么是「分支」？为什么要先开新分支？"
+why_play_cards = "分支就像游戏的独立存档槽或平行宇宙。在新分支上改代码、做提交，不会弄脏稳定的 main 主干。"
+command_explained = "git switch -c feat/patch —— 从当前位置创建一条名为 feat/patch 的新分支并立刻切过去。接着再执行 git add . 和 git commit。"
+watch_for = "按顺序打出【开辟支线】→【暂存变更】→【固化快照】，盯紧中央 DAG 历史图：它会从 main 分叉出第二条彩色轨道，HEAD 会跟着新提交一起前进！"
+
+[repos.yours]
+init_script = '''
+write core.ts "export const core = \"v1\";\n"
+git add .
+git commit -m "chore: init core"
+write patch.ts "export const patch = true;\n"
+'''
+
+[[win_conditions]]
+label = "创建并切换到新分支 feat/patch"
+[win_conditions.check]
+type = "head_on_branch"
+repo = "yours"
+branch = "feat/patch"
+
+[[win_conditions]]
+label = "在 feat/patch 分支提交 patch.ts（至少 2 条提交）"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "feat/patch"
+min_commits = 2
+
+[[win_conditions]]
+label = "工作区完全干净"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"

@@ -1,0 +1,48 @@
+[meta]
+id = "tut_02_git_commit"
+act = 0
+floor = 2
+kind = "normal"
+title = "第 2 课 · 固化快照与 git commit"
+enemy_name = "训练木桩 · 待固化暂存区"
+enemy_dialogue = "feature.ts 已经帮你放进暂存区 (IDX +) 了！现在打出【固化快照】，把它永久写进历史轨道吧。"
+par_turns = 1
+max_hp = 80
+max_ap = 3
+starter_deck = [
+    "commit",
+]
+starting_relics = []
+
+[tutorial]
+lesson_number = 2
+total_lessons = 6
+next_encounter_id = "tut_03_three_zones"
+concept_badge = "LESSON 02/06 // GIT COMMIT"
+concept_title = "什么是「提交快照」与 git commit？"
+why_play_cards = "光放进暂存区还不算真正存盘。只有执行提交命令，Git 才会生成一条永久历史记录，以后随时可以回溯。"
+command_explained = "git commit —— 把暂存区(IDX)里准备好的改动打包成一个新的「历史快照节点」，并让当前指针 HEAD 向前推进一格。"
+watch_for = "打出【固化快照】后，盯紧中央历史图(DAG)：main 轨道会长出第 2 个提交圆点，HEAD 会移到新节点上，左侧暂存区也清空归档！"
+
+[repos.yours]
+init_script = '''
+write README.md "# Git Spire Tutorial 02\n"
+git add .
+git commit -m "chore: init repo"
+write feature.ts "export const ready = true;\n"
+git add feature.ts
+'''
+
+[[win_conditions]]
+label = "main 分支生成第 2 条提交快照"
+[win_conditions.check]
+type = "commit_count_on_branch"
+repo = "yours"
+branch = "main"
+min_commits = 2
+
+[[win_conditions]]
+label = "暂存区与工作区已清空归档"
+[win_conditions.check]
+type = "clean_worktree"
+repo = "yours"
