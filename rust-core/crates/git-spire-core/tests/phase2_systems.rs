@@ -872,3 +872,196 @@ fn extended_phase2_win_condition_checks_evaluate_accurately() {
         "staging hunks immediately after playing add_patch+ must cost 0 extra AP"
     );
 }
+
+#[test]
+fn ftue_act1_fl01_pins_first_snapshot_and_guarantees_turn1_playable_win_flow() {
+    let data_dir = project_data_dir();
+    let encounters = ContentCatalog::load_all_encounters(&data_dir).unwrap();
+
+    // 1. Across 20 distinct seeds, EVERY Act 1 FL.01 node MUST be `act1_01_first_snapshot`,
+    //    and Layer-2 battle nodes must stick to floor-2 encounters (`act1_02` / `act1_03`).
+    for seed in 1..=20u64 {
+        let map = SpireMap::generate(1, seed, &encounters);
+        map.verify_invariants()
+            .unwrap_or_else(|e| panic!("seed {seed} violated map invariants: {e}"));
+        let fl1_nodes: Vec<_> = map.nodes.iter().filter(|n| n.layer == 1).collect();
+        assert_eq!(fl1_nodes.len(), 3, "seed {seed}: expected 3 FL.01 starter nodes");
+        for node in fl1_nodes {
+            assert_eq!(
+                node.encounter_id, "act1_01_first_snapshot",
+                "seed {seed} FL.01 node {} must start on act1_01_first_snapshot, got {}",
+                node.id, node.encounter_id
+            );
+        }
+        for node in map.nodes.iter().filter(|n| n.layer == 2 && n.kind == "battle") {
+            assert!(
+                matches!(
+                    node.encounter_id.as_str(),
+                    "act1_02_selective_hunk" | "act1_03_unstage_mistake"
+                ),
+                "seed {seed} FL.02 battle node {} got unexpected encounter {}",
+                node.id,
+                node.encounter_id
+            );
+        }
+    }
+
+    // 2. Across 20 distinct seeds with the real RunState starter deck, `act1_01_first_snapshot`
+    //    Turn-1 opening hand MUST ALWAYS contain both `add_all` and `commit`.
+    let tmp = TempDir::new().unwrap();
+    let starter_run = RunState::start_new(&data_dir, 1, 777).unwrap();
+    for seed in 1..=20u64 {
+        let engine = BattleEngine::start_encounter_with_run_deck(
+            &tmp.path().join(format!("hand_seed_{seed}")),
+            &data_dir,
+            "act1_01_first_snapshot",
+            seed,
+            false,
+            &starter_run.deck,
+            &starter_run.relics,
+            starter_run.hp,
+            starter_run.max_hp,
+        )
+        .unwrap_or_else(|e| panic!("start_encounter failed for seed {seed}: {e}"));
+        let st = engine.battle_state();
+        assert!(
+            st.hand.iter().any(|c| c.card_id == "add_all"),
+            "seed {seed}: Turn-1 hand missing add_all: {:?}",
+            st.hand.iter().map(|c| &c.card_id).collect::<Vec<_>>()
+        );
+        assert!(
+            st.hand.iter().any(|c| c.card_id == "commit"),
+            "seed {seed}: Turn-1 hand missing commit: {:?}",
+            st.hand.iter().map(|c| &c.card_id).collect::<Vec<_>>()
+        );
+        assert_eq!(st.enemy_subtitle, "本地三区状态异常");
+        let intent = st.next_intent.as_ref().expect("expected Turn-1 intent");
+        assert!(
+            !intent.target_label.is_empty() && !intent.target_label.contains("origin/main"),
+            "Act 1 local encounter intent target must not mention origin/main, got: {}",
+            intent.target_label
+        );
+    }
+
+    // 3. Full Turn-1 FTUE walkthrough on `act1_01_first_snapshot`:
+    //    - Playing `commit` while Index is empty rejects with Chinese error, 0 AP spent, card kept in hand.
+    //    - `preview_card_target` mirrors the same rejection.
+    //    - Live `guidance` progresses Step 1 (`add_all`) -> Step 2 (`commit`) -> Turn-1 Victory!
+    let mut engine = BattleEngine::start_encounter_with_run_deck(
+        &tmp.path().join("walkthrough"),
+        &data_dir,
+        "act1_01_first_snapshot",
+        42,
+        false,
+        &starter_run.deck,
+        &starter_run.relics,
+        starter_run.hp,
+        starter_run.max_hp,
+    )
+    .unwrap();
+
+    let st0 = engine.battle_state();
+    assert_eq!(st0.guidance.step_index, 1);
+    assert_eq!(st0.guidance.total_steps, 2);
+    assert_eq!(st0.guidance.recommended_card_id, "add_all");
+    assert_eq!(st0.guidance.highlight_zone, "wd");
+
+    let commit_id = st0
+        .hand
+        .iter()
+        .find(|c| c.card_id == "commit")
+        .unwrap()
+        .instance_id;
+    let add_all_id = st0
+        .hand
+        .iter()
+        .find(|c| c.card_id == "add_all")
+        .unwrap()
+        .instance_id;
+    let ap_before = st0.ap;
+    let hand_len_before = st0.hand.len();
+
+    let commit_preview = engine.preview_card_target(commit_id, "");
+    assert!(!commit_preview.valid, "commit preview must be invalid when IDX is empty");
+    assert!(
+        commit_preview.reason.contains("暂存区(IDX)为空"),
+        "unexpected preview reason: {}",
+        commit_preview.reason
+    );
+
+    let err = engine
+        .play_card(commit_id, "")
+        .expect_err("playing commit with empty IDX must be rejected");
+    assert!(
+        err.to_string().contains("暂存区(IDX)为空"),
+        "unexpected commit error message: {err}"
+    );
+    assert_eq!(
+        engine.battle_state().ap,
+        ap_before,
+        "rejected commit must consume 0 AP"
+    );
+    assert_eq!(
+        engine.battle_state().hand.len(),
+        hand_len_before,
+        "rejected commit must stay in hand"
+    );
+    assert!(
+        engine
+            .battle_state()
+            .hand
+            .iter()
+            .any(|c| c.instance_id == commit_id),
+        "rejected commit card instance must remain in hand"
+    );
+
+    // Step 1: Play `add_all` -> stages app.ts + config.ts -> guidance transitions to Step 2 (`commit`).
+    let add_out = engine
+        .play_card(add_all_id, "")
+        .expect("playing add_all should succeed");
+    assert_eq!(add_out.command_output.exit_code, 0);
+    assert_eq!(add_out.battle_state.ap, ap_before - 1);
+    assert_eq!(add_out.battle_state.guidance.step_index, 2);
+    assert_eq!(add_out.battle_state.guidance.total_steps, 2);
+    assert_eq!(add_out.battle_state.guidance.recommended_card_id, "commit");
+    assert_eq!(add_out.battle_state.guidance.highlight_zone, "idx");
+
+    // Playing a second `add_all` on an already-staged clean worktree must be rejected without spending AP.
+    if let Some(extra_add) = add_out
+        .battle_state
+        .hand
+        .iter()
+        .find(|c| c.card_id == "add_all")
+    {
+        let extra_id = extra_add.instance_id;
+        let ap_mid = engine.battle_state().ap;
+        let dup_err = engine
+            .play_card(extra_id, "")
+            .expect_err("duplicate add_all with clean WD must be rejected");
+        assert!(dup_err.to_string().contains("没有待暂存的改动"));
+        assert_eq!(engine.battle_state().ap, ap_mid);
+    }
+
+    // Step 2: Play `commit` -> commits snapshot -> Turn-1 Victory!
+    let commit_preview_ok = engine.preview_card_target(commit_id, "");
+    assert!(
+        commit_preview_ok.valid,
+        "commit preview must be valid once IDX has staged changes: {:?}",
+        commit_preview_ok
+    );
+    let commit_out = engine
+        .play_card(commit_id, "")
+        .expect("playing commit after add_all should succeed");
+    assert_eq!(commit_out.command_output.exit_code, 0);
+    assert_eq!(commit_out.battle_state.turn, 1);
+    assert_eq!(commit_out.battle_state.outcome, "victory");
+    assert!(
+        commit_out.battle_state.guidance.headline.contains("胜利"),
+        "victory guidance headline unexpected: {}",
+        commit_out.battle_state.guidance.headline
+    );
+    engine
+        .zones()
+        .verify_zone_invariant(engine.starter_deck_size())
+        .expect("zone invariant must hold after Turn-1 victory");
+}

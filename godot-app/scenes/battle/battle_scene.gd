@@ -43,6 +43,10 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var active_branch_label: Label = %ActiveBranchLabel
 @onready var repo_state_badge: Label = %RepoStateBadge
 @onready var file_matrix_rows: VBoxContainer = %FileMatrixRows
+@onready var col_wd_label: Label = %ColWD
+@onready var col_idx_label: Label = %ColIDX
+@onready var col_hd_label: Label = %ColHD
+@onready var matrix_legend_label: Label = %MatrixLegendLabel
 @onready var conflict_cta_button: Button = %ConflictCtaButton
 @onready var rebase_continue_button: Button = %RebaseContinueButton
 @onready var inspect_diff_button: Button = %InspectDiffButton
@@ -52,6 +56,13 @@ const RELIC_GLYPHS: Dictionary[String, String] = {
 @onready var dag_header_label: Label = %DagHeaderLabel
 @onready var timing_badge_label: Label = %TimingBadgeLabel
 @onready var dag_canvas: DagCanvas = %DagCanvas
+@onready var mission_guide_bar: PanelContainer = %MissionGuideBar
+@onready var mission_headline_label: Label = %MissionHeadlineLabel
+@onready var mission_detail_label: Label = %MissionDetailLabel
+@onready var mission_guide_toggle_button: Button = %MissionGuideToggleButton
+@onready var mission_cheat_sheet_panel: PanelContainer = %MissionCheatSheetPanel
+@onready var action_toast_panel: PanelContainer = %ActionToastPanel
+@onready var action_toast_label: Label = %ActionToastLabel
 @onready var bisect_action_strip: PanelContainer = %BisectActionStrip
 @onready var bisect_status_label: Label = %BisectStatusLabel
 @onready var bisect_good_button: Button = %BisectGoodButton
@@ -117,6 +128,17 @@ var _last_preview_valid: bool = false
 var _pre_drag_terminal_text: String = ""
 var _suppress_cli_preview: bool = false
 
+# Click-to-target & direct file-row drag targeting state
+var _pending_target_card: CardView = null
+var _file_row_controls: Dictionary[String, Control] = {}
+var _file_row_data: Dictionary[String, Dictionary] = {}
+var _hovered_drag_file_path: String = ""
+var _last_guidance: Dictionary = {}
+
+# Floating non-blocking action toast tween state (bracketed by FrameRateGuard)
+var _toast_tween: Tween = null
+var _toast_activity: bool = false
+
 # Conflict / Hunk / Rebase / X-Ray modal tracking
 var _active_conflict_modal: ConflictResolverModal = null
 var _active_hunk_modal: HunkStagerModal = null
@@ -155,17 +177,26 @@ func _ready() -> void:
 	else:
 		_load_fallback_demo_mode("GitSpireBridge dylib not loaded — rendering fallback Act 2 demo state.")
 
-	# Guarantee non-null initial focus for keyboard / gamepad navigation.
-	terminal_line_edit.grab_focus()
+	# Guarantee non-null initial focus without trapping keyboard shortcuts in TerminalLineEdit
+	# (unless explicitly running in Pure CLI mode).
+	_apply_initial_battle_focus()
 
 
 func _exit_tree() -> void:
 	_stop_glitch_tween()
+	_stop_toast_tween()
 	if _using_director_bridge:
 		var director: Node = _get_game_director()
 		if director != null:
 			_disconnect_director_signals(director)
 
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _pending_target_card != null and event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			_cancel_pending_target_mode(true)
+			get_viewport().set_input_as_handled()
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
@@ -180,10 +211,43 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if outcome_overlay.visible:
 		return
 
+	if key_event.keycode == KEY_ESCAPE:
+		if terminal_line_edit.has_focus():
+			terminal_line_edit.release_focus()
+			_apply_initial_battle_focus()
+			get_viewport().set_input_as_handled()
+			return
+		if _pending_target_card != null:
+			_cancel_pending_target_mode(true)
+			get_viewport().set_input_as_handled()
+			return
+		return
+
+	if terminal_line_edit.has_focus():
+		return
+
 	if key_event.keycode == KEY_QUOTELEFT:
 		set_pty_expanded(not _pty_expanded)
 		get_viewport().set_input_as_handled()
+		return
 
+	if key_event.keycode == KEY_SPACE:
+		_on_end_turn_pressed()
+		get_viewport().set_input_as_handled()
+		return
+
+	if key_event.keycode == KEY_Z and (key_event.meta_pressed or key_event.ctrl_pressed):
+		if not undo_button.disabled:
+			_on_undo_pressed()
+			get_viewport().set_input_as_handled()
+		return
+
+	if key_event.keycode >= KEY_1 and key_event.keycode <= KEY_9:
+		var slot_idx: int = int(key_event.keycode - KEY_1)
+		var card: CardView = card_hand.get_card_at_index(slot_idx)
+		if card != null:
+			_on_card_clicked(card)
+			get_viewport().set_input_as_handled()
 
 func get_bridge() -> Node:
 	return _bridge
@@ -225,6 +289,50 @@ func get_last_snapshot() -> Dictionary:
 	return _last_snapshot
 
 
+
+func get_pending_target_card() -> CardView:
+	return _pending_target_card
+
+
+func get_last_guidance() -> Dictionary:
+	return _last_guidance
+
+
+func trigger_card_click(card: CardView) -> void:
+	_on_card_clicked(card)
+
+
+func show_action_toast(message: String, is_error: bool = false) -> void:
+	if action_toast_panel == null or action_toast_label == null:
+		return
+	var trimmed: String = message.strip_edges()
+	if trimmed.is_empty():
+		return
+	var accent: Color = FuiThemeBuilder.ACCENT_DANGER if is_error else FuiThemeBuilder.ACCENT_SYSTEM
+	var bg_col: Color = Color("1e1014") if is_error else Color("12161c")
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(bg_col, Color(accent, 0.72), 1, 14, 7)
+	sb.border_width_left = 3
+	sb.border_color = accent
+	action_toast_panel.add_theme_stylebox_override("panel", sb)
+	action_toast_label.text = trimmed
+	action_toast_label.add_theme_color_override("font_color", Color("ffd6db") if is_error else FuiThemeBuilder.TEXT_PRIMARY)
+	action_toast_panel.visible = true
+	action_toast_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+	_stop_toast_tween()
+	if not is_inside_tree():
+		return
+	var guard: Node = get_tree().root.get_node_or_null("FrameRateGuard")
+	if guard != null:
+		guard.call("begin_activity", &"action_toast")
+		_toast_activity = true
+
+	var tw: Tween = create_tween()
+	_toast_tween = tw
+	tw.tween_interval(2.2)
+	tw.tween_property(action_toast_panel, "modulate:a", 0.0, 0.4)
+	tw.finished.connect(_on_toast_finished)
+
 func open_conflict_modal_for_path(rel_path: String) -> void:
 	var target_path: String = rel_path.strip_edges()
 	if target_path.is_empty():
@@ -248,6 +356,7 @@ func _connect_ui_signals() -> void:
 	bisect_good_button.pressed.connect(_dispatch_git_command.bind("git bisect good"))
 	bisect_bad_button.pressed.connect(_dispatch_git_command.bind("git bisect bad"))
 	bisect_reset_button.pressed.connect(_dispatch_git_command.bind("git bisect reset"))
+	mission_guide_toggle_button.toggled.connect(_on_mission_guide_toggled)
 	toggle_pty_button.pressed.connect(_on_toggle_pty_pressed)
 	pty_drawer.collapse_requested.connect(_set_pty_expanded.bind(false))
 	pty_drawer.macro_requested.connect(_on_pty_macro_requested)
@@ -382,7 +491,7 @@ func _disconnect_director_signals(director: Node) -> void:
 
 func _on_director_command_finished(out: Dictionary) -> void:
 	pty_drawer.append_command_output(out)
-
+	_announce_command_result_toast(out)
 func _load_fallback_demo_mode(reason: String) -> void:
 	var fallback_snap: Dictionary = _build_fallback_demo_snapshot()
 	var fallback_state: Dictionary = _build_fallback_battle_state()
@@ -414,11 +523,11 @@ func _on_bridge_command_finished(output_json: String) -> void:
 		return
 	var out: Dictionary = parsed as Dictionary
 	pty_drawer.append_command_output(out)
+	_announce_command_result_toast(out)
 
 	# In Phase 0 bridge mode (no BattleEngine), manually request snapshot after command.
 	if is_bridge_active() and not _phase1_bridge_active and _bridge.has_method(&"request_snapshot"):
 		_bridge.call("request_snapshot")
-
 
 func _on_bridge_conflict_data_ready(conflict_json: String) -> void:
 	var parsed: Variant = JSON.parse_string(conflict_json)
@@ -489,8 +598,8 @@ func _on_bridge_completions_ready(_completions_json: String) -> void:
 
 
 func _on_bridge_error(message: String) -> void:
-	_append_pty_error(message)
-
+	pty_drawer.append_error_line(message)
+	show_action_toast("! %s" % message, true)
 
 func _apply_battle_state_dict(state: Dictionary) -> void:
 	_last_battle_state = state
@@ -509,8 +618,11 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	boss_title_label.text = enc_title
 
 	var enemy_name: String = str(state.get("enemy_name", "AI 队友 origin"))
+	var enemy_subtitle: String = str(state.get("enemy_subtitle", "")).strip_edges()
+	if enemy_subtitle.is_empty():
+		enemy_subtitle = _infer_enemy_subtitle(act_num)
 	var enemy_dialogue: String = str(state.get("enemy_dialogue", ""))
-	boss_sub_label.text = "%s // 并发修改远端分支" % enemy_name
+	boss_sub_label.text = "%s // %s" % [enemy_name, enemy_subtitle]
 	if not enemy_dialogue.is_empty():
 		boss_comms_label.text = "“%s”" % enemy_dialogue
 
@@ -522,16 +634,18 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 		var intent_desc: String = str(intent.get("desc", ""))
 		var dmg: int = int(intent.get("damage", 0))
 		var intent_turn: int = int(intent.get("turn", turn_num))
+		var target_label: String = str(intent.get("target_label", "")).strip_edges()
+		if target_label.is_empty():
+			target_label = _infer_intent_target_label(act_num)
 		intent_title_label.text = "NEXT INTENT (T%d) // %s" % [intent_turn, intent_title]
 		intent_damage_label.text = ("-%d" % dmg) if dmg > 0 else "0"
 		intent_body_label.text = intent_desc
-		intent_target_label.text = "TARGET: origin/main -> auth.ts"
+		intent_target_label.text = target_label if target_label.begins_with("TARGET:") else ("TARGET: %s" % target_label)
 	else:
 		intent_title_label.text = "NEXT INTENT // 稳定监视"
 		intent_damage_label.text = "0"
-		intent_body_label.text = "远端本轮暂无新增强推，收口断言即可获胜。"
+		intent_body_label.text = "本轮暂无新增干扰，完成右侧击破条件即可获胜。"
 		intent_target_label.text = "TARGET: ALL ASSERTIONS"
-
 	# Relics rail
 	var relics_val: Variant = state.get("relics", [])
 	if relics_val is Array:
@@ -552,6 +666,8 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 
 	# Sync CardHand stably by instance_id
 	card_hand.sync_hand(hand_arr, ap, true)
+	if _pending_target_card != null and (not is_instance_valid(_pending_target_card) or card_hand.get_card_by_id(_pending_target_card.instance_id) == null):
+		_cancel_pending_target_mode(false)
 
 	# Pure CLI badge & Undo availability
 	var pure_cli_intact: bool = bool(state.get("pure_cli_intact", true))
@@ -560,7 +676,12 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 	undo_button.disabled = not can_undo and _phase1_bridge_active
 	undo_button.text = "↺ 禁用" if pure_cli_mode else "↺ UNDO"
 
-	if pure_cli_intact:
+	var early_onboarding: bool = (act_num <= 1 and floor_num <= 2 and not pure_cli_mode)
+	if early_onboarding:
+		cli_badge_label.text = "点击卡牌或向上拖出执行"
+		cli_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+		cli_mode_button.text = "CLI 终端"
+	elif pure_cli_intact:
 		cli_badge_label.text = "★ PURE CLI INTACT"
 		cli_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
 		cli_mode_button.text = "★ CLI · 0牌"
@@ -569,11 +690,20 @@ func _apply_battle_state_dict(state: Dictionary) -> void:
 		cli_badge_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
 		cli_mode_button.text = "CLI 模式"
 
+	if pure_cli_mode and is_inside_tree():
+		terminal_line_edit.grab_focus()
+	elif is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null and vp.gui_get_focus_owner() == null:
+			_apply_initial_battle_focus()
+
 	# Assertions from BattleEngine (authoritative when present)
 	var assertions_val: Variant = state.get("assertions", [])
 	if assertions_val is Array and not (assertions_val as Array).is_empty():
 		_rebuild_assertions_from_list(assertions_val as Array)
 
+	# Reactive live MissionGuideBar & recommended card highlight
+	_refresh_mission_guidance()
 	# Outcome banner handling
 	var outcome: String = str(state.get("outcome", "ongoing")).to_lower()
 	_update_outcome_overlay(outcome, turn_num, hp, max_hp, pure_cli_intact)
@@ -628,11 +758,25 @@ func _apply_snapshot_dict(snapshot: Dictionary) -> void:
 	var engine_assertions: Variant = _last_battle_state.get("assertions", [])
 	if not (engine_assertions is Array) or (engine_assertions as Array).is_empty():
 		_rebuild_assertions_from_snapshot(snapshot)
+	_refresh_mission_guidance()
+	if not _last_battle_state.is_empty():
+		var act_num_snap: int = int(_last_battle_state.get("act", 2))
+		var raw_sub: String = str(_last_battle_state.get("enemy_subtitle", "")).strip_edges()
+		if raw_sub.is_empty():
+			var ename: String = str(_last_battle_state.get("enemy_name", "AI 队友 origin"))
+			boss_sub_label.text = "%s // %s" % [ename, _infer_enemy_subtitle(act_num_snap)]
+		var ni_val: Variant = _last_battle_state.get("next_intent", null)
+		if ni_val is Dictionary:
+			var raw_tlabel: String = str((ni_val as Dictionary).get("target_label", "")).strip_edges()
+			if raw_tlabel.is_empty():
+				intent_target_label.text = _infer_intent_target_label(act_num_snap)
 
 
 func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 	for child: Node in file_matrix_rows.get_children():
 		child.queue_free()
+	_file_row_controls.clear()
+	_file_row_data.clear()
 
 	var raw_files: Variant = snapshot.get("files", [])
 	var files_arr: Array = raw_files if raw_files is Array else []
@@ -653,8 +797,11 @@ func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 				_first_conflicted_path = rel_path
 		elif status != "clean" and status != "ignored":
 			dirty_count += 1
-		file_matrix_rows.add_child(_create_file_matrix_row(f))
-
+		var row_ctrl: Control = _create_file_matrix_row(f)
+		if not rel_path.is_empty():
+			_file_row_controls[rel_path] = row_ctrl
+			_file_row_data[rel_path] = f.duplicate(true)
+		file_matrix_rows.add_child(row_ctrl)
 	if files_arr.is_empty():
 		var empty_lbl := Label.new()
 		empty_lbl.text = "(working tree empty)"
@@ -688,6 +835,8 @@ func _rebuild_file_matrix(snapshot: Dictionary) -> void:
 		conflict_cta_button.text = "! 解决冲突 // MERGE TOOL (%d)" % conflict_count
 	rebase_continue_button.visible = (repo_state == "rebasing" and conflict_count == 0)
 
+	_refresh_file_row_target_highlights()
+
 
 func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 	var path: String = str(file_dict.get("path", ""))
@@ -698,35 +847,15 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var row_bg: Color = Color("11151b")
-	var row_border: Color = Color("1e242d")
-	var path_col: Color = Color("d9e0ea")
-
-	if status == "conflicted":
-		row_bg = Color("1b1114")
-		row_border = Color(FuiThemeBuilder.ACCENT_DANGER, 0.85)
-		path_col = Color("fff0f2")
-	elif status == "ignored":
-		row_bg = Color.TRANSPARENT
-		row_border = Color("191e26")
-		path_col = Color("4e5866")
-	elif status == "clean":
-		row_bg = Color.TRANSPARENT
-		row_border = Color.TRANSPARENT
-		path_col = Color("737e8f")
-
-	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(row_bg, row_border, 1, 6, 4)
-	if status == "conflicted":
-		sb.border_width_left = 3
-		sb.border_color = FuiThemeBuilder.ACCENT_DANGER
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_meta("file_status", status)
+	var path_col: Color = _apply_file_row_style(panel, path, status, false, false)
 
 	var hbox := HBoxContainer.new()
 	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_theme_constant_override("separation", 4)
 	panel.add_child(hbox)
 
-	if status == "conflicted" or status == "modified" or status == "staged" or status == "staged_and_modified" or status == "untracked":
+	if status != "ignored":
 		var path_btn := Button.new()
 		path_btn.text = path
 		path_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -739,11 +868,27 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 		path_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if status == "conflicted":
 			path_btn.tooltip_text = "点击打开三方冲突解决器 (0 AP)"
-			path_btn.pressed.connect(open_conflict_modal_for_path.bind(path))
+		elif status == "modified" or status == "staged_and_modified":
+			path_btn.tooltip_text = "点击查看改动 / 拆块暂存 (或先选文件卡再点选此行)"
+		elif status == "staged":
+			path_btn.tooltip_text = "已进入暂存区(IDX)：可先点选【撤出暂存】再点此行"
+		elif status == "untracked":
+			path_btn.tooltip_text = "未追踪文件(WD)：打出 git add 或点击查看改动"
 		else:
-			path_btn.tooltip_text = "点击打开 Hunk Stager 拆块暂存器 (git add -p)"
-			path_btn.pressed.connect(_on_file_row_diff_requested.bind(path))
+			path_btn.tooltip_text = "已提交文件(HD)：可配合【溯源透镜】等文件卡点选"
+		path_btn.pressed.connect(_on_file_row_clicked.bind(path))
 		hbox.add_child(path_btn)
+		if status == "modified" or status == "staged_and_modified":
+			var hunk_btn := Button.new()
+			hunk_btn.text = "[拆块]"
+			hunk_btn.flat = true
+			hunk_btn.tooltip_text = "打开 Hunk Stager 拆块暂存器 (git add -p)"
+			hunk_btn.add_theme_font_size_override("font_size", 9)
+			hunk_btn.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+			hunk_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+			hunk_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			hunk_btn.pressed.connect(_on_file_row_diff_requested.bind(path))
+			hbox.add_child(hunk_btn)
 	else:
 		var path_lbl := Label.new()
 		path_lbl.text = path
@@ -760,7 +905,6 @@ func _create_file_matrix_row(file_dict: Dictionary) -> Control:
 		ign_lbl.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
 		hbox.add_child(ign_lbl)
 		return panel
-
 	# WD badge
 	var wd_symbol: String = "—"
 	var wd_col: Color = Color("363f4d")
@@ -807,6 +951,33 @@ func _make_zone_cell(symbol: String, color: Color, width: float) -> Label:
 	return lbl
 
 
+func _on_file_row_clicked(rel_path: String) -> void:
+	if _pending_target_card != null and is_instance_valid(_pending_target_card):
+		if _card_requires_file_target(_pending_target_card):
+			var fdict: Dictionary = _file_row_data.get(rel_path, {"path": rel_path, "status": "clean"})
+			if _is_file_valid_for_card(_pending_target_card.card_id, fdict):
+				var chosen_card: CardView = _pending_target_card
+				_cancel_pending_target_mode(false)
+				_execute_play_card(chosen_card, rel_path)
+				return
+			var cname: String = str(_pending_target_card.card_data.get("name", _pending_target_card.card_id))
+			show_action_toast("! 文件 %s 不适用于【%s】，请点击左侧橙色高亮文件" % [rel_path, cname], true)
+			return
+
+	var file_dict: Dictionary = _file_row_data.get(rel_path, {})
+	var status: String = str(file_dict.get("status", "clean"))
+	if status == "conflicted":
+		open_conflict_modal_for_path(rel_path)
+	elif status == "modified" or status == "staged_and_modified":
+		_on_file_row_diff_requested(rel_path)
+	elif status == "staged":
+		show_action_toast("ℹ %s 已在暂存区(IDX)：打出【固化快照】提交，或先点【撤出暂存】再点此文件" % rel_path, false)
+	elif status == "untracked":
+		show_action_toast("ℹ %s 为未追踪文件(WD)：打出【暂存变更 git add .】即可加入暂存区" % rel_path, false)
+	else:
+		show_action_toast("ℹ %s 与最新提交(HD)一致，无未提交改动" % rel_path, false)
+
+
 func _on_file_row_diff_requested(rel_path: String) -> void:
 	_pending_hunk_ap_cost = 1
 	_play_sfx(&"play_ui_click")
@@ -820,14 +991,27 @@ func _on_file_row_diff_requested(rel_path: String) -> void:
 func _on_card_drag_started(card: CardView) -> void:
 	if card == null or card.is_unplayable:
 		return
+	if _pending_target_card != null and _pending_target_card != card:
+		_cancel_pending_target_mode(false)
 	_dragging_card = card
 	_locked_target_oid = ""
 	_locked_target_ref = ""
+	_hovered_drag_file_path = ""
 	_last_preview_valid = false
 	_pre_drag_terminal_text = terminal_line_edit.text
 	pty_drawer.hide_completions()
 	dag_canvas.clear_preview()
 
+	if _card_requires_file_target(card):
+		_refresh_file_row_target_highlights()
+	elif card.requires_commit_target():
+		dag_canvas.set_target_candidates(_collect_candidate_commit_oids(card), FuiThemeBuilder.ACCENT_ACTION)
+	else:
+		var cmd_preview: String = str(card.card_data.get("command_template", "")).strip_edges()
+		var dz_rect: Rect2 = _compute_center_drop_zone_rect()
+		var dz_accent: Color = card.get_semantic_accent() if card.is_affordable else FuiThemeBuilder.ACCENT_DANGER
+		var dz_label: String = ("松手执行：$ %s" % cmd_preview) if card.is_affordable else ("行动点不足：需要 %d AP" % card.ap_cost)
+		aiming_overlay.show_drop_zone(dz_rect, dz_label, dz_accent)
 
 func _on_card_drag_moved(card: CardView, global_pos: Vector2) -> void:
 	if _dragging_card != card or card == null:
@@ -861,39 +1045,67 @@ func _on_card_drag_moved(card: CardView, global_pos: Vector2) -> void:
 			card.set_locked_target("")
 			aiming_overlay.show_aim(origin_global, global_pos, false, card.get_semantic_accent(), "")
 	elif needs_file:
-		var target_file: String = _pick_default_dirty_file()
-		var above_hand: bool = _is_above_hand_zone(global_pos)
-		_locked_target_ref = target_file if above_hand else ""
-		_last_preview_valid = above_hand and not target_file.is_empty()
-		card.set_locked_target(target_file if _last_preview_valid else "")
+		var hovered_file: String = _hit_test_file_row(global_pos)
+		var target_file: String = ""
+		var invalid_reason: String = "无适用文件"
+		if not hovered_file.is_empty():
+			var hf_dict: Dictionary = _file_row_data.get(hovered_file, {})
+			if _is_file_valid_for_card(card.card_id, hf_dict):
+				target_file = hovered_file
+			else:
+				invalid_reason = "%s 不适用" % hovered_file
+		elif _is_above_hand_zone(global_pos):
+			target_file = _pick_best_file_for_card(card.card_id)
+
+		if _hovered_drag_file_path != hovered_file:
+			_hovered_drag_file_path = hovered_file
+			_refresh_file_row_target_highlights()
+
+		var valid_drop: bool = (not hovered_file.is_empty() or _is_above_hand_zone(global_pos)) and not target_file.is_empty() and card.is_affordable
+		_locked_target_ref = target_file if valid_drop else ""
+		_last_preview_valid = valid_drop
+		card.set_locked_target(target_file if valid_drop else "")
 		aiming_overlay.show_aim(
 			origin_global,
 			global_pos,
-			_last_preview_valid,
-			FuiThemeBuilder.ACCENT_SYSTEM if _last_preview_valid else FuiThemeBuilder.ACCENT_DANGER,
-			target_file if _last_preview_valid else "无变更文件"
+			valid_drop,
+			FuiThemeBuilder.ACCENT_ACTION if valid_drop else FuiThemeBuilder.ACCENT_DANGER,
+			target_file if valid_drop else (invalid_reason if card.is_affordable else "AP 不足")
 		)
-		if _last_preview_valid:
+		if valid_drop:
 			_set_terminal_preview_echo(str(card.card_data.get("command_template", "git add {target}")).replace("{target}", target_file))
 		else:
 			_set_terminal_preview_echo(_pre_drag_terminal_text)
 	else:
-		# Non-targeted card: valid whenever dragged above the bottom card hand area.
+		# Non-targeted card: show center stage drop zone & validate affordability + live Rust guard.
 		var above_hand: bool = _is_above_hand_zone(global_pos)
-		_last_preview_valid = above_hand and card.is_affordable
-		card.set_locked_target("RELEASE TO EXEC" if _last_preview_valid else "")
+		var cmd_preview: String = str(card.card_data.get("command_template", "")).strip_edges()
+		var preview_info: Dictionary = _query_non_targeted_card_preview(card)
+		var preview_ok: bool = bool(preview_info.get("valid", card.is_affordable))
+		var preview_reason: String = str(preview_info.get("reason", ""))
+		_last_preview_valid = above_hand and card.is_affordable and preview_ok
+
+		var dz_rect: Rect2 = _compute_center_drop_zone_rect()
+		var dz_accent: Color = (FuiThemeBuilder.ACCENT_ACTION if above_hand else card.get_semantic_accent()) if (card.is_affordable and preview_ok) else FuiThemeBuilder.ACCENT_DANGER
+		var dz_label: String = "松手执行：$ %s" % cmd_preview
+		if not card.is_affordable:
+			dz_label = "行动点不足：需要 %d AP" % card.ap_cost
+		elif not preview_ok and not preview_reason.is_empty():
+			dz_label = preview_reason
+		aiming_overlay.show_drop_zone(dz_rect, dz_label, dz_accent)
+
+		card.set_locked_target("松手执行" if _last_preview_valid else "")
 		aiming_overlay.show_aim(
 			origin_global,
 			global_pos,
 			_last_preview_valid,
-			card.get_semantic_accent(),
-			str(card.card_data.get("command_template", "")) if _last_preview_valid else ""
+			dz_accent,
+			("$ %s" % cmd_preview) if _last_preview_valid else (preview_reason if not preview_ok else "")
 		)
 		if _last_preview_valid:
-			_set_terminal_preview_echo(str(card.card_data.get("command_template", "")))
+			_set_terminal_preview_echo(cmd_preview)
 		else:
 			_set_terminal_preview_echo(_pre_drag_terminal_text)
-
 
 func _on_card_drag_released(card: CardView, global_pos: Vector2) -> void:
 	if _dragging_card != card:
@@ -911,21 +1123,28 @@ func _on_card_drag_released(card: CardView, global_pos: Vector2) -> void:
 				should_play = true
 				final_target = _locked_target_ref
 		elif needs_file:
-			if _is_above_hand_zone(global_pos) and not _locked_target_ref.is_empty():
+			if _last_preview_valid and not _locked_target_ref.is_empty():
 				should_play = true
 				final_target = _locked_target_ref
 		else:
 			if _is_above_hand_zone(global_pos):
-				should_play = true
-				final_target = ""
+				if not card.is_affordable:
+					var cur_ap: int = int(_last_battle_state.get("ap", 0))
+					show_action_toast("! 行动点(AP)不足：需要 %d AP，当前剩余 %d AP" % [card.ap_cost, cur_ap], true)
+				else:
+					should_play = true
+					final_target = ""
 
 	_dragging_card = null
 	_locked_target_oid = ""
 	_locked_target_ref = ""
+	_hovered_drag_file_path = ""
 	_last_preview_valid = false
 	card.set_locked_target("")
 	aiming_overlay.clear_aim()
 	dag_canvas.clear_preview()
+	dag_canvas.clear_target_candidates()
+	_refresh_file_row_target_highlights()
 	_set_terminal_preview_echo(_pre_drag_terminal_text)
 
 	if should_play:
@@ -937,19 +1156,32 @@ func _on_card_clicked(card: CardView) -> void:
 		return
 	if card.card_kind == "curse":
 		var linked: String = str(card.card_data.get("linked_file", _first_conflicted_path))
-		open_conflict_modal_for_path(linked)
+		if not linked.is_empty():
+			open_conflict_modal_for_path(linked)
+		else:
+			show_action_toast("! 诅咒牌不可直接打出：%s" % str(card.card_data.get("description", "请先消除对应异常状态")), true)
 		return
-	if not card.requires_commit_target() and not _card_requires_file_target(card) and card.is_affordable:
+
+	if not card.is_affordable:
+		var cur_ap: int = int(_last_battle_state.get("ap", 0))
+		show_action_toast("! 行动点(AP)不足：需要 %d AP，当前剩余 %d AP（可点右下角【结束回合】补充 AP）" % [card.ap_cost, cur_ap], true)
+		return
+
+	var needs_commit: bool = card.requires_commit_target()
+	var needs_file: bool = _card_requires_file_target(card)
+	if not needs_commit and not needs_file:
+		if _pending_target_card != null:
+			_cancel_pending_target_mode(false)
 		_execute_play_card(card, "")
-	else:
-		# For targeted cards, clicking echoes template to command bar for quick inspection/keyboard flow.
-		var tpl: String = str(card.card_data.get("command_template", "")).replace("{target}", _pick_default_target_hint(card))
-		if not tpl.is_empty():
-			terminal_line_edit.text = tpl
-			terminal_line_edit.caret_column = tpl.length()
-			terminal_line_edit.grab_focus()
+		return
 
+	# Clicking the already-selected targeted card cancels targeting cleanly.
+	if _pending_target_card == card:
+		_cancel_pending_target_mode(true)
+		return
 
+	# Enter active Click-to-Target mode with explicit highlights + prompt.
+	_enter_pending_target_mode(card, needs_file, needs_commit)
 func _on_card_hovered(_card: CardView, _hovered: bool) -> void:
 	pass
 
@@ -1010,13 +1242,51 @@ func _is_above_hand_zone(global_pos: Vector2) -> bool:
 
 
 func _card_requires_file_target(card: CardView) -> bool:
-	var targets_val: Variant = card.card_data.get("target_types", [])
-	if not (targets_val is Array):
+	if card == null:
 		return false
-	for item: Variant in targets_val:
-		if str(item).to_lower() == "file":
-			return true
-	return false
+	return card.requires_file_target()
+
+
+func _is_file_valid_for_card(card_id: String, file_dict: Dictionary) -> bool:
+	var status: String = str(file_dict.get("status", "clean")).to_lower()
+	var in_head: bool = bool(file_dict.get("in_head", false))
+	var in_index: bool = bool(file_dict.get("in_index", false))
+	if status == "ignored":
+		return false
+	match card_id:
+		"restore_staged":
+			return status == "staged" or status == "staged_and_modified"
+		"rm_cached":
+			return status == "staged" or status == "staged_and_modified" or in_index
+		"restore_wd":
+			return (status == "modified" or status == "staged_and_modified" or status == "deleted") and (in_head or in_index)
+		"add_patch":
+			return status == "modified" or status == "staged_and_modified" or status == "untracked" or status == "deleted" or status == "conflicted"
+		"blame_lens":
+			return in_head
+		_:
+			return status != "clean"
+
+
+func _pick_best_file_for_card(card_id: String) -> String:
+	var raw_files: Variant = _last_snapshot.get("files", [])
+	if raw_files is Array:
+		var fallback_path: String = ""
+		for item: Variant in raw_files:
+			if not (item is Dictionary):
+				continue
+			var f: Dictionary = item
+			var p: String = str(f.get("path", ""))
+			if p.is_empty():
+				continue
+			if _is_file_valid_for_card(card_id, f):
+				# Prioritize sensitive/high-signal targets like .env when unstaging/untracking.
+				if (card_id == "restore_staged" or card_id == "rm_cached") and (p == ".env" or p.ends_with(".env")):
+					return p
+				if fallback_path.is_empty():
+					fallback_path = p
+		return fallback_path
+	return ""
 
 
 func _pick_default_dirty_file() -> String:
@@ -1026,14 +1296,14 @@ func _pick_default_dirty_file() -> String:
 			if item is Dictionary:
 				var f: Dictionary = item
 				var st: String = str(f.get("status", "clean"))
-				if st == "modified" or st == "untracked" or st == "staged_and_modified" or st == "conflicted":
+				if st == "modified" or st == "untracked" or st == "staged_and_modified" or st == "conflicted" or st == "staged":
 					return str(f.get("path", ""))
 	return ""
 
 
 func _pick_default_target_hint(card: CardView) -> String:
 	if _card_requires_file_target(card):
-		var df: String = _pick_default_dirty_file()
+		var df: String = _pick_best_file_for_card(card.card_id)
 		return df if not df.is_empty() else "ui.ts"
 	var raw_refs: Variant = _last_snapshot.get("refs", [])
 	if raw_refs is Array:
@@ -1041,7 +1311,6 @@ func _pick_default_target_hint(card: CardView) -> String:
 			if item is Dictionary and str((item as Dictionary).get("short_name", "")) == "origin/main":
 				return "origin/main"
 	return "main"
-
 
 func _set_terminal_preview_echo(text: String) -> void:
 	_suppress_cli_preview = true
@@ -1295,6 +1564,13 @@ func _set_pty_expanded(expanded: bool) -> void:
 		pty_drawer.hide_completions()
 	toggle_pty_button.text = "[ ` ] 收起 PTY ▾" if expanded else "[ ` ] 展开 PTY ▴"
 	terminal_status_dot.color = FuiThemeBuilder.ACCENT_SYSTEM if expanded else FuiThemeBuilder.ACCENT_ACTION
+	if is_inside_tree():
+		if expanded:
+			terminal_line_edit.grab_focus()
+		else:
+			var vp: Viewport = get_viewport()
+			if vp != null and (vp.gui_get_focus_owner() == null or vp.gui_get_focus_owner() == terminal_line_edit):
+				_apply_initial_battle_focus()
 
 
 func _on_cli_mode_toggled(toggled_on: bool) -> void:
@@ -1354,13 +1630,14 @@ func _on_deck_pressed() -> void:
 
 func _on_end_turn_pressed() -> void:
 	_play_sfx(&"play_turn_end")
+	_cancel_pending_target_mode(false)
 	dag_canvas.clear_preview()
 	aiming_overlay.clear_aim()
 	if is_phase1_bridge_active() and _bridge.has_method(&"end_turn"):
 		_bridge.call("end_turn")
 	else:
 		pty_drawer.append_system_line("END PHASE signaled (offline fallback mode).")
-
+		show_action_toast("✓ 回合已结束，正在补充 AP 并抽牌", false)
 
 func _on_restart_encounter_pressed() -> void:
 	_play_sfx(&"play_ui_click")
@@ -1380,12 +1657,18 @@ func _on_restart_encounter_pressed() -> void:
 		_bridge.call("start_encounter", base_dir, data_dir, DEFAULT_ENCOUNTER_ID, _current_seed, false)
 	else:
 		_load_fallback_demo_mode("Restarted fallback Act 2 demo encounter.")
-	terminal_line_edit.grab_focus()
+	_apply_initial_battle_focus()
 
 func _on_commit_selected(oid: String, short_oid: String) -> void:
+	if _pending_target_card != null and is_instance_valid(_pending_target_card) and _pending_target_card.requires_commit_target():
+		var chosen_card: CardView = _pending_target_card
+		var target_ref: String = dag_canvas.get_commit_primary_ref(oid)
+		if target_ref.is_empty():
+			target_ref = short_oid
+		_cancel_pending_target_mode(false)
+		_execute_play_card(chosen_card, target_ref)
+		return
 	pty_drawer.append_system_line("Selected commit %s (%s)" % [short_oid, oid.left(12)])
-
-
 func _on_commit_hash_requested(short_oid: String) -> void:
 	var cur: String = terminal_line_edit.text
 	var separator: String = "" if (cur.is_empty() or cur.ends_with(" ")) else " "
@@ -1395,9 +1678,8 @@ func _on_commit_hash_requested(short_oid: String) -> void:
 
 
 func _append_pty_error(msg: String) -> void:
-	_set_pty_expanded(true)
 	pty_drawer.append_error_line(msg)
-
+	show_action_toast("! %s" % msg, true)
 
 # ==================== TELEMETRY WIDGET BUILDERS ====================
 
@@ -1563,7 +1845,7 @@ func _update_outcome_overlay(outcome: String, turns: int, hp: int, max_hp: int, 
 	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM if is_victory else FuiThemeBuilder.ACCENT_DANGER
 	outcome_index_label.text = "ENCOUNTER RESOLVED // VICTORY" if is_victory else "ENCOUNTER FAILED // REPOSITORY COLLAPSED"
 	outcome_index_label.add_theme_color_override("font_color", accent)
-	outcome_title_label.text = "事故已收口 · 线性历史校验通过" if is_victory else "仓库稳定度归零 · 事故失控"
+	outcome_title_label.text = "事故已收口 · 全部击破条件已达成" if is_victory else "仓库稳定度归零 · 事故失控"
 	outcome_title_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
 	outcome_stats_label.text = "用时回合: %d   ·   剩余稳定度: %d/%d" % [turns, hp, max_hp]
 	outcome_cli_badge.visible = is_victory and pure_cli_intact
@@ -1685,6 +1967,35 @@ func _apply_fui_styling() -> void:
 	pile_summary_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 	terminal_prompt_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
 
+	matrix_legend_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_MUTED)
+	col_wd_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_ACTION)
+	col_idx_label.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	col_hd_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
+
+	# Interactive Live MissionGuideBar (above DagCanvas)
+	var guide_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0e151d"), Color("22303e"), 1, 12, 7)
+	guide_sb.border_width_left = 3
+	guide_sb.border_color = FuiThemeBuilder.ACCENT_SYSTEM
+	mission_guide_bar.add_theme_stylebox_override("panel", guide_sb)
+	mission_headline_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_PRIMARY)
+	mission_detail_label.add_theme_color_override("font_color", FuiThemeBuilder.TEXT_SECONDARY)
+
+	var toggle_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("111b24"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 8, 3)
+	mission_guide_toggle_button.add_theme_stylebox_override("normal", toggle_sb)
+	mission_guide_toggle_button.add_theme_stylebox_override("pressed", FuiThemeBuilder.make_accent_button_box(FuiThemeBuilder.ACCENT_SYSTEM, Color.WHITE))
+	mission_guide_toggle_button.add_theme_color_override("font_color", FuiThemeBuilder.ACCENT_SYSTEM)
+	mission_guide_toggle_button.add_theme_color_override("font_pressed_color", FuiThemeBuilder.BG_CANVAS)
+
+	var cheat_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0b1016"), Color("22303e"), 1, 12, 7)
+	cheat_sb.border_width_left = 3
+	cheat_sb.border_color = FuiThemeBuilder.ACCENT_ACTION
+	mission_cheat_sheet_panel.add_theme_stylebox_override("panel", cheat_sb)
+	for child: Node in mission_cheat_sheet_panel.find_children("*", "Label", true, false):
+		(child as Label).add_theme_color_override("font_color", Color("cfd6e0"))
+
+	var toast_sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("12161c"), FuiThemeBuilder.ACCENT_SYSTEM, 1, 14, 7)
+	toast_sb.border_width_left = 3
+	action_toast_panel.add_theme_stylebox_override("panel", toast_sb)
 	# Branch strip panel
 	var branch_box: StyleBoxFlat = FuiThemeBuilder.make_box(Color("11151b"), Color("242b35"), 1, 10, 4)
 	branch_box.border_width_left = 3
@@ -2331,3 +2642,509 @@ func _build_fallback_xray_graph() -> Dictionary:
 			{"oid": "c882000000000000000000000000000000000000", "short_oid": "c882", "size": 524, "preview_line": "export const routes = [\"/api\"];", "ref_count": 2},
 		],
 	}
+
+
+# ==================== FTUE GUIDANCE, CLICK-TO-TARGET & TOAST HELPERS ====================
+
+func _apply_initial_battle_focus() -> void:
+	if not is_inside_tree():
+		return
+	if bool(_last_battle_state.get("pure_cli_mode", false)):
+		terminal_line_edit.grab_focus()
+		return
+	var first_card: CardView = card_hand.get_card_at_index(0)
+	if first_card != null and first_card.is_visible_in_tree():
+		first_card.grab_focus()
+	elif end_turn_button != null and end_turn_button.is_visible_in_tree():
+		end_turn_button.grab_focus()
+	else:
+		terminal_line_edit.grab_focus()
+
+
+func _on_mission_guide_toggled(toggled_on: bool) -> void:
+	_play_sfx(&"play_ui_click")
+	mission_cheat_sheet_panel.visible = toggled_on
+	mission_guide_toggle_button.text = "[ ✕ 收起速览 ]" if toggled_on else "[ ? 玩法速览 ]"
+
+
+func _announce_command_result_toast(out: Dictionary) -> void:
+	var cmd: String = str(out.get("command", "")).strip_edges()
+	var exit_code: int = int(out.get("exit_code", 0))
+	var stderr_txt: String = str(out.get("stderr", "")).strip_edges()
+	var stdout_txt: String = str(out.get("stdout", "")).strip_edges()
+	if exit_code == 0:
+		if not cmd.is_empty():
+			show_action_toast("✓ 已执行 $ %s" % cmd, false)
+	else:
+		var first_err: String = ""
+		if not stderr_txt.is_empty():
+			first_err = stderr_txt.split("\n", false)[0].strip_edges()
+		elif not stdout_txt.is_empty():
+			first_err = stdout_txt.split("\n", false)[0].strip_edges()
+		if first_err.is_empty():
+			show_action_toast("! 命令执行失败（退出码 %d）：$ %s" % [exit_code, cmd], true)
+		else:
+			show_action_toast("! 执行失败：%s" % first_err.left(96), true)
+
+
+func _on_toast_finished() -> void:
+	_toast_tween = null
+	if action_toast_panel != null:
+		action_toast_panel.visible = false
+		action_toast_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	if _toast_activity:
+		_toast_activity = false
+		var guard: Node = get_tree().root.get_node_or_null("FrameRateGuard") if is_inside_tree() else null
+		if guard != null:
+			guard.call("end_activity", &"action_toast")
+
+
+func _stop_toast_tween() -> void:
+	if _toast_tween != null and is_instance_valid(_toast_tween):
+		_toast_tween.kill()
+	_toast_tween = null
+	if _toast_activity:
+		_toast_activity = false
+		var guard: Node = get_tree().root.get_node_or_null("FrameRateGuard") if is_inside_tree() else null
+		if guard != null:
+			guard.call("end_activity", &"action_toast")
+
+
+func _enter_pending_target_mode(card: CardView, needs_file: bool, needs_commit: bool) -> void:
+	var cname: String = str(card.card_data.get("name", card.card_id))
+	if needs_file:
+		var valid_files: Array[String] = _collect_valid_files_for_card(card.card_id)
+		if valid_files.is_empty():
+			show_action_toast("! 当前没有适用于【%s】的文件，请先检查左侧三区状态" % cname, true)
+			return
+		_pending_target_card = card
+		card_hand.set_selected_card(card.instance_id)
+		_refresh_file_row_target_highlights()
+		var prompt_txt: String = "已选中【%s】：请点击左侧高亮的目标文件（按 ESC 或右键取消）" % cname
+		show_action_toast("▸ %s" % prompt_txt, false)
+		_render_guidance_bar({
+			"headline": "点选目标文件 · 【%s】已就绪" % cname,
+			"detail": prompt_txt,
+			"highlight_zone": "wd",
+			"recommended_card_id": card.card_id,
+		})
+		return
+
+	if needs_commit:
+		var candidate_oids: Array[String] = _collect_candidate_commit_oids(card)
+		if candidate_oids.is_empty():
+			show_action_toast("! 当前提交图中暂无适用于【%s】的节点" % cname, true)
+			return
+		_pending_target_card = card
+		card_hand.set_selected_card(card.instance_id)
+		dag_canvas.set_target_candidates(candidate_oids, FuiThemeBuilder.ACCENT_ACTION)
+		var commit_prompt: String = "已选中【%s】：请点击中央提交图中橙色高亮的目标节点（按 ESC 或右键取消）" % cname
+		show_action_toast("▸ %s" % commit_prompt, false)
+		_render_guidance_bar({
+			"headline": "点选提交节点 · 【%s】已就绪" % cname,
+			"detail": commit_prompt,
+			"highlight_zone": "dag",
+			"recommended_card_id": card.card_id,
+		})
+
+
+func _cancel_pending_target_mode(announce: bool = false) -> void:
+	if _pending_target_card == null:
+		return
+	_pending_target_card = null
+	card_hand.clear_selection()
+	dag_canvas.clear_target_candidates()
+	_refresh_file_row_target_highlights()
+	_refresh_mission_guidance()
+	if announce:
+		show_action_toast("已取消目标选择", false)
+
+
+func _collect_valid_files_for_card(card_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for path: String in _file_row_data.keys():
+		if _is_file_valid_for_card(card_id, _file_row_data[path]):
+			out.append(path)
+	return out
+
+
+func _collect_candidate_commit_oids(card: CardView) -> Array[String]:
+	var out: Array[String] = []
+	var raw_commits: Variant = _last_snapshot.get("commits", [])
+	if not (raw_commits is Array):
+		return out
+	var head_val: Variant = _last_snapshot.get("head", {})
+	var head_oid: String = str((head_val as Dictionary).get("commit_oid", "")) if head_val is Dictionary else ""
+	var targets_val: Variant = card.card_data.get("target_types", [])
+	var targets: Array[String] = []
+	if targets_val is Array:
+		for t: Variant in targets_val:
+			targets.append(str(t).to_lower())
+
+	var refs_by_oid: Dictionary[String, Array] = {}
+	var raw_refs: Variant = _last_snapshot.get("refs", [])
+	if raw_refs is Array:
+		for r_item: Variant in raw_refs:
+			if r_item is Dictionary:
+				var rd: Dictionary = r_item
+				var toid: String = str(rd.get("target_oid", ""))
+				if not toid.is_empty():
+					if not refs_by_oid.has(toid):
+						refs_by_oid[toid] = []
+					(refs_by_oid[toid] as Array).append(rd)
+
+	for item: Variant in raw_commits:
+		if not (item is Dictionary):
+			continue
+		var c: Dictionary = item
+		var oid: String = str(c.get("oid", ""))
+		if oid.is_empty():
+			continue
+		var allow_head: bool = card.card_id == "cat_file_xray" or card.card_id == "revert"
+		if oid == head_oid and not allow_head and (raw_commits as Array).size() > 1:
+			continue
+		if targets.has("commit") or targets.has("dangling_commit"):
+			out.append(oid)
+		elif refs_by_oid.has(oid):
+			out.append(oid)
+	if out.is_empty():
+		for item: Variant in raw_commits:
+			if item is Dictionary:
+				var oid: String = str((item as Dictionary).get("oid", ""))
+				if not oid.is_empty():
+					out.append(oid)
+	return out
+
+
+func _hit_test_file_row(global_pos: Vector2) -> String:
+	for path: String in _file_row_controls.keys():
+		var ctrl: Control = _file_row_controls[path]
+		if ctrl != null and is_instance_valid(ctrl) and ctrl.is_visible_in_tree():
+			if ctrl.get_global_rect().has_point(global_pos):
+				return path
+	return ""
+
+
+func _compute_center_drop_zone_rect() -> Rect2:
+	var dag_rect: Rect2 = dag_canvas.get_global_rect()
+	if dag_rect.size.x > 80.0 and dag_rect.size.y > 80.0:
+		return dag_rect.grow(-14.0)
+	return Rect2(Vector2(280.0, 96.0), Vector2(480.0, 260.0))
+
+
+func _query_non_targeted_card_preview(card: CardView) -> Dictionary:
+	if is_phase1_bridge_active() and _bridge.has_method(&"preview_card_target"):
+		var raw_json: String = str(_bridge.call("preview_card_target", card.instance_id, ""))
+		var parsed: Variant = JSON.parse_string(raw_json)
+		if parsed is Dictionary:
+			return parsed as Dictionary
+	if card.card_id == "commit":
+		if _count_staged_files_in_snapshot() == 0:
+			return {
+				"valid": false,
+				"reason": "暂存区(IDX)为空：请先打出【暂存变更 git add .】再提交快照。",
+			}
+	return {"valid": card.is_affordable, "reason": ""}
+
+
+func _refresh_file_row_target_highlights() -> void:
+	var active_card: CardView = _dragging_card if _dragging_card != null else _pending_target_card
+	var file_mode: bool = active_card != null and is_instance_valid(active_card) and _card_requires_file_target(active_card)
+	for path: String in _file_row_controls.keys():
+		var ctrl: Control = _file_row_controls[path]
+		if ctrl == null or not is_instance_valid(ctrl) or not (ctrl is PanelContainer):
+			continue
+		var fdict: Dictionary = _file_row_data.get(path, {})
+		var status: String = str(fdict.get("status", "clean"))
+		var is_valid_target: bool = file_mode and _is_file_valid_for_card(active_card.card_id, fdict)
+		var is_drag_hover: bool = file_mode and (path == _hovered_drag_file_path)
+		_apply_file_row_style(ctrl as PanelContainer, path, status, is_valid_target, is_drag_hover)
+
+
+func _apply_file_row_style(
+	panel: PanelContainer,
+	_path: String,
+	status: String,
+	highlight_target: bool,
+	drag_hovered: bool
+) -> Color:
+	var row_bg: Color = Color("11151b")
+	var row_border: Color = Color("1e242d")
+	var path_col: Color = Color("d9e0ea")
+
+	if status == "conflicted":
+		row_bg = Color("1b1114")
+		row_border = Color(FuiThemeBuilder.ACCENT_DANGER, 0.85)
+		path_col = Color("fff0f2")
+	elif status == "ignored":
+		row_bg = Color.TRANSPARENT
+		row_border = Color("191e26")
+		path_col = Color("4e5866")
+	elif status == "clean":
+		row_bg = Color.TRANSPARENT
+		row_border = Color.TRANSPARENT
+		path_col = Color("737e8f")
+
+	var bw: int = 1
+	if highlight_target:
+		row_bg = Color("26150d") if drag_hovered else Color("1c120d")
+		row_border = FuiThemeBuilder.ACCENT_ACTION
+		path_col = Color.WHITE
+		bw = 2
+	elif drag_hovered:
+		row_bg = Color("201014")
+		row_border = FuiThemeBuilder.ACCENT_DANGER
+		bw = 2
+
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(row_bg, row_border, bw, 6, 4)
+	if status == "conflicted" and not highlight_target:
+		sb.border_width_left = 3
+		sb.border_color = FuiThemeBuilder.ACCENT_DANGER
+	elif highlight_target:
+		sb.border_width_left = 4
+	panel.add_theme_stylebox_override("panel", sb)
+	return path_col
+
+
+func _refresh_mission_guidance() -> void:
+	if _pending_target_card != null and is_instance_valid(_pending_target_card):
+		return
+
+	var guidance: Dictionary = {}
+	var raw_guidance: Variant = _last_battle_state.get("guidance", null)
+	if raw_guidance is Dictionary and not str((raw_guidance as Dictionary).get("headline", "")).is_empty():
+		guidance = (raw_guidance as Dictionary).duplicate(true)
+	else:
+		guidance = _compute_fallback_guidance()
+
+	_last_guidance = guidance
+	_render_guidance_bar(guidance)
+
+	var rec_card_id: String = str(guidance.get("recommended_card_id", ""))
+	card_hand.set_recommended_card_id(rec_card_id)
+
+
+func _render_guidance_bar(guidance: Dictionary) -> void:
+	if mission_guide_bar == null or mission_headline_label == null or mission_detail_label == null:
+		return
+	var headline: String = str(guidance.get("headline", "当前指引 · 按右侧击破条件推进"))
+	var detail: String = str(guidance.get("detail", "点击下方推荐卡牌或向上拖出执行。"))
+	var zone: String = str(guidance.get("highlight_zone", ""))
+
+	mission_headline_label.text = headline
+	mission_detail_label.text = detail
+
+	var accent: Color = FuiThemeBuilder.ACCENT_SYSTEM
+	if zone == "conflict":
+		accent = FuiThemeBuilder.ACCENT_DANGER
+	elif zone == "end_turn" or zone == "dag" or zone == "wd":
+		accent = FuiThemeBuilder.ACCENT_ACTION
+
+	var sb: StyleBoxFlat = FuiThemeBuilder.make_box(Color("0e151d"), Color(accent, 0.45), 1, 12, 7)
+	sb.border_width_left = 3
+	sb.border_color = accent
+	mission_guide_bar.add_theme_stylebox_override("panel", sb)
+
+
+func _compute_fallback_guidance() -> Dictionary:
+	var outcome: String = str(_last_battle_state.get("outcome", "ongoing")).to_lower()
+	if outcome == "victory":
+		return {
+			"step_index": 1,
+			"total_steps": 1,
+			"headline": "✓ 全部击破条件已达成！",
+			"detail": "本次事故已成功收口，点击结算按钮继续推进。",
+			"recommended_card_id": "",
+			"highlight_zone": "",
+		}
+
+	var repo_state: String = str(_last_snapshot.get("repo_state", "clean")).to_lower()
+	if not _first_conflicted_path.is_empty():
+		return {
+			"step_index": 1,
+			"total_steps": 2,
+			"headline": "检测到合并冲突 · 需先净化冲突文件",
+			"detail": "点击左侧红色【解决冲突】按钮处理 %s 并暂存，净化手牌中的冲突诅咒。" % _first_conflicted_path,
+			"recommended_card_id": "",
+			"highlight_zone": "conflict",
+		}
+	if repo_state == "rebasing":
+		return {
+			"step_index": 2,
+			"total_steps": 2,
+			"headline": "冲突已清零 · 继续完成线性变基",
+			"detail": "点击左侧【git rebase --continue】或打出【继续变基】完成剩余提交重放。",
+			"recommended_card_id": "rebase_continue",
+			"highlight_zone": "dag",
+		}
+
+	var ap: int = int(_last_battle_state.get("ap", 3))
+	if ap <= 0:
+		return {
+			"step_index": 1,
+			"total_steps": 1,
+			"headline": "行动点(AP)已耗尽 · 准备进入下一回合",
+			"detail": "点击右下角【结束回合】或按空格键 [SPACE] 补充 AP 并抽取 5 张新手牌。",
+			"recommended_card_id": "",
+			"highlight_zone": "end_turn",
+		}
+
+	var enc_id: String = str(_last_battle_state.get("encounter_id", ""))
+	var dirty_wd: int = _count_dirty_wd_files_in_snapshot()
+	var staged_idx: int = _count_staged_files_in_snapshot()
+
+	if enc_id == "act1_01_first_snapshot":
+		if dirty_wd > 0:
+			return {
+				"step_index": 1,
+				"total_steps": 2,
+				"headline": "第 1 步 / 共 2 步：把工作区(WD)文件送入暂存区(IDX)",
+				"detail": "点击下方高亮的【暂存变更 git add .】卡牌（或向上拖出），把 app.ts 与 config.ts 加入暂存区。",
+				"recommended_card_id": "add_all",
+				"highlight_zone": "wd",
+			}
+		if staged_idx > 0:
+			return {
+				"step_index": 2,
+				"total_steps": 2,
+				"headline": "第 2 步 / 共 2 步：把暂存区(IDX)固化为提交快照(HD)",
+				"detail": "点击下方高亮的【固化快照 git commit】卡牌完成提交，即可立即通关！",
+				"recommended_card_id": "commit",
+				"highlight_zone": "idx",
+			}
+	elif enc_id == "act1_02_selective_hunk":
+		if staged_idx == 0 and dirty_wd > 0:
+			return {
+				"step_index": 1,
+				"total_steps": 3,
+				"headline": "第 1 步 / 共 3 步：拆块暂存正式修复",
+				"detail": "点击左侧 service.ts 打开 Hunk 拆块暂存器（只勾选 retryLimit = 3 修复块，跳过调试日志）。",
+				"recommended_card_id": "add_patch",
+				"highlight_zone": "wd",
+			}
+		if staged_idx > 0:
+			return {
+				"step_index": 2,
+				"total_steps": 3,
+				"headline": "第 2 步 / 共 3 步：提交已暂存的干净修复",
+				"detail": "点击下方【固化快照 git commit】固化修复块，再清理工作区残留的调试日志。",
+				"recommended_card_id": "commit",
+				"highlight_zone": "idx",
+			}
+		if dirty_wd > 0:
+			return {
+				"step_index": 3,
+				"total_steps": 3,
+				"headline": "第 3 步 / 共 3 步：丢弃工作区残留调试日志",
+				"detail": "点击【回滚工作区 git restore】再点左侧 service.ts，清空工作区即可胜利。",
+				"recommended_card_id": "restore_wd",
+				"highlight_zone": "wd",
+			}
+	elif enc_id == "act1_03_unstage_mistake":
+		if _file_has_staged_status(".env"):
+			return {
+				"step_index": 1,
+				"total_steps": 2,
+				"headline": "第 1 步 / 共 2 步：立刻将敏感 .env 撤出暂存区(IDX)",
+				"detail": "点击【撤出暂存 git restore --staged】后再点击左侧高亮的 .env 文件（0 AP）。",
+				"recommended_card_id": "restore_staged",
+				"highlight_zone": "idx",
+			}
+		if staged_idx > 0:
+			return {
+				"step_index": 2,
+				"total_steps": 2,
+				"headline": "第 2 步 / 共 2 步：安全提交干净的 auth.ts",
+				"detail": ".env 已安全隔离！点击【固化快照 git commit】完成提交即可通关。",
+				"recommended_card_id": "commit",
+				"highlight_zone": "hd",
+			}
+
+	if staged_idx > 0:
+		return {
+			"step_index": 2,
+			"total_steps": 2,
+			"headline": "暂存区(IDX)已有 %d 个待提交文件" % staged_idx,
+			"detail": "确认左侧文件无误后，打出【固化快照 git commit】写入提交历史。",
+			"recommended_card_id": "commit",
+			"highlight_zone": "idx",
+		}
+	if dirty_wd > 0:
+		return {
+			"step_index": 1,
+			"total_steps": 2,
+			"headline": "工作区(WD)有 %d 个未暂存改动" % dirty_wd,
+			"detail": "打出【暂存变更 git add .】或精准文件卡处理改动，达成右侧击破条件。",
+			"recommended_card_id": "add_all",
+			"highlight_zone": "wd",
+		}
+	return {
+		"step_index": 1,
+		"total_steps": 1,
+		"headline": "对照右侧【击破条件】推进分支与提交",
+		"detail": "点击或拖出下方卡牌执行 Git 操作；需要选目标的牌点击后再点左侧文件或中央节点。",
+		"recommended_card_id": "",
+		"highlight_zone": "dag",
+	}
+
+
+func _count_dirty_wd_files_in_snapshot() -> int:
+	var cnt: int = 0
+	var raw_files: Variant = _last_snapshot.get("files", [])
+	if raw_files is Array:
+		for item: Variant in raw_files:
+			if item is Dictionary:
+				var st: String = str((item as Dictionary).get("status", "clean")).to_lower()
+				if st == "modified" or st == "untracked" or st == "staged_and_modified" or st == "deleted" or st == "conflicted":
+					cnt += 1
+	return cnt
+
+
+func _count_staged_files_in_snapshot() -> int:
+	var cnt: int = 0
+	var raw_files: Variant = _last_snapshot.get("files", [])
+	if raw_files is Array:
+		for item: Variant in raw_files:
+			if item is Dictionary:
+				var st: String = str((item as Dictionary).get("status", "clean")).to_lower()
+				if st == "staged" or st == "staged_and_modified":
+					cnt += 1
+	return cnt
+
+
+func _file_has_staged_status(target_path: String) -> bool:
+	var fdict: Dictionary = _file_row_data.get(target_path, {})
+	if fdict.is_empty():
+		return false
+	var st: String = str(fdict.get("status", "clean")).to_lower()
+	return st == "staged" or st == "staged_and_modified"
+
+
+func _has_remote_ref_in_snapshot() -> bool:
+	var raw_refs: Variant = _last_snapshot.get("refs", [])
+	if raw_refs is Array:
+		for item: Variant in raw_refs:
+			if item is Dictionary and str((item as Dictionary).get("kind", "")) == "remote_branch":
+				return true
+	return false
+
+
+func _infer_enemy_subtitle(act_num: int) -> String:
+	if _has_remote_ref_in_snapshot():
+		return "并发修改远端分支"
+	if act_num <= 1:
+		return "本地三区异常"
+	return "仓库历史异常"
+
+
+func _infer_intent_target_label(act_num: int) -> String:
+	if _has_remote_ref_in_snapshot():
+		return "TARGET: origin/main 远端分叉"
+	if not _first_conflicted_path.is_empty():
+		return "TARGET: %s (合并冲突)" % _first_conflicted_path
+	var dirty_file: String = _pick_default_dirty_file()
+	if not dirty_file.is_empty():
+		return "TARGET: 本地工作区 -> %s" % dirty_file
+	if act_num <= 1:
+		return "TARGET: 本地三区状态"
+	return "TARGET: 仓库分支拓扑"

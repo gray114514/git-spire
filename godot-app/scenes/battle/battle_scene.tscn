@@ -249,22 +249,31 @@ theme_override_font_sizes/font_size = 10
 text = "PATH"
 
 [node name="ColWD" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
+mouse_filter = 1
+tooltip_text = "WD = 工作区（磁盘上的当前修改）"
 theme_override_font_sizes/font_size = 10
 text = "WD"
 horizontal_alignment = 1
 
 [node name="ColIDX" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
+mouse_filter = 1
+tooltip_text = "IDX = 暂存区（git add 后待提交的改动）"
 theme_override_font_sizes/font_size = 10
 text = "IDX"
 horizontal_alignment = 1
 
 [node name="ColHD" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox/MatrixHeaderRow"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
+mouse_filter = 1
+tooltip_text = "HD = 最新提交（HEAD 快照）"
 theme_override_font_sizes/font_size = 10
 text = "HD"
 horizontal_alignment = 1
@@ -275,6 +284,12 @@ layout_mode = 2
 mouse_filter = 2
 color = Color(0.117647, 0.141176, 0.176471, 1)
 
+[node name="MatrixLegendLabel" type="Label" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "WD(工作区) → add → IDX(暂存区) → commit → HD(提交)"
+autowrap_mode = 3
 [node name="FileMatrixScroll" type="ScrollContainer" parent="RootVBox/MiddleHBox/LeftFileColumn/LeftVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -383,6 +398,91 @@ text = "LAYOUT: -- us"
 horizontal_alignment = 2
 
 
+[node name="MissionGuideMargin" type="MarginContainer" parent="RootVBox/MiddleHBox/CenterDagColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="MissionGuideVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="MissionGuideBar" type="PanelContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MissionGuideHBox" type="HBoxContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="MissionGuideTextVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar/MissionGuideHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="MissionHeadlineLabel" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar/MissionGuideHBox/MissionGuideTextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "当前指引 · 准备执行下一步操作"
+clip_text = true
+
+[node name="MissionDetailLabel" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar/MissionGuideHBox/MissionGuideTextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "点击下方高亮推荐卡牌或向上拖出执行。"
+autowrap_mode = 3
+
+[node name="MissionGuideToggleButton" type="Button" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionGuideBar/MissionGuideHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 26)
+layout_mode = 2
+size_flags_vertical = 4
+toggle_mode = true
+theme_override_font_sizes/font_size = 10
+text = "[ ? 玩法速览 ]"
+
+[node name="MissionCheatSheetPanel" type="PanelContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MissionCheatSheetVBox" type="VBoxContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionCheatSheetPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="CheatLine1" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionCheatSheetPanel/MissionCheatSheetVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "1. 三区流转：左侧 WD(工作区改动) → 打出 git add 进入 IDX(暂存区 +) → 打出 git commit 固化为 HD(提交节点 ■)"
+autowrap_mode = 3
+
+[node name="CheatLine2" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionCheatSheetPanel/MissionCheatSheetVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "2. 如何出牌：点击或向上拖出卡牌即可执行；需要选目标的牌，点击后再点左侧高亮文件或中央高亮节点"
+autowrap_mode = 3
+
+[node name="CheatLine3" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/MissionGuideMargin/MissionGuideVBox/MissionCheatSheetPanel/MissionCheatSheetVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "3. 胜负规则：达成右侧全部【击破条件】立刻胜利；点右下角【结束回合】会回复 AP、重抽 5 张牌并触发敌方意图"
+autowrap_mode = 3
+
 [node name="BisectActionStrip" type="PanelContainer" parent="RootVBox/MiddleHBox/CenterDagColumn"]
 unique_name_in_owner = true
 visible = false
@@ -431,6 +531,34 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("2_dag")
+
+[node name="ActionToastHost" type="MarginContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/DagCanvas"]
+layout_mode = 1
+anchor_left = 0.08
+anchor_right = 0.92
+offset_top = 10.0
+offset_bottom = 66.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="ActionToastPanel" type="PanelContainer" parent="RootVBox/MiddleHBox/CenterDagColumn/DagCanvas/ActionToastHost"]
+unique_name_in_owner = true
+visible = false
+z_index = 25
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="ActionToastLabel" type="Label" parent="RootVBox/MiddleHBox/CenterDagColumn/DagCanvas/ActionToastHost/ActionToastPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="RightDivider" type="ColorRect" parent="RootVBox/MiddleHBox"]
 custom_minimum_size = Vector2(1, 0)
@@ -502,7 +630,7 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "TARGET: origin/main -> auth.ts"
+text = "TARGET: 本地工作区"
 clip_text = true
 
 [node name="BossEmblemCenter" type="CenterContainer" parent="RootVBox/MiddleHBox/RightAdversaryColumn/RightScroll/RightVBox"]
@@ -526,7 +654,7 @@ clip_text = true
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "AI 队友 origin // 并发改动 auth.ts"
+text = "本地三区异常"
 horizontal_alignment = 1
 clip_text = true
 

@@ -22,6 +22,7 @@ var _available_ap: int = 3
 var _hovered_card_id: int = -1
 var _dragging_card_id: int = -1
 var _selected_card_id: int = -1
+var _recommended_card_id: String = ""
 var _layout_tween: Tween = null
 var _layout_activity: bool = false
 
@@ -94,6 +95,7 @@ func sync_hand(hand_list: Array, available_ap: int, animate: bool = true) -> voi
 		var cid: int = _ordered_ids[i]
 		if _cards_by_id.has(cid):
 			_cards_by_id[cid].hand_slot_index = i
+			_cards_by_id[cid].set_recommended(not _recommended_card_id.is_empty() and _cards_by_id[cid].card_id == _recommended_card_id)
 
 	_update_focus_neighbors()
 	_layout_cards(animate and is_inside_tree())
@@ -119,6 +121,17 @@ func clear_selection() -> void:
 		set_selected_card(-1)
 
 
+
+func set_recommended_card_id(card_id: String) -> void:
+	_recommended_card_id = card_id.strip_edges()
+	for cid: int in _ordered_ids:
+		if _cards_by_id.has(cid):
+			var c: CardView = _cards_by_id[cid]
+			c.set_recommended(not _recommended_card_id.is_empty() and c.card_id == _recommended_card_id)
+
+
+func get_card_at_index(slot_index: int) -> CardView:
+	return get_card_by_slot(slot_index)
 func get_card_by_slot(slot_index: int) -> CardView:
 	if slot_index < 0 or slot_index >= _ordered_ids.size():
 		return null

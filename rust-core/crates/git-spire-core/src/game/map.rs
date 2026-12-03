@@ -696,12 +696,27 @@ fn pick_from_pool<'a>(
     if pool.is_empty() {
         return None;
     }
-    // Prefer encounters whose authored `floor` is close to the current layer while cycling cleanly.
+    // Prefer encounters whose authored `floor` matches the current layer while cycling cleanly.
     if layer == 1 {
+        let floor1_candidates: Vec<&EncounterDef> =
+            pool.iter().copied().filter(|e| e.meta.floor == 1).collect();
+        if !floor1_candidates.is_empty() {
+            let pick = floor1_candidates[*cursor % floor1_candidates.len()];
+            *cursor += 1;
+            return Some(pick);
+        }
         let intro_candidates: Vec<&EncounterDef> =
             pool.iter().copied().filter(|e| e.meta.floor <= 2).collect();
         if !intro_candidates.is_empty() {
             let pick = intro_candidates[*cursor % intro_candidates.len()];
+            *cursor += 1;
+            return Some(pick);
+        }
+    } else if layer == 2 {
+        let floor2_candidates: Vec<&EncounterDef> =
+            pool.iter().copied().filter(|e| e.meta.floor == 2).collect();
+        if !floor2_candidates.is_empty() {
+            let pick = floor2_candidates[*cursor % floor2_candidates.len()];
             *cursor += 1;
             return Some(pick);
         }

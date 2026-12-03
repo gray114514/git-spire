@@ -14,9 +14,9 @@ pub use game::encounter::{
     initialize_encounter_sandbox,
 };
 pub use game::engine::{
-    BattleEngine, BattleError, BattleStateView, CardInstance, CardTargetPreview, CliCommandOutcome,
-    DEFAULT_DRAW_COUNT, DeckZones, EnemyIntentView, HAND_CAP, PlayCardOutcome, ProjectedCommit,
-    RelicView, SplitMix64, classify_cli_ap_cost,
+    BattleEngine, BattleError, BattleGuidance, BattleStateView, CardInstance, CardTargetPreview,
+    CliCommandOutcome, DEFAULT_DRAW_COUNT, DeckZones, EnemyIntentView, HAND_CAP, PlayCardOutcome,
+    ProjectedCommit, RelicView, SplitMix64, classify_cli_ap_cost,
 };
 pub use game::map::{SPIRE_LANES, SPIRE_LAYERS, SpireMap, SpireMapNode, act_title};
 pub use game::run::{

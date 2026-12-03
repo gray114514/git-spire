@@ -69,6 +69,10 @@ var _preview_commit_oids: Array[String] = []
 var _preview_commit_labels: Array[String] = []
 var _preview_accent: Color = Color("ff5e1a")
 
+
+# Click-to-target highlighted candidate commits
+var _target_candidate_oids: Dictionary[String, bool] = {}
+var _target_mode_accent: Color = Color("ff5e1a")
 # Conflict jitter transient state (120ms horizontal shake bracketed by FrameRateGuard)
 var _jitter_oid: String = ""
 var _jitter_offset_x: float = 0.0
@@ -280,6 +284,33 @@ func clear_preview() -> void:
 	_recompute_viewport_fit()
 	queue_redraw()
 
+
+
+## Highlights clickable target commits when the player enters Click-to-Target mode.
+func set_target_candidates(oids: Array[String], accent: Color = Color("ff5e1a")) -> void:
+	_target_candidate_oids.clear()
+	_target_mode_accent = accent
+	for oid: String in oids:
+		if not oid.is_empty():
+			_target_candidate_oids[oid] = true
+	queue_redraw()
+
+
+func clear_target_candidates() -> void:
+	if _target_candidate_oids.is_empty():
+		return
+	_target_candidate_oids.clear()
+	queue_redraw()
+
+
+func has_target_candidates() -> bool:
+	return not _target_candidate_oids.is_empty()
+
+
+func get_commit_primary_ref(oid: String) -> String:
+	var commit_dict: Dictionary = _commits_by_oid.get(oid, {})
+	var short_oid: String = str(commit_dict.get("short_oid", oid.left(7))).left(7)
+	return _pick_primary_ref_for_oid(oid, short_oid)
 
 ## Phase 3 Bisect API: highlights known GOOD commits (cyan), BAD commits (crimson),
 ## current bisect probe commit (Signal Orange reticle + BISECT PROBE tag), and culprit if found.
@@ -1019,6 +1050,9 @@ func _draw_commit_nodes(font: Font, font_size: int) -> void:
 			_draw_reticle_brackets(center, radius + 9.0 * _content_scale, 9.0 * _content_scale, FuiThemeBuilder.ACCENT_SYSTEM, 1.6)
 		elif is_hovered and oid != _preview_target_oid:
 			_draw_reticle_brackets(center, radius + 8.0 * _content_scale, 8.0 * _content_scale, Color(1.0, 1.0, 1.0, 0.55), 1.3)
+		elif _target_candidate_oids.has(oid) and oid != _preview_target_oid:
+			_draw_reticle_brackets(center, radius + 10.0 * _content_scale, 9.0 * _content_scale, _target_mode_accent, 2.0)
+			_draw_dashed_circle(center, radius + 4.5 * _content_scale, Color(_target_mode_accent, 0.78), 1.4, 14)
 
 		# Node circle body
 		draw_circle(center, radius, fill_col)

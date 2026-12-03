@@ -52,7 +52,7 @@ pub enum BattleError {
     CardUnplayable(String),
     #[error("insufficient AP: need {need}, have {have}")]
     InsufficientAp { need: u32, have: u32 },
-    #[error("invalid target '{target}' for card '{card}': {reason}")]
+    #[error("{reason}")]
     InvalidTarget {
         card: String,
         target: String,
@@ -189,6 +189,17 @@ pub struct EnemyIntentView {
     pub desc: String,
     pub damage: i32,
     pub resolved: bool,
+    pub target_label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BattleGuidance {
+    pub step_index: u32,
+    pub total_steps: u32,
+    pub headline: String,
+    pub detail: String,
+    pub recommended_card_id: String,
+    pub highlight_zone: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,8 +220,10 @@ pub struct BattleStateView {
     /// `"ongoing" | "victory" | "defeat"`
     pub outcome: String,
     pub enemy_name: String,
+    pub enemy_subtitle: String,
     pub enemy_dialogue: String,
     pub next_intent: Option<EnemyIntentView>,
+    pub guidance: BattleGuidance,
     pub relics: Vec<RelicView>,
     pub hand: Vec<CardInstance>,
     pub draw_pile_count: usize,
@@ -299,6 +312,20 @@ impl DeckZones {
             rng,
             next_instance_id: next_id,
         })
+    }
+
+    /// Moves one matching card per `card_id` (in priority order) to the top (back) of `draw_pile`
+    /// so `draw()` is guaranteed to deal those key intro cards on Turn 1 without breaking the
+    /// seeded Fisher-Yates shuffle order of the remaining deck.
+    pub fn guarantee_opening_cards(&mut self, required_card_ids: &[&str]) {
+        // Iterate in reverse so the first listed `card_id` ends up at the very top (last element)
+        // and is popped first when `draw()` runs.
+        for &cid in required_card_ids.iter().rev() {
+            if let Some(pos) = self.draw_pile.iter().rposition(|c| c.card_id == cid) {
+                let card = self.draw_pile.remove(pos);
+                self.draw_pile.push(card);
+            }
+        }
     }
 
     pub fn alloc_id(&mut self) -> u64 {
@@ -618,6 +645,17 @@ impl BattleEngine {
 
         let mut zones = DeckZones::from_run_deck(deck, &catalog, seed)?;
         let starter_deck_size = deck.len();
+        // Guarantee playable Turn-1 opening hands for Act 1 intro encounters regardless of seed.
+        let guaranteed_intro_cards: &[&str] = match encounter.meta.id.as_str() {
+            "act1_01_first_snapshot" => &["add_all", "commit"],
+            "act1_02_selective_hunk" => &["add_patch", "commit", "restore_wd"],
+            "act1_03_unstage_mistake" => &["restore_staged", "commit"],
+            "act1_04_restore_corrupted" => &["restore_wd", "commit"],
+            _ => &[],
+        };
+        if !guaranteed_intro_cards.is_empty() {
+            zones.guarantee_opening_cards(guaranteed_intro_cards);
+        }
 
         let mut relics = Vec::with_capacity(relic_ids.len());
         for relic_id in relic_ids {
@@ -724,6 +762,8 @@ impl BattleEngine {
 
     pub fn battle_state(&self) -> BattleStateView {
         let next_intent = self.current_next_intent();
+        let enemy_subtitle = self.compute_enemy_subtitle();
+        let guidance = self.compute_guidance();
         BattleStateView {
             encounter_id: self.encounter.meta.id.clone(),
             title: self.encounter.meta.title.clone(),
@@ -740,8 +780,10 @@ impl BattleEngine {
             can_undo: !self.pure_cli_mode && !self.undo_stack.is_empty(),
             outcome: self.outcome.clone(),
             enemy_name: self.encounter.meta.enemy_name.clone(),
+            enemy_subtitle,
             enemy_dialogue: self.enemy_dialogue.clone(),
             next_intent,
+            guidance,
             relics: self.relics.clone(),
             hand: self.zones.hand.clone(),
             draw_pile_count: self.zones.draw_pile.len(),
@@ -1444,7 +1486,310 @@ impl BattleEngine {
         }
     }
 
+    fn compute_enemy_subtitle(&self) -> String {
+        let has_remote = self
+            .last_snapshot
+            .refs
+            .iter()
+            .any(|r| r.kind == RefKind::RemoteBranch);
+        if has_remote {
+            "并发修改远端分支".to_string()
+        } else if self.encounter.meta.act == 1 {
+            "本地三区状态异常".to_string()
+        } else {
+            "仓库历史拓扑异常".to_string()
+        }
+    }
+
+    fn compute_intent_target_label(&self) -> String {
+        let remote_branch = self
+            .last_snapshot
+            .refs
+            .iter()
+            .find(|r| r.kind == RefKind::RemoteBranch)
+            .map(|r| r.short_name.clone());
+        if let Some(remote) = remote_branch {
+            return remote;
+        }
+
+        let dirty_files: Vec<&str> = self
+            .last_snapshot
+            .files
+            .iter()
+            .filter(|f| {
+                !matches!(
+                    f.status,
+                    FileStatusKind::Clean | FileStatusKind::Ignored
+                )
+            })
+            .map(|f| f.path.as_str())
+            .take(2)
+            .collect();
+        if !dirty_files.is_empty() {
+            return dirty_files.join(", ");
+        }
+        "本地工作区".to_string()
+    }
+
+    fn compute_guidance(&self) -> BattleGuidance {
+        if self.outcome == "victory" {
+            return BattleGuidance {
+                step_index: 0,
+                total_steps: 0,
+                headline: "战斗胜利！所有击破条件已通过".to_string(),
+                detail: "点击【继续爬塔】领取卡牌奖励".to_string(),
+                recommended_card_id: String::new(),
+                highlight_zone: String::new(),
+            };
+        }
+        if self.outcome == "defeat" {
+            return BattleGuidance {
+                step_index: 0,
+                total_steps: 0,
+                headline: "仓库稳定度归零 · 挑战失败".to_string(),
+                detail: "可返回主菜单开启新一轮爬塔，复盘刚才的 Git 操作链".to_string(),
+                recommended_card_id: String::new(),
+                highlight_zone: String::new(),
+            };
+        }
+
+        let has_conflicts = self
+            .last_snapshot
+            .files
+            .iter()
+            .any(|f| f.status == FileStatusKind::Conflicted);
+        if has_conflicts {
+            return BattleGuidance {
+                step_index: 0,
+                total_steps: 0,
+                headline: "检测到合并冲突！".to_string(),
+                detail: "点击左侧红色【解决冲突】按钮合并代码并净化手牌中的冲突诅咒".to_string(),
+                recommended_card_id: String::new(),
+                highlight_zone: "conflict".to_string(),
+            };
+        }
+
+        if self.last_snapshot.repo_state == RepoState::Rebasing {
+            return BattleGuidance {
+                step_index: 0,
+                total_steps: 0,
+                headline: "冲突已解决，继续完成变基".to_string(),
+                detail: "点击左侧【继续变基 git rebase --continue】(0 AP) 完成线性重放".to_string(),
+                recommended_card_id: "rebase_continue".to_string(),
+                highlight_zone: "wd".to_string(),
+            };
+        }
+
+        let staged_count = self
+            .last_snapshot
+            .files
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f.status,
+                    FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                )
+            })
+            .count();
+        let dirty_wd_count = self
+            .last_snapshot
+            .files
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f.status,
+                    FileStatusKind::Modified
+                        | FileStatusKind::Untracked
+                        | FileStatusKind::StagedAndModified
+                        | FileStatusKind::Deleted
+                )
+            })
+            .count();
+
+        match self.encounter.meta.id.as_str() {
+            "act1_01_first_snapshot" => {
+                if self.last_snapshot.head.target != "refs/heads/main" {
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 2,
+                        headline: "当前偏离了 main 分支".to_string(),
+                        detail: "点击顶部【↺ 撤销】回到 main 分支，或切回 main".to_string(),
+                        recommended_card_id: "switch_branch".to_string(),
+                        highlight_zone: "dag".to_string(),
+                    };
+                }
+                if self.ap == 0 {
+                    return BattleGuidance {
+                        step_index: if staged_count > 0 { 2 } else { 1 },
+                        total_steps: 2,
+                        headline: "本回合行动点(AP)已用完".to_string(),
+                        detail: "点击右下角橙色【结束回合】(或按 Space) 补充 AP 并重抽 5 张手牌"
+                            .to_string(),
+                        recommended_card_id: String::new(),
+                        highlight_zone: "end_turn".to_string(),
+                    };
+                }
+                if staged_count == 0 && dirty_wd_count > 0 {
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 2,
+                        headline: "第 1 步 / 共 2 步：把工作区(WD)文件送入暂存区(IDX)".to_string(),
+                        detail: "左侧 app.ts、config.ts 处于未暂存状态 → 直接【点击】或【向上拖出】手牌【暂存变更 git add .】".to_string(),
+                        recommended_card_id: "add_all".to_string(),
+                        highlight_zone: "wd".to_string(),
+                    };
+                }
+                if staged_count > 0 {
+                    return BattleGuidance {
+                        step_index: 2,
+                        total_steps: 2,
+                        headline: "第 2 步 / 共 2 步：把暂存区(IDX)固化成新提交(HD)".to_string(),
+                        detail: "文件已进入暂存区(IDX +)！→ 【点击】或【向上拖出】手牌【固化快照 git commit】即可直接通关！".to_string(),
+                        recommended_card_id: "commit".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+            }
+            "act1_02_selective_hunk" => {
+                let service_modified = self.last_snapshot.files.iter().any(|f| {
+                    f.path == "service.ts"
+                        && matches!(
+                            f.status,
+                            FileStatusKind::Modified | FileStatusKind::StagedAndModified
+                        )
+                });
+                if self.ap == 0 {
+                    return BattleGuidance {
+                        step_index: if staged_count > 0 {
+                            2
+                        } else if service_modified {
+                            1
+                        } else {
+                            3
+                        },
+                        total_steps: 3,
+                        headline: "本回合行动点(AP)已用完".to_string(),
+                        detail: "点击右下角橙色【结束回合】(或按 Space) 补充 AP 并重抽 5 张手牌"
+                            .to_string(),
+                        recommended_card_id: String::new(),
+                        highlight_zone: "end_turn".to_string(),
+                    };
+                }
+                if staged_count == 0 && service_modified {
+                    let commit_count_ok = self
+                        .assertions
+                        .first()
+                        .is_some_and(|a| a.passed);
+                    if commit_count_ok {
+                        return BattleGuidance {
+                            step_index: 3,
+                            total_steps: 3,
+                            headline: "第 3 步 / 共 3 步：丢弃残留的调试日志改动".to_string(),
+                            detail: "点击【回滚工作区 git restore】再点击左侧 service.ts 清空脏改动即可胜利！".to_string(),
+                            recommended_card_id: "restore_wd".to_string(),
+                            highlight_zone: "wd".to_string(),
+                        };
+                    }
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 3,
+                        headline: "第 1 步 / 共 3 步：只暂存干净修复块，跳过调试日志".to_string(),
+                        detail: "点击【精准手术刀 git add -p】再点击左侧 service.ts（或直接点左侧 service.ts 打开拆块弹窗）".to_string(),
+                        recommended_card_id: "add_patch".to_string(),
+                        highlight_zone: "wd".to_string(),
+                    };
+                }
+                if staged_count > 0 {
+                    return BattleGuidance {
+                        step_index: 2,
+                        total_steps: 3,
+                        headline: "第 2 步 / 共 3 步：提交干净的代码块".to_string(),
+                        detail: "点击【固化快照 git commit】把暂存区里的干净修复提交到历史"
+                            .to_string(),
+                        recommended_card_id: "commit".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+            }
+            "act1_03_unstage_mistake" => {
+                let env_staged = self.last_snapshot.files.iter().any(|f| {
+                    f.path == ".env"
+                        && matches!(
+                            f.status,
+                            FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                        )
+                });
+                let auth_staged = self.last_snapshot.files.iter().any(|f| {
+                    f.path == "auth.ts"
+                        && matches!(
+                            f.status,
+                            FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                        )
+                });
+                if env_staged {
+                    return BattleGuidance {
+                        step_index: 1,
+                        total_steps: 2,
+                        headline: "第 1 步 / 共 2 步：把误暂存的 .env 密钥撤出暂存区".to_string(),
+                        detail: "点击【撤出暂存 git restore --staged】再点击左侧 .env（仅撤出暂存区，保留文件）".to_string(),
+                        recommended_card_id: "restore_staged".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+                if auth_staged {
+                    if self.ap == 0 {
+                        return BattleGuidance {
+                            step_index: 2,
+                            total_steps: 2,
+                            headline: "本回合行动点(AP)已用完".to_string(),
+                            detail: "点击右下角橙色【结束回合】(或按 Space) 补充 AP 后提交 auth.ts"
+                                .to_string(),
+                            recommended_card_id: String::new(),
+                            highlight_zone: "end_turn".to_string(),
+                        };
+                    }
+                    return BattleGuidance {
+                        step_index: 2,
+                        total_steps: 2,
+                        headline: "第 2 步 / 共 2 步：提交干净的 auth.ts".to_string(),
+                        detail: "点击【固化快照 git commit】生成不含密钥的安全提交即可通关！"
+                            .to_string(),
+                        recommended_card_id: "commit".to_string(),
+                        highlight_zone: "idx".to_string(),
+                    };
+                }
+            }
+            _ => {}
+        }
+
+        if self.ap == 0 {
+            return BattleGuidance {
+                step_index: 0,
+                total_steps: 0,
+                headline: "行动点耗尽 · 准备结束回合".to_string(),
+                detail: "点击右下角【结束回合】回复 AP 并重抽手牌（未达成全部右侧条件时敌方意图会扣减稳定度）".to_string(),
+                recommended_card_id: String::new(),
+                highlight_zone: "end_turn".to_string(),
+            };
+        }
+
+        let first_failed = self.assertions.iter().find(|a| !a.passed);
+        let headline = match first_failed {
+            Some(a) => format!("当前目标：{}", a.label),
+            None => "检查右侧击破条件以完成战斗".to_string(),
+        };
+        BattleGuidance {
+            step_index: 0,
+            total_steps: 0,
+            headline,
+            detail: "点击卡牌即可打出（需目标的牌点击后再点左侧文件或中央提交节点）；达成右侧全部条件立即胜利".to_string(),
+            recommended_card_id: String::new(),
+            highlight_zone: String::new(),
+        }
+    }
+
     fn current_next_intent(&self) -> Option<EnemyIntentView> {
+        let target_label = self.compute_intent_target_label();
         // Show the current turn's intent if not yet executed, else the next upcoming turn's intent.
         if let Some(cur) = self.encounter.enemy_turns.iter().find(|t| t.turn == self.turn) {
             return Some(EnemyIntentView {
@@ -1453,6 +1798,7 @@ impl BattleEngine {
                 desc: cur.intent_desc.clone(),
                 damage: cur.damage_if_unhandled,
                 resolved: self.executed_enemy_turns.contains(&cur.turn),
+                target_label,
             });
         }
         self.encounter
@@ -1465,6 +1811,7 @@ impl BattleEngine {
                 desc: t.intent_desc.clone(),
                 damage: t.damage_if_unhandled,
                 resolved: false,
+                target_label,
             })
     }
 
@@ -1620,7 +1967,64 @@ impl BattleEngine {
     ) -> (String, Option<String>, bool, String) {
         let needs_target = card.command_template.contains("{target}");
         if !needs_target {
-            // Check dirty worktree blockers for rebase? No, non-target cards always valid unless conflict blocks.
+            if card.card_id == "commit" && !card.command_template.contains("--amend") {
+                let has_staged = self.last_snapshot.files.iter().any(|f| {
+                    matches!(
+                        f.status,
+                        FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                    ) || (f.in_head && !f.in_index)
+                });
+                let in_merge_or_cherry_resolution = matches!(
+                    self.last_snapshot.repo_state,
+                    RepoState::Merging | RepoState::CherryPicking | RepoState::Reverting
+                ) && !self
+                    .last_snapshot
+                    .files
+                    .iter()
+                    .any(|f| f.status == FileStatusKind::Conflicted);
+                if !has_staged && !in_merge_or_cherry_resolution {
+                    return (
+                        String::new(),
+                        None,
+                        false,
+                        "暂存区(IDX)为空！请先打出【暂存变更 git add .】把改动送入暂存区，再提交快照。".to_string(),
+                    );
+                }
+            } else if card.card_id == "add_all" {
+                let has_worktree_changes = self.last_snapshot.files.iter().any(|f| {
+                    matches!(
+                        f.status,
+                        FileStatusKind::Modified
+                            | FileStatusKind::Untracked
+                            | FileStatusKind::StagedAndModified
+                            | FileStatusKind::Conflicted
+                            | FileStatusKind::Deleted
+                    )
+                });
+                if !has_worktree_changes {
+                    return (
+                        String::new(),
+                        None,
+                        false,
+                        "工作区没有待暂存的改动，无需重复 git add .".to_string(),
+                    );
+                }
+            } else if card.card_id == "restore_staged" {
+                let has_staged = self.last_snapshot.files.iter().any(|f| {
+                    matches!(
+                        f.status,
+                        FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                    ) || (f.in_head && !f.in_index)
+                });
+                if !has_staged {
+                    return (
+                        String::new(),
+                        None,
+                        false,
+                        "暂存区(IDX)目前没有已暂存的改动可撤出。".to_string(),
+                    );
+                }
+            }
             return (String::new(), None, true, String::new());
         }
 
@@ -1630,7 +2034,7 @@ impl BattleEngine {
                 String::new(),
                 None,
                 false,
-                "请拖放至合法目标节点或文件".to_string(),
+                "请点击或拖放至合法目标节点或文件".to_string(),
             );
         }
 
@@ -1650,9 +2054,52 @@ impl BattleEngine {
             );
         }
 
-        // File targeting (`add_patch`).
+        // File targeting (`add_patch`, `restore_wd`, `restore_staged`, `rm_cached`, `blame_lens`).
         if card.target_types.iter().any(|t| t == "file") {
-            if self.last_snapshot.files.iter().any(|f| f.path == target) {
+            if let Some(file) = self.last_snapshot.files.iter().find(|f| f.path == target) {
+                match card.card_id.as_str() {
+                    "restore_staged" => {
+                        let is_staged = matches!(
+                            file.status,
+                            FileStatusKind::Staged | FileStatusKind::StagedAndModified
+                        ) || (file.in_head && !file.in_index);
+                        if !is_staged {
+                            return (
+                                target.to_string(),
+                                None,
+                                false,
+                                format!("文件 '{target}' 未进入暂存区(IDX)，无需撤出暂存。"),
+                            );
+                        }
+                    }
+                    "rm_cached" => {
+                        if !file.in_index {
+                            return (
+                                target.to_string(),
+                                None,
+                                false,
+                                format!("文件 '{target}' 不在暂存区/追踪索引中，无法剥离追踪。"),
+                            );
+                        }
+                    }
+                    "restore_wd" => {
+                        let can_restore_wd = matches!(
+                            file.status,
+                            FileStatusKind::Modified
+                                | FileStatusKind::StagedAndModified
+                                | FileStatusKind::Deleted
+                        ) || (card.upgraded && file.in_head && file.status != FileStatusKind::Clean);
+                        if !can_restore_wd {
+                            return (
+                                target.to_string(),
+                                None,
+                                false,
+                                format!("文件 '{target}' 在工作区没有可回滚的已追踪改动。"),
+                            );
+                        }
+                    }
+                    _ => {}
+                }
                 return (target.to_string(), None, true, String::new());
             }
             return (
@@ -1662,7 +2109,6 @@ impl BattleEngine {
                 format!("工作区未找到文件 '{target}'"),
             );
         }
-
         let allow_local = card.target_types.iter().any(|t| t == "branch");
         let allow_remote = card.target_types.iter().any(|t| t == "remote_branch");
         let allow_commit = card.target_types.iter().any(|t| t == "commit");

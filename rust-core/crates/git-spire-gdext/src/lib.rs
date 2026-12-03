@@ -26,7 +26,7 @@ unsafe impl ExtensionLibrary for GitSpireExtension {}
 
 enum WorkerEvent {
     SnapshotReady(Result<RepoSnapshot, String>),
-    BattleStateChanged(BattleStateView),
+    BattleStateChanged(Box<BattleStateView>),
     CommandFinished {
         result: Result<PtyExecOutput, String>,
         auto_snapshot: bool,
@@ -334,7 +334,7 @@ impl GitSpireBridge {
 
                 if let Some(tx) = self.tx.clone() {
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(initial_snap)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(initial_state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(initial_state)));
 
                     // Start 30ms debounced filesystem watcher on `yours`.
                     self.watcher = start_debounced_watcher(
@@ -364,7 +364,7 @@ impl GitSpireBridge {
                 Ok(mut engine) => match engine.refresh_from_repo() {
                     Ok((snap, state)) => {
                         let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                        let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                        let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                     }
                     Err(e) => {
                         let _ = tx.send(WorkerEvent::SnapshotReady(Err(e.to_string())));
@@ -405,7 +405,7 @@ impl GitSpireBridge {
                         auto_snapshot: false,
                     });
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(outcome.snapshot)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(outcome.battle_state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(outcome.battle_state)));
 
                     // If an upgraded interactive modal card (`add_patch+` or `rebase+`) was played,
                     // proactively emit `diff_data_ready` or `rebase_plan_ready` so Godot opens the modal.
@@ -451,7 +451,7 @@ impl GitSpireBridge {
                             auto_snapshot: false,
                         });
                         let _ = tx.send(WorkerEvent::SnapshotReady(Ok(outcome.snapshot)));
-                        let _ = tx.send(WorkerEvent::BattleStateChanged(outcome.battle_state));
+                        let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(outcome.battle_state)));
                     }
                     Err(e) => {
                         let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -489,7 +489,7 @@ impl GitSpireBridge {
             Ok(mut engine) => match engine.end_turn() {
                 Ok((snap, state)) => {
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                 }
                 Err(e) => {
                     let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -511,7 +511,7 @@ impl GitSpireBridge {
             Ok(mut engine) => match engine.undo_step() {
                 Ok((snap, state)) => {
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                 }
                 Err(e) => {
                     let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -561,7 +561,7 @@ impl GitSpireBridge {
                         });
                     }
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                 }
                 Err(e) => {
                     let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -650,7 +650,7 @@ impl GitSpireBridge {
                             auto_snapshot: false,
                         });
                         let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                        let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                        let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                     }
                     Err(e) => {
                         let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -726,7 +726,7 @@ impl GitSpireBridge {
                             auto_snapshot: false,
                         });
                         let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                        let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                        let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                     }
                     Err(e) => {
                         let _ = tx.send(WorkerEvent::BridgeError(e.to_string()));
@@ -1260,7 +1260,7 @@ impl GitSpireBridge {
 
                 if let Some(tx) = self.tx.clone() {
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(initial_snap)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(initial_state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(initial_state)));
                     self.watcher = start_debounced_watcher(
                         repo_dir.clone(),
                         Arc::clone(&shared_engine),
@@ -1333,7 +1333,7 @@ impl GitSpireBridge {
 
                 if let Some(tx) = self.tx.clone() {
                     let _ = tx.send(WorkerEvent::SnapshotReady(Ok(initial_snap)));
-                    let _ = tx.send(WorkerEvent::BattleStateChanged(initial_state));
+                    let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(initial_state)));
                     self.watcher = start_debounced_watcher(
                         repo_dir,
                         Arc::clone(&shared_engine),
@@ -1405,7 +1405,7 @@ fn start_debounced_watcher(
                             && let Ok((snap, state)) = engine.refresh_from_repo()
                         {
                             let _ = tx.send(WorkerEvent::SnapshotReady(Ok(snap)));
-                            let _ = tx.send(WorkerEvent::BattleStateChanged(state));
+                            let _ = tx.send(WorkerEvent::BattleStateChanged(Box::new(state)));
                         }
                     }
                 }

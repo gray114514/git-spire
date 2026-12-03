@@ -39,6 +39,7 @@ var is_affordable: bool = true
 var is_hovered: bool = false
 var is_dragging: bool = false
 var is_selected: bool = false
+var is_recommended: bool = false
 var locked_target_label: String = ""
 var hand_slot_index: int = -1
 
@@ -112,6 +113,22 @@ func set_selected_state(selected: bool) -> void:
 	if is_selected != selected:
 		is_selected = selected
 		queue_redraw()
+
+
+func set_recommended(active: bool) -> void:
+	if is_recommended != active:
+		is_recommended = active
+		queue_redraw()
+
+
+func requires_file_target() -> bool:
+	var targets_val: Variant = card_data.get("target_types", [])
+	if not (targets_val is Array):
+		return false
+	for item: Variant in targets_val:
+		if str(item).to_lower() == "file":
+			return true
+	return false
 
 
 func get_aim_origin_global() -> Vector2:
@@ -398,22 +415,28 @@ func _draw() -> void:
 	if is_curse:
 		_draw_curse_hatch(w, h)
 
-	# Outer hairline / active lock border
+	var show_recommended: bool = is_recommended and is_affordable and not is_unplayable
+	var rec_accent: Color = FuiThemeBuilder.ACCENT_ACTION if card_kind == "attack" else FuiThemeBuilder.ACCENT_SYSTEM
+
+	# Outer hairline / active lock / recommended border
 	var border_col: Color = COL_BORDER_DEFAULT
 	var border_w: float = 1.2
 	if is_dragging or is_selected:
 		border_col = FuiThemeBuilder.ACCENT_ACTION
-		border_w = 2.0
+		border_w = 2.2
 	elif is_curse:
 		border_col = Color(FuiThemeBuilder.ACCENT_DANGER, 0.85)
 		border_w = 1.3
+	elif show_recommended:
+		border_col = FuiThemeBuilder.ACCENT_ACTION if (is_hovered or has_focus()) else rec_accent
+		border_w = 2.2
 	elif has_focus() or is_hovered:
 		border_col = accent
 		border_w = 1.6
 	draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), border_col, false, border_w)
 
 	# Top semantic color bar
-	var top_col: Color = FuiThemeBuilder.ACCENT_ACTION if (is_dragging or is_selected) else accent
+	var top_col: Color = FuiThemeBuilder.ACCENT_ACTION if (is_dragging or is_selected) else (rec_accent if show_recommended else accent)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(w, top_bar_h)), top_col, true)
 
 	var font: Font = get_theme_default_font()
@@ -448,13 +471,18 @@ func _draw() -> void:
 
 	# Title & Kind Subtitle
 	var title_x: float = pad_x + 34.0
-	var title_max_w: float = w - title_x - pad_x
+	var reserve_badge_w: float = 54.0 if (show_recommended or (not is_affordable and not is_curse)) else 0.0
+	var title_max_w: float = maxf(48.0, w - title_x - pad_x - reserve_badge_w)
 	var card_name: String = str(card_data.get("name", card_id))
 	if bool(card_data.get("upgraded", false)) and not card_name.ends_with("+"):
 		card_name += "+"
 	var title_col: Color = Color("fff0f2") if is_curse else (Color.WHITE if elevated else FuiThemeBuilder.TEXT_PRIMARY)
 	draw_string(font, Vector2(title_x, 26.0), card_name, HORIZONTAL_ALIGNMENT_LEFT, title_max_w, 13, title_col)
 
+	if show_recommended:
+		var rec_rect := Rect2(Vector2(w - 58.0, top_bar_h + 4.0), Vector2(50.0, 16.0))
+		draw_rect(rec_rect, rec_accent, true)
+		_draw_centered_text(font, rec_rect.get_center() + Vector2(0.0, 3.5), "▸ 推荐", 9, FuiThemeBuilder.BG_CANVAS)
 	var subtitle: String = _build_subtitle()
 	var sub_col: Color = Color("ff7381") if is_curse else (Color("ff8f5e") if (is_dragging or card_kind == "attack") else FuiThemeBuilder.TEXT_MUTED)
 	draw_string(font, Vector2(title_x, 39.0), subtitle, HORIZONTAL_ALIGNMENT_LEFT, title_max_w, 9, sub_col)
@@ -491,11 +519,25 @@ func _draw() -> void:
 	if lines.size() >= 2:
 		draw_string(font, Vector2(pad_x + 2.0, 198.0), lines[1], HORIZONTAL_ALIGNMENT_LEFT, inner_w - 4.0, 11, line2_col)
 
-	# Bottom strip: Target Lock Banner (while dragging/aiming) OR Footer Code + Keybind Index
+	# Bottom strip: Target Lock Banner (while dragging/aiming) OR Hovered Micro-Hint OR Footer Code
 	if not locked_target_label.is_empty():
 		var lock_rect := Rect2(Vector2(pad_x, h - 30.0), Vector2(inner_w, 22.0))
 		draw_rect(lock_rect, FuiThemeBuilder.ACCENT_ACTION, true)
 		_draw_centered_text(font, lock_rect.get_center() + Vector2(0.0, 4.0), "▲ TARGET: %s" % locked_target_label, 10, FuiThemeBuilder.BG_CANVAS)
+	elif is_selected and not is_curse:
+		var sel_rect := Rect2(Vector2(pad_x, h - 30.0), Vector2(inner_w, 22.0))
+		draw_rect(sel_rect, FuiThemeBuilder.ACCENT_ACTION, true)
+		_draw_centered_text(font, sel_rect.get_center() + Vector2(0.0, 4.0), "▸ 已选中 · 点选高亮目标", 10, FuiThemeBuilder.BG_CANVAS)
+	elif (is_hovered or has_focus()) and not is_dragging and not is_curse and is_affordable:
+		var hint_rect := Rect2(Vector2(pad_x, h - 28.0), Vector2(inner_w, 20.0))
+		var needs_target: bool = requires_commit_target() or requires_file_target()
+		var hint_col: Color = FuiThemeBuilder.ACCENT_ACTION if needs_target else (rec_accent if show_recommended else accent)
+		var hint_txt: String = "▸ 点选目标" if needs_target else "▸ 点击打出"
+		draw_rect(hint_rect, Color("0d151d"), true)
+		draw_rect(hint_rect, hint_col, false, 1.0)
+		if hand_slot_index >= 0 and hand_slot_index < 9:
+			draw_string(font, Vector2(hint_rect.position.x + 6.0, hint_rect.position.y + 14.0), "[%d]" % (hand_slot_index + 1), HORIZONTAL_ALIGNMENT_LEFT, 28.0, 9, FuiThemeBuilder.TEXT_MUTED)
+		_draw_centered_text(font, hint_rect.get_center() + Vector2(8.0, 3.5), hint_txt, 10, hint_col)
 	else:
 		if hand_slot_index >= 0 and hand_slot_index < 9:
 			draw_string(font, Vector2(pad_x + 2.0, h - 10.0), "[%d]" % (hand_slot_index + 1), HORIZONTAL_ALIGNMENT_LEFT, 36.0, 9, FuiThemeBuilder.TEXT_MUTED)
@@ -504,10 +546,13 @@ func _draw() -> void:
 		var code_w: float = font.get_string_size(code_txt, HORIZONTAL_ALIGNMENT_RIGHT, -1, 9).x
 		draw_string(font, Vector2(w - pad_x - code_w, h - 10.0), code_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, footer_col)
 
-	# Dim overlay when unaffordable (non-curse)
+	# Dim overlay + clear AP 不足 stencil pill when unaffordable (non-curse)
 	if not is_affordable and not is_curse:
-		draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.03, 0.04, 0.05, 0.42), true)
-
+		draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.03, 0.04, 0.05, 0.44), true)
+		var ap_badge := Rect2(Vector2(w - 58.0, top_bar_h + 4.0), Vector2(50.0, 16.0))
+		draw_rect(ap_badge, Color("241015"), true)
+		draw_rect(ap_badge, FuiThemeBuilder.ACCENT_DANGER, false, 1.0)
+		_draw_centered_text(font, ap_badge.get_center() + Vector2(0.0, 3.5), "AP 不足", 9, Color("ff808e"))
 	# Curse Shatter Dissolve visual burst (strictly during purge animation)
 	if _purge_progress > 0.001:
 		_draw_purge_shatter(w, h, _purge_progress)
